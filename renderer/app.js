@@ -4924,16 +4924,20 @@ switchName.addEventListener("dblclick", (e) => {
 // ---- B115: rename and delete trails from the switcher ----
 const plainName = (t) => `“${t.name}”`;
 function trailActions(row, t, more) {
-  const open = row.nextElementSibling?.classList.contains("sb-menu-acts");
+  const open = Boolean(row.querySelector(".sb-menu-acts"));
   for (const x of switchMenu.querySelectorAll(".sb-menu-acts")) x.remove();
   for (const x of switchMenu.querySelectorAll(".sb-menu-more")) x.setAttribute("aria-expanded", "false");
   if (open) return;
   more.setAttribute("aria-expanded", "true");
+  // B121: a small drop-down menu under the "…" button.
   const acts = document.createElement("div");
   acts.className = "sb-menu-acts";
+  acts.setAttribute("role", "menu");
+  acts.setAttribute("aria-label", `${t.name} actions`);
   const btn = (label, cls, run, disabled, title) => {
     const b = document.createElement("button");
     b.type = "button";
+    b.setAttribute("role", "menuitem");
     b.className = `chip ${cls || ""}`;
     b.textContent = label;
     if (disabled) b.disabled = true;
@@ -4964,8 +4968,8 @@ function trailActions(row, t, more) {
     closeSwitchMenu();
     api.trailExportCitations(t.id);
   }, false, "Save this trail's pages as a reference list: BibTeX for Overleaf, or CSL-JSON for Zotero.");
-  const del = btn("Delete…", "", () => confirmDelete(acts, t));
-  row.after(acts);
+  const del = btn("Delete…", "danger sep", () => confirmDelete(acts, t));
+  row.append(acts);
   (t.readonly ? del : first).focus();
 }
 function renameRow(row, t) {
@@ -5078,7 +5082,22 @@ switchMenu.addEventListener("keydown", (e) => {
     if (e.key === "F2") return renameRow(row, t);
     if (e.key === "ArrowRight") return more.focus();
     trailActions(row, t, more);
-    return confirmDelete(row.nextElementSibling, t);
+    return confirmDelete(row.querySelector(".sb-menu-acts"), t);
+  }
+  // B121: ↑ ↓ move within a trail's drop-down menu; Esc closes it.
+  const acts = document.activeElement?.closest?.(".sb-menu-acts");
+  if (acts && ["ArrowDown", "ArrowUp", "Escape"].includes(e.key)) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      const more = acts.parentElement.querySelector(".sb-menu-more");
+      acts.remove();
+      more?.setAttribute("aria-expanded", "false");
+      return more?.focus();
+    }
+    const list = [...acts.querySelectorAll("button:not([disabled])")];
+    const i = list.indexOf(document.activeElement);
+    return list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
   }
   if (e.key === "Escape") {
     closeSwitchMenu();
@@ -5147,7 +5166,7 @@ function paintTimeline() {
       const row = document.createElement("button");
       row.type = "button";
       row.className = "sb-tl-row" + (it.timelineOnly ? " only" : "") + (isFound(it) ? " found" : "");
-      const time = new Date(it.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+      const time = new Date(it.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
       row.innerHTML = `<span class="t"></span><span class="nm"></span><span class="k"></span>`;
       // Timeline-only pages: drag onto the canvas, or the + button, puts them on it (B104).
       if (it.timelineOnly && it.url) {
@@ -5160,7 +5179,8 @@ function paintTimeline() {
       row.querySelector(".t").textContent = time;
       row.querySelector(".nm").textContent = (it.moment ? `Moment ${clockText(it.moment.a)}–${clockText(it.moment.b)} · ` : "") + (it.title || it.url || "Page");
       const secs = typeof it.dwell === "number" ? Math.round(it.dwell / 1000) : null;
-      row.querySelector(".k").textContent = it.timelineOnly ? (secs !== null ? `${secs} s` : it.removedFromCanvas ? "Removed" : "Timeline only") : "";
+      // B122: timeline-only rows are dimmed with a + (and say so on hover); no label.
+      row.querySelector(".k").textContent = it.timelineOnly ? (secs !== null ? `${secs} s` : it.removedFromCanvas ? "Removed" : "") : "";
       row.title = `${it.title || ""}\n${it.url || ""}${it.timelineOnly ? "\nTimeline only: not on the canvas" : ""}`;
       row.addEventListener("click", () => {
         const open = tabs.find((t) => t.url === it.url);
