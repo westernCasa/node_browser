@@ -316,6 +316,13 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Window:** `#share-check-file` above the file preview and `#share-check-link` above Create Link, repainted when the note, the timeline choice or the pages ticked change.
 - **Agents:** `TrailStore.sessionView` marks an opened file `fromFile: { by }`; `ResearchStore.markdown` then starts with a line saying it is untrusted data.
 
+## Page pictures (B125)
+
+- **When:** `placeCard` (a page becoming a card) calls `readShot(id, url, cardId)`, which finds a non-private tab showing that address and takes `webContents.capturePage()`. A tab not on screen gives an empty image and no picture. The image is scaled to at most 640 px wide and written as JPEG (quality 72) to `userData/trails/<id>/files/shot-<card>.jpg`.
+- **Store:** `TrailStore.setShot(id, url, { file, at, w, h })` keeps the file name on the page card as `shot` (only `shot-<id>.jpg`; not for sign-in pages or read-only trails). Not an event.
+- **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
+- **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
+
 ## Saved copies (B87)
 
 - **Files:** `userData/copies/<sha256>.mhtml` (`webContents.savePage(…, "MHTML")`, then renamed to its SHA-256) and `<sha256>.txt` (`readableTextScript`). MHTML differs on every save (date, part boundaries), so a copy whose text equals the newest copy's text is dropped and the newest one stands (`sameAsLastCopy`). `cleanCopies` at start-up deletes files that no trail names (`TrailStore.copyHashes`, after `purge`).

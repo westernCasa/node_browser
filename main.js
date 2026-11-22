@@ -835,7 +835,31 @@ function placeCard(id, url, opts = {}) {
   const card = trailStore.placePage(id, url, { near: canvasMiddle(id), ...opts });
   if (card) sendUi("trail-changed", { trail: id, card: card.id });
   if (card && card.kind === "page" && !card.cite) readCite(id, url);
+  if (card && card.kind === "page" && !card.shot) readShot(id, url, card.id);
   return card;
+}
+// B125: a picture of the page as it looks when it becomes a card, from the
+// tab showing it (not private tabs; sign-in pages never become cards). Kept
+// in userData/trails/<id>/files/, shown on the card; never sent anywhere.
+const SHOT_W = 640;
+const shotFile = (trail, file) => path.join(app.getPath("userData"), "trails", trail, "files", file);
+async function readShot(id, url, cardId) {
+  const tab = [...tabs.values()].find((t) => !t.private && !t.view.webContents.isDestroyed() && t.view.webContents.getURL() === url);
+  if (!tab || !/^[a-z0-9-]+$/i.test(id) || !/^[a-z0-9-]+$/i.test(cardId)) return;
+  try {
+    let img = await tab.view.webContents.capturePage();
+    if (!img || img.isEmpty()) return; // not on screen: no picture
+    const { width, height } = img.getSize();
+    if (width < 50 || height < 50) return;
+    if (width > SHOT_W) img = img.resize({ width: SHOT_W, quality: "good" });
+    const file = `shot-${cardId.toLowerCase()}.jpg`;
+    fs.mkdirSync(path.dirname(shotFile(id, file)), { recursive: true });
+    fs.writeFileSync(shotFile(id, file), img.toJPEG(72));
+    const sz = img.getSize();
+    if (trailStore.setShot(id, url, { file, at: Date.now(), w: sz.width, h: sz.height })) sendUi("trail-changed", { trail: id });
+  } catch (e) {
+    log().warn(`shot: ${e.message}`);
+  }
 }
 // B91: a page that becomes a card is asked for its citation details
 // (authors, date, DOI, journal or site), from its own tags, if a tab is
@@ -857,6 +881,9 @@ function trailSnapshot(id) {
   const snap = trailStore.snapshot(id || research.current.id);
   // B87: whether each saved copy is on this computer.
   if (snap) snap.cards = snap.cards.map((c) => (c.copies?.length ? { ...c, copies: c.copies.map((x) => ({ ...x, here: fs.existsSync(copyFile(x.sha256)) })) } : c));
+  // B125: a page picture shows only where its file is (not on other devices).
+  // (A phone's capture keeps its own picture's address as a string; not here.)
+  if (snap) snap.cards = snap.cards.map((c) => (c.shot ? { ...c, shot: c.kind === "page" && /^shot-[a-z0-9-]+\.jpg$/.test(c.shot?.file || "") && fs.existsSync(shotFile(snap.trail.id, c.shot.file)) ? c.shot : null } : c));
   return snap;
 }
 
@@ -3249,6 +3276,12 @@ app.whenReady().then(() => {
     try {
       // scoutlib://item/<id> (older pages used scoutlib://<id>/file).
       const u = new URL(request.url);
+      // B125: scoutlib://shot/<trail>/<file>, a page card's picture.
+      if (u.hostname === "shot") {
+        const [trail, file] = u.pathname.replace(/^\/+/, "").split("/");
+        if (!/^[a-z0-9-]+$/i.test(trail || "") || !/^shot-[a-z0-9-]+\.jpg$/.test(file || "") || !fs.existsSync(shotFile(trail, file))) return new Response("missing", { status: 404 });
+        return net.fetch(require("url").pathToFileURL(shotFile(trail, file)).toString());
+      }
       const id = u.hostname === "item" ? u.pathname.replace(/^\/+/, "") : u.hostname;
       const item = readIndex().find((row) => row.id === id);
       if (!item || !fs.existsSync(item.file)) return new Response("missing", { status: 404 });
