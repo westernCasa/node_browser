@@ -5,8 +5,9 @@ import { Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { colors, MONO } from "../theme";
 
-export default function BarButton({ icon, text, label, onPress, onLongPress, primary, current, count, busy, a11yLabel, a11yHint, delayLongPress, steps, step, disabled }) {
-  const ink = primary ? colors.bg : busy ? colors.accent : colors.text;
+export default function BarButton({ icon, text, label, onPress, onLongPress, primary, current, count, busy, a11yLabel, a11yHint, delayLongPress, steps, step, disabled, looping }) {
+  // B130: Looping: black with a violet edge and violet ink.
+  const ink = looping ? colors.accent : primary ? colors.bg : busy ? colors.accent : colors.text;
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
@@ -19,14 +20,14 @@ export default function BarButton({ icon, text, label, onPress, onLongPress, pri
       style={({ pressed }) => ({
         flex: 1,
         height: 52,
-        marginHorizontal: primary ? 4 : current ? 2 : 0,
+        marginHorizontal: primary || looping ? 4 : current ? 2 : 0,
         alignItems: "center",
         justifyContent: "center",
         gap: 4,
         borderRadius: 2,
-        backgroundColor: primary ? colors.text : "transparent",
-        borderWidth: current ? 1 : 0,
-        borderColor: colors.text,
+        backgroundColor: looping ? colors.bg : primary ? colors.text : "transparent",
+        borderWidth: current || looping ? 1 : 0,
+        borderColor: looping ? colors.accent : colors.text,
         opacity: disabled ? 0.35 : pressed ? 0.6 : 1,
       })}
     >

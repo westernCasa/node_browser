@@ -83,4 +83,27 @@ const m = store.momentCard(id, { url: V, title: "Boiler Room mix", a: 2472.4, b:
   new Function(loopScript("range", 60, { a: 1, b: 4 }));
   ok("the page scripts parse");
 }
+{
+  // B130: loop the last n seconds, on a stand-in video element.
+  const events = {};
+  const v = { readyState: 4, paused: false, ended: false, currentTime: 100, duration: 600, textTracks: [], tagName: "VIDEO",
+    getBoundingClientRect: () => ({ width: 300, height: 200 }), addEventListener: (t, f) => (events[t] = f), play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; } };
+  const doc = { querySelectorAll: () => [v] };
+  const loc = { href: "https://www.youtube.com/watch?v=mix1" };
+  const run = (script) => new Function("document", "location", "setInterval", "clearInterval", "return " + script)(doc, loc, () => 0, () => {});
+  assert.deepStrictEqual(run(loopScript("last", 30)), { a: 70, b: 100, duration: 600 });
+  assert.strictEqual(v.currentTime, 70, "goes back to the start of the loop and plays");
+  v.currentTime = 99.9; events.timeupdate({ type: "timeupdate" });
+  v.currentTime = 100.1; events.timeupdate({ type: "timeupdate" });
+  assert.strictEqual(v.currentTime, 70, "running past the end goes back to the start");
+  v.currentTime = 12;
+  assert.deepStrictEqual(run(loopScript("last", 30)), { a: 0, b: 12, duration: 600 }, "never before 0:00");
+  run(loopScript("last", 30));
+  const saved = run(momentScript("loop", "play"));
+  assert.strictEqual(saved.a, 0);
+  assert.strictEqual(v.paused, false, "saving the loop as a moment can leave it playing");
+  run(momentScript("loop"));
+  assert.strictEqual(v.paused, true, "the desktop still pauses");
+  ok("a loop of the last 30 s, and saving it as a moment while it plays");
+}
 console.log(`\n${n} checks passed`);
