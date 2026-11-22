@@ -416,4 +416,16 @@ const session = (id, extra) => ({
   assert.ok(ev.length === 2 && ev[0].data.w === 520 && ev[0].data.h === 410);
   ok("B124: cards resize within 180–1200 × 110–1200, recorded as moved events with the size");
 }
+// B125: a page card's picture (file name only; the file stays on this computer).
+{
+  const store = new TrailStore(memoryStorage(), { now });
+  const t = store.create("Shots").trail.id;
+  store.placePage(t, "https://example.com/a", { title: "A" });
+  assert.ok(store.setShot(t, "https://example.com/a", { file: "shot-abc123.jpg", w: 640, h: 400 }));
+  assert.strictEqual(store.pageCard(t, "https://example.com/a").shot.file, "shot-abc123.jpg");
+  assert.strictEqual(store.setShot(t, "https://example.com/a", { file: "../settings.json" }), null, "only shot-<id>.jpg names");
+  assert.strictEqual(store.setShot(t, "https://example.com/none", { file: "shot-x.jpg" }), null);
+  assert.ok(!store.events(t).some((e) => e.type === "shot"), "not an event");
+  ok("B125: a page card keeps the name of its picture");
+}
 console.log(`\n${n} checks passed (ENGAGED_MS ${ENGAGED_MS})`);

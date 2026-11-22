@@ -963,12 +963,17 @@
         el.classList.add("media", `media-${md.media}`);
         el.append(this.mediaBox(c, md));
       }
-      if (pv?.thumb && !md) {
+      // The page's picture: live from its open tab, else the one taken when it
+      // became a card (B125, on this computer only).
+      const shotSrc = pv?.thumb || (!md && c.kind === "page" && c.shot?.file && this.data?.trail?.id ? `scoutlib://shot/${encodeURIComponent(this.data.trail.id)}/${encodeURIComponent(c.shot.file)}` : "");
+      if (shotSrc && !md) {
         const img = h("img", "cv-shot");
         img.alt = "";
         img.decoding = "async";
+        img.loading = "lazy";
         img.draggable = false;
-        img.src = pv.thumb;
+        img.src = shotSrc;
+        img.addEventListener("error", () => img.remove());
         el.append(img);
       }
       const title =
@@ -980,7 +985,7 @@
       // and the page's details (authors, date, source, keywords, address).
       const big = c.w >= BIG_W && c.h >= BIG_H;
       if (big) el.classList.add("big");
-      if (sub && (!pv?.thumb || big)) el.append(h("div", "cv-card-sub", sub));
+      if (sub && (!shotSrc || big)) el.append(h("div", "cv-card-sub", sub));
       if (big && !md) {
         const more = this.cardMore(c);
         if (more) el.append(more);
