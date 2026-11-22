@@ -70,6 +70,7 @@ contextBridge.exposeInMainWorld("scout", {
   trailPlace: (opts) => ipcRenderer.invoke("trail:place", opts),
   trailRemove: (card) => ipcRenderer.invoke("trail:remove", card),
   trailMove: (card, x, y) => ipcRenderer.invoke("trail:move", card, x, y),
+  trailMoveMany: (moves) => ipcRenderer.invoke("trail:move-many", moves),
   trailGroupMove: (group, x, y) => ipcRenderer.invoke("trail:group-move", group, x, y),
   trailLink: (from, to, label) => ipcRenderer.invoke("trail:link", from, to, label),
   trailLinkLabel: (line, label) => ipcRenderer.invoke("trail:link-label", line, label),

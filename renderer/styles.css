@@ -1757,3 +1757,6 @@ body.sb-replaying .sb-timeline { display: none; }
 .sidebar .tabs { min-height: 0; }
 .sb-tl-row .t { min-width: 46px; }
 .sb-tl-row .k:empty { display: none; }
+
+/* B123: cards inside the shift-drag box, before the pointer lifts. */
+#canvas .cv-card.lasso { outline: 1px dashed var(--signal); outline-offset: 2px; }

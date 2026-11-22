@@ -4392,6 +4392,8 @@ function canvasEdit(fn) {
   return out ? { result: out, snap: trailSnapshot(id) } : null;
 }
 ipcMain.handle("trail:move", (_e, cardId, x, y) => canvasEdit((id) => trailStore.moveCard(id, String(cardId), Number(x), Number(y))));
+// B123: several selected cards moved together; one save.
+ipcMain.handle("trail:move-many", (_e, moves) => canvasEdit((id) => trailStore.moveCards(id, (Array.isArray(moves) ? moves : []).slice(0, 2000).map((m) => ({ card: String(m?.card || ""), x: Number(m?.x), y: Number(m?.y) })))));
 ipcMain.handle("trail:group-move", (_e, groupId, x, y) => canvasEdit((id) => trailStore.moveGroup(id, String(groupId), Number(x), Number(y))));
 // Link: a drawn line (kind "you") from one card to another.
 ipcMain.handle("trail:link", (_e, from, to, label = "") => canvasEdit((id) => trailStore.link(id, String(from), String(to), { kind: "you", label: String(label || "") })));
