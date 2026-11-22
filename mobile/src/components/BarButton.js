@@ -5,17 +5,17 @@ import { Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { colors, MONO } from "../theme";
 
-export default function BarButton({ icon, text, label, onPress, onLongPress, primary, current, count, busy, a11yLabel, a11yHint, delayLongPress }) {
+export default function BarButton({ icon, text, label, onPress, onLongPress, primary, current, count, busy, a11yLabel, a11yHint, delayLongPress, steps, step, disabled }) {
   const ink = primary ? colors.bg : busy ? colors.accent : colors.text;
   return (
     <Pressable
-      onPress={onPress}
-      onLongPress={onLongPress}
+      onPress={disabled ? undefined : onPress}
+      onLongPress={disabled ? undefined : onLongPress}
       delayLongPress={delayLongPress}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel || label}
       accessibilityHint={a11yHint}
-      accessibilityState={current !== undefined ? { selected: Boolean(current) } : undefined}
+      accessibilityState={{ disabled: Boolean(disabled), ...(current !== undefined ? { selected: Boolean(current) } : {}) }}
       style={({ pressed }) => ({
         flex: 1,
         height: 52,
@@ -27,7 +27,7 @@ export default function BarButton({ icon, text, label, onPress, onLongPress, pri
         backgroundColor: primary ? colors.text : "transparent",
         borderWidth: current ? 1 : 0,
         borderColor: colors.text,
-        opacity: pressed ? 0.6 : 1,
+        opacity: disabled ? 0.35 : pressed ? 0.6 : 1,
       })}
     >
       {text !== undefined ? (
@@ -38,6 +38,14 @@ export default function BarButton({ icon, text, label, onPress, onLongPress, pri
         <Ionicons name={icon} size={20} color={ink} />
       )}
       <Text style={{ color: ink, fontSize: 10, fontWeight: "600", letterSpacing: 1.2, textTransform: "uppercase" }}>{label}</Text>
+      {steps ? (
+        // B129: which step of the Tabs ladder is showing (page, Mosaic, Gallery, canvas).
+        <View style={{ flexDirection: "row", gap: 3 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {Array.from({ length: steps }, (_, i) => (
+            <View key={i} style={{ width: 5, height: 5, backgroundColor: i === step ? ink : "rgba(255,255,255,0.3)" }} />
+          ))}
+        </View>
+      ) : null}
       {count ? (
         <Text style={{ position: "absolute", top: 4, left: "50%", marginLeft: 8, color: colors.accent, fontSize: 11, fontFamily: MONO }}>{count > 99 ? "99+" : count}</Text>
       ) : null}

@@ -39,7 +39,7 @@ function createEngagement({ store, trailOf, onCard = () => {}, onNamed = () => {
       ended(tabId);
       if (!/^https?:/i.test(url || "")) return;
       const from = lastUrl.get(tabId) || openedFrom || "";
-      const p = { url, from, via: Prov.fromPage(from), trail: trailOf(), title, shownMs: 0, engaged: false };
+      const p = { url, from, via: Prov.fromPage(from), trail: trailOf(tabId), title, shownMs: 0, engaged: false };
       pages.set(tabId, p);
       nameTrail(p);
     },

@@ -24,7 +24,7 @@ const { createEditor } = require("../trailEdit");
 
 const MAX_DOTS = 7;
 
-export default function TrailHome({ services, controller, onBrowse, onOpenUrl, onSearch, tabCount, version, bump }) {
+export default function TrailHome({ services, controller, onBrowse, onOpenUrl, onSearch, tabCount, version, bump, tabsRow }) {
   const store = services.trails;
   const research = services.research;
   const [shownId, setShownId] = useState(() => research.current.id);
@@ -170,6 +170,9 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
         </View>
       ) : null}
 
+      {/* B129: the trail's open tabs, to switch to or close (from App). */}
+      {tabsRow}
+
       {/* Search or address: opens in a tab. */}
       <View style={{ paddingHorizontal: 14, paddingBottom: 8 }}>
         <TextInput
@@ -301,7 +304,7 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
   );
 }
 
-function TrailsMenu({ visible, onClose, list, shownId, current, onPick, onNew, onRename, readonly, onOpenFile }) {
+export function TrailsMenu({ visible, onClose, list, shownId, current, onPick, onNew, onRename, readonly, onOpenFile }) {
   if (!visible) return null;
   const shown = list.find((t) => t.id === shownId);
   return (

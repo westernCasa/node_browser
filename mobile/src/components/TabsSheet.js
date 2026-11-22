@@ -5,9 +5,10 @@ import Button from "./Button";
 import Sheet from "./Sheet";
 import SwipeRow from "./SwipeRow";
 
-export default function TabsSheet({ visible, onClose, tabs, activeId, onActivate, onCloseTab, onNewTab, mosaic, onToggleMosaic, canMosaic, canSoundAll, soundAll, onToggleSoundAll, bookmarks, onOpenBookmark, onRemoveBookmark }) {
+export default function TabsSheet({ visible, onClose, header, tabs, activeId, onActivate, onCloseTab, onNewTab, mosaic, onToggleMosaic, canMosaic, canSoundAll, soundAll, onToggleSoundAll, bookmarks, onOpenBookmark, onRemoveBookmark }) {
   return (
     <Sheet visible={visible} onClose={onClose} title={`${tabs.length} tabs`} kicker="Tabs">
+      {header}
       <View style={{ flexDirection: "row", gap: 6, marginBottom: 10 }}>
         <Button label="New tab" onPress={onNewTab} small />
         {canMosaic ? <Button label={mosaic ? "Mosaic on" : "Mosaic"} active={mosaic} onPress={onToggleMosaic} small /> : null}
