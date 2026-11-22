@@ -1,17 +1,30 @@
 // Colours and shared styles (same palette as the desktop app).
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 
+// B127: the NODE design system's dark theme (surface, surface-raised, line,
+// ink, ink-muted, signal, alert, live), so the phone matches the desktop.
 export const colors = {
-  bg: "#121212",
-  bg2: "#1a1a1a",
-  bg3: "#242424",
-  line: "#2e2e2e",
-  text: "#ececec",
-  mute: "#8a8a8a",
-  accent: "#7aa2ff",
-  bad: "#ff8a80",
-  ok: "#7bd88f",
+  bg: "#000000", // surface
+  bg2: "#0e0e0f", // surface-raised
+  bg3: "#0e0e0f", // surface-raised (fields, cards)
+  line: "#2a2a2d", // line
+  text: "#ffffff", // ink
+  mute: "#a1a1a6", // ink-muted
+  accent: "#b18cff", // signal: active now only
+  bad: "#ff6b5a", // alert
+  ok: "#5ee38b", // live
 };
+
+// B127: the glass bar over the page (dark, see-through, blurred behind).
+export const GLASS = {
+  tint: "rgba(0,0,0,0.55)",
+  edge: "rgba(255,255,255,0.10)",
+  field: "rgba(255,255,255,0.08)",
+  fieldLine: "rgba(255,255,255,0.12)",
+};
+// Numbers and addresses (the design system's telemetry face; the system
+// monospace until JetBrains Mono is bundled).
+export const MONO = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });
 
 // Smallest tap area, in points (Apple HIG 44 pt; Android 48 dp is close).
 export const TAP = 44;
