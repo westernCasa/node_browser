@@ -524,6 +524,25 @@ class TrailStore {
     this.save(id);
     return c;
   }
+  // B123: several cards moved together (a selection dragged); each gets its
+  // own moved event, and the trail is saved once.
+  moveCards(id, moves, { at = this.now() } = {}) {
+    const d = this.get(id);
+    if (!d || d.trail.readonly) return null;
+    const out = [];
+    for (const m of moves || []) {
+      const c = this.card(id, m.card);
+      if (!c || c.removed || !Number.isFinite(m.x) || !Number.isFinite(m.y)) continue;
+      c.x = Math.round(m.x);
+      c.y = Math.round(m.y);
+      c.pinned = true;
+      this.event(id, { type: "moved", card: c.id, at, data: { x: c.x, y: c.y } });
+      out.push(c);
+    }
+    if (!out.length) return null;
+    this.save(id);
+    return out;
+  }
   // Removing keeps the card's events and lines; putting it back restores them.
   removeCard(id, cardId, { at = this.now() } = {}) {
     const c = this.card(id, cardId);
