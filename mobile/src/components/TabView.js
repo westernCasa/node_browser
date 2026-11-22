@@ -11,7 +11,7 @@ import { BRIDGE } from "../bridge";
 const IOS_MAJOR = String(Platform.Version || "18").split(".")[0];
 const IOS_APP_NAME = `Version/${IOS_MAJOR}.0 Mobile/15E148 Safari/604.1`;
 
-const TabView = forwardRef(function TabView({ tab, style, onMessage, onNav, onLoadEnd, onOpenWindow }, ref) {
+const TabView = forwardRef(function TabView({ tab, style, onMessage, onNav, onLoadEnd, onOpenWindow, bottomInset = 0 }, ref) {
   return (
     <WebView
       ref={ref}
@@ -32,6 +32,10 @@ const TabView = forwardRef(function TabView({ tab, style, onMessage, onNav, onLo
       onOpenWindow={(e) => onOpenWindow(e.nativeEvent.targetUrl)}
       allowsBackForwardNavigationGestures
       pullToRefreshEnabled
+      // B127: the page scrolls on under the glass bar; its end stays above it.
+      contentInset={{ bottom: bottomInset }}
+      scrollIndicatorInsets={{ bottom: bottomInset }}
+      automaticallyAdjustContentInsets={false}
       originWhitelist={["http://*", "https://*", "about:*"]}
     />
   );

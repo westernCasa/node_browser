@@ -4,14 +4,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, AppState, BackHandler, Keyboard, LayoutAnimation, PanResponder, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { BlurView } from "expo-blur";
+import BarButton from "./src/components/BarButton";
 
 import { createServices } from "./src/services";
 const Capture = require("./src/capture");
 const PageMessages = require("./src/pageMessages");
 const { createEngagement } = require("./src/engagement");
 import { autoplayCall, CENTER_ON_TAP, extractCall, MUTE_ALL, PAUSE_FOR_LIMIT, readCall, RESUME, UNMUTE } from "./src/bridge";
-import { colors, ui } from "./src/theme";
+import { colors, ui, GLASS, MONO } from "./src/theme";
 import TabView from "./src/components/TabView";
 import Button from "./src/components/Button";
 import SuggestionsSheet from "./src/components/SuggestionsSheet";
@@ -23,7 +25,6 @@ import FullTextSheet from "./src/components/FullTextSheet";
 import { captureRef } from "react-native-view-shot";
 import { Directory, File, Paths } from "expo-file-system";
 import SettingsSheet from "./src/components/SettingsSheet";
-import IconButton from "./src/components/IconButton";
 import Sheet from "./src/components/Sheet";
 import MosaicLayoutSheet from "./src/components/MosaicLayoutPicker";
 const { layoutRects, isLayout } = require("./src/mosaicLayout");
@@ -40,6 +41,11 @@ let requestSeq = 1;
 function newTab(url) {
   return { id: String(tabSeq++), startUrl: url, url, title: "", canGoBack: false, canGoForward: false, loading: true };
 }
+
+// B127: the glass bar: 6 + 52 (buttons) + 8 + 44 (address) + 8, plus the home
+// indicator area; shrunk while reading to a 28 pt strip.
+const BAR_H = 118;
+const STRIP_H = 28;
 
 export default function App() {
   return (
@@ -104,6 +110,19 @@ function Browser({ services }) {
   // 2026-11-17). They stay put while typing, in Mosaic, with a sheet open, and
   // for screen reader users.
   const [barsHidden, setBarsHidden] = useState(false);
+  // B127: the glass bar's size, the iPhone's home indicator area, and the
+  // keyboard (the address is at the bottom, so it rises above the keyboard).
+  const insets = useSafeAreaInsets();
+  const [keyboardH, setKeyboardH] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (e) => setKeyboardH(e.endCoordinates?.height || 0));
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setKeyboardH(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const barSpace = BAR_H + insets.bottom; // the bar's height when shown
   const barsRef = useRef({ hidden: false, keep: false, still: false, reduce: false });
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled?.().then((v) => (barsRef.current.reduce = v)).catch(() => {});
@@ -534,76 +553,12 @@ function Browser({ services }) {
   }, [editing, sheet, showMosaic]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg2 }} edges={["top", "bottom"]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={["top"]}>
       <StatusBar style="light" />
-      {/* Address bar, with suggestions from history and Wikipedia while typing.
-          Hidden while reading: a thin line with the site's name stays; tap it
-          to bring the bars back. */}
-      <View style={{ zIndex: 20, elevation: 20 }}>
-      {barsHidden && !editing ? (
-        <Pressable
-          onPress={() => setBars(false)}
-          hitSlop={{ top: 10, bottom: 14 }}
-          accessibilityRole="button"
-          accessibilityLabel={`${hostOf(active?.url) || "Page"}. Show the address bar and buttons`}
-          style={{ height: 22, alignItems: "center", justifyContent: "center" }}
-        >
-          <Text style={{ color: colors.mute, fontSize: 12 }} numberOfLines={1}>
-            {active?.loading ? "Loading… " : ""}
-            {hostOf(active?.url) || ""}
-          </Text>
-        </Pressable>
-      ) : (
-      <View style={{ paddingHorizontal: 8, paddingTop: 2, paddingBottom: 6 }} {...addressPan.panHandlers}>
-        <TextInput
-          style={[ui.input, { textAlign: editing ? "left" : "center", backgroundColor: colors.bg3, borderRadius: 12 }]}
-          value={editing ? address : hostOf(active?.url) || active?.url || ""}
-          accessibilityLabel="Address"
-          onFocus={() => {
-            setEditing(true);
-            setTyped(false);
-            setAddress(active?.url || "");
-          }}
-          onBlur={() => setEditing(false)}
-          onChangeText={(v) => {
-            setAddress(v);
-            setTyped(true);
-          }}
-          onSubmitEditing={() => {
-            setEditing(false);
-            navigate(normalizeUrl(address));
-          }}
-          placeholder="Search or enter address"
-          placeholderTextColor={colors.mute}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          returnKeyType="go"
-          selectTextOnFocus
-        />
-        {active?.loading && !editing ? <ActivityIndicator size="small" color={colors.mute} style={{ position: "absolute", right: 20, top: 14 }} /> : null}
-      </View>
-      )}
-      {editing ? (
-        <AddressSuggestions
-          query={typed ? address : ""}
-          history={services.history}
-          bookmarks={services.bookmarks}
-          getText={services.net.getText}
-          lang={services.settings.providers.wikipedia?.lang}
-          onPick={(url) => {
-            setEditing(false);
-            Keyboard.dismiss();
-            navigate(url);
-          }}
-        />
-      ) : null}
-      </View>
-
       {/* Tabs: every WebView stays mounted at full size. Tabs not on screen sit
           behind the visible ones instead of being shrunk away, because iOS pauses
           videos it considers invisible. */}
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: Platform.OS === "android" || showMosaic ? barSpace : 0 }}>
         {tabs.map((t) => {
           const isActive = t.id === activeId;
           const tile = showMosaic ? tiled.findIndex((x) => x.id === t.id) : -1;
@@ -626,6 +581,7 @@ function Browser({ services }) {
               <TabView
                 ref={(r) => (r ? refs.current.set(t.id, r) : null)}
                 tab={t}
+                bottomInset={Platform.OS === "ios" && !showMosaic ? barSpace : 0}
                 style={{ flex: 1, backgroundColor: "#fff" }}
                 onMessage={onMessage}
                 onNav={onNav}
@@ -647,41 +603,104 @@ function Browser({ services }) {
         })}
       </View>
 
-      {/* Bottom bar: 44 pt icon buttons. Hidden while reading. */}
-      {barsHidden ? null : (
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 4, borderTopWidth: 1, borderColor: colors.line }}>
-          <IconButton icon="chevron-back" label="Back" disabled={!active?.canGoBack} onPress={() => refs.current.get(activeId)?.goBack()} />
-          <IconButton icon="chevron-forward" label="Forward" disabled={!active?.canGoForward} onPress={() => refs.current.get(activeId)?.goForward()} />
-          <IconButton
-            icon="sparkles-outline"
-            label={`Suggestions${state.results.length ? `, ${state.results.length}` : ""}${state.busy ? ", searching" : ""}`}
-            active={state.busy}
-            badge={state.results.length}
-            onPress={() => setSheet("suggest")}
-          />
-          <IconButton icon="camera-outline" label="Capture" a11yHint="Takes a screenshot of the page and adds it to the canvas, next to the page" onPress={capture} />
-          <IconButton
-            icon="grid-outline"
-            label="Mosaic"
-            active={mosaic}
-            a11yHint="Press and hold to change the layout"
-            onPress={() => {
-              const on = !mosaic;
-              setMosaic(on);
-              // Once: say how to change the layout.
-              if (on && tabs.length > 1 && !mosaicHinted()) {
-                services.storage.write("mosaic.json", JSON.stringify({ layout, hinted: true }));
-                showToast({ text: "Press and hold Mosaic to change the layout." });
-              }
-            }}
-            onLongPress={() => setSheet("layout")}
-          />
-          {/* Tap: tab list. Press and hold: new tab. */}
-          <IconButton text={String(tabs.length)} label={`${tabs.length} ${tabs.length === 1 ? "tab" : "tabs"}, open the tab list`} a11yHint="Press and hold for a new tab" onPress={() => setSheet("tabs")} onLongPress={() => addTab(HOME_URL)} />
-          <IconButton icon="git-network-outline" label="Trail" onPress={() => setHome(true)} />
-          <IconButton icon="ellipsis-horizontal" label="More" a11yHint="Bookmark, Mosaic layout, Settings" onPress={() => setSheet("more")} />
-        </View>
-      )}
+      {/* B127: the glass bar at the bottom, in thumb reach: Ideas, Trail,
+          Capture, Tabs, More, then the address. The page runs on under it.
+          Back and Forward are the edge swipes (iOS) and the back gesture
+          (Android). While reading it shrinks to a strip with the site's name. */}
+      <View
+        style={{ position: "absolute", left: 0, right: 0, bottom: editing ? keyboardH : 0, zIndex: 30, elevation: 30, borderTopWidth: 1, borderColor: GLASS.edge, overflow: "hidden" }}
+      >
+        <BlurView intensity={40} tint="dark" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
+        <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: GLASS.tint }} />
+        {barsHidden && !editing ? (
+          <Pressable
+            onPress={() => setBars(false)}
+            hitSlop={{ top: 12 }}
+            accessibilityRole="button"
+            accessibilityLabel={`${hostOf(active?.url) || "Page"}. Show the address bar and buttons`}
+            style={{ height: STRIP_H + insets.bottom, paddingBottom: insets.bottom, alignItems: "center", justifyContent: "center" }}
+          >
+            <Text style={{ color: colors.mute, fontSize: 12, fontFamily: MONO }} numberOfLines={1}>
+              {active?.loading ? "Loading… " : ""}
+              {hostOf(active?.url) || ""}
+            </Text>
+          </Pressable>
+        ) : (
+          <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: editing ? 8 : insets.bottom + 8 }}>
+            {/* While typing: suggestions from history and Wikipedia, above the address. */}
+            {editing ? (
+              <View style={{ maxHeight: 320, marginBottom: 8 }}>
+                <AddressSuggestions
+                  query={typed ? address : ""}
+                  history={services.history}
+                  bookmarks={services.bookmarks}
+                  getText={services.net.getText}
+                  lang={services.settings.providers.wikipedia?.lang}
+                  onPick={(url) => {
+                    setEditing(false);
+                    Keyboard.dismiss();
+                    navigate(url);
+                  }}
+                />
+              </View>
+            ) : null}
+            {editing ? null : (
+              <View style={{ flexDirection: "row", marginBottom: 8 }}>
+                <BarButton
+                  icon="sparkles-outline"
+                  label="Ideas"
+                  count={state.results.length}
+                  busy={state.busy}
+                  a11yLabel={`Ideas${state.results.length ? `, ${state.results.length}` : ""}${state.busy ? ", searching" : ""}`}
+                  onPress={() => setSheet("suggest")}
+                />
+                <BarButton icon="git-network-outline" label="Trail" onPress={() => setHome(true)} />
+                <BarButton icon="camera-outline" label="Capture" primary a11yHint="Takes a screenshot of the page and adds it to the canvas, next to the page" onPress={capture} />
+                <BarButton
+                  text={String(tabs.length)}
+                  label="Tabs"
+                  current={mosaic}
+                  a11yLabel={`${tabs.length} ${tabs.length === 1 ? "tab" : "tabs"}, open the tab list`}
+                  a11yHint="Press and hold for a new tab"
+                  onPress={() => setSheet("tabs")}
+                  onLongPress={() => addTab(HOME_URL)}
+                />
+                <BarButton icon="ellipsis-horizontal" label="More" a11yHint="Forward, bookmark, Mosaic, settings" onPress={() => setSheet("more")} />
+              </View>
+            )}
+            {/* Swipe the address left or right: next or previous tab. */}
+            <View {...(editing ? {} : addressPan.panHandlers)}>
+            <TextInput
+              style={[ui.input, { textAlign: editing ? "left" : "center", backgroundColor: GLASS.field, borderColor: GLASS.fieldLine, borderRadius: 2, fontFamily: MONO, fontSize: 14 }]}
+              value={editing ? address : hostOf(active?.url) || active?.url || ""}
+              accessibilityLabel="Address"
+              onFocus={() => {
+                setEditing(true);
+                setTyped(false);
+                setAddress(active?.url || "");
+              }}
+              onBlur={() => setEditing(false)}
+              onChangeText={(v) => {
+                setAddress(v);
+                setTyped(true);
+              }}
+              onSubmitEditing={() => {
+                setEditing(false);
+                navigate(normalizeUrl(address));
+              }}
+              placeholder="Search or enter address"
+              placeholderTextColor={colors.mute}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              returnKeyType="go"
+              selectTextOnFocus
+            />
+              {active?.loading && !editing ? <ActivityIndicator size="small" color={colors.mute} style={{ position: "absolute", right: 12, top: 12 }} /> : null}
+            </View>
+          </View>
+        )}
+      </View>
 
       {sheet === "more" ? (
         <Sheet visible onClose={() => setSheet(null)} title={active?.title || hostOf(active?.url) || "This page"} kicker={hostOf(active?.url) || "More"}>
@@ -693,6 +712,22 @@ function Browser({ services }) {
                   services.bookmarks.toggle(active.url, active.title);
                   setBookmarkVersion((v) => v + 1);
                 }
+                setSheet(null);
+              }}
+            />
+            <Button
+              label="Forward"
+              disabled={!active?.canGoForward}
+              onPress={() => {
+                refs.current.get(activeId)?.goForward();
+                setSheet(null);
+              }}
+            />
+            <Button
+              label={mosaic ? "Mosaic: on" : "Mosaic: off"}
+              active={mosaic}
+              onPress={() => {
+                setMosaic(!mosaic);
                 setSheet(null);
               }}
             />
@@ -748,7 +783,7 @@ function Browser({ services }) {
       <MosaicLayoutSheet visible={sheet === "layout"} onClose={() => setSheet(null)} value={layout} onChange={setLayout} wide={wide} />
 
       {(active?.doi || active?.pmid) && !home && !sheet ? (
-        <View style={{ position: "absolute", right: 12, bottom: toast ? 128 : 70, zIndex: 39, elevation: 39 }}>
+        <View style={{ position: "absolute", right: 12, bottom: (barsHidden ? STRIP_H + insets.bottom : barSpace) + (toast ? 70 : 12), zIndex: 39, elevation: 39 }}>
           <Button label="Full text" active a11yHint="Finds a free copy of this paper" onPress={() => setSheet("fulltext")} />
         </View>
       ) : null}
@@ -763,7 +798,7 @@ function Browser({ services }) {
       />
 
       {toast && (!home || toast.sync) ? (
-        <View accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: 70, zIndex: toast.sync ? 60 : 40, elevation: toast.sync ? 60 : 40, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.bg3, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 10 }}>
+        <View accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: (barsHidden ? STRIP_H + insets.bottom : barSpace) + 12, zIndex: toast.sync ? 60 : 40, elevation: toast.sync ? 60 : 40, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.bg3, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 10 }}>
           <Text style={{ color: colors.text, flex: 1 }} numberOfLines={2}>
             {toast.text}
           </Text>
