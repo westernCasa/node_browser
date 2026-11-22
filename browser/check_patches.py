@@ -23,6 +23,29 @@ HERE = Path(__file__).resolve().parent
 RAW = "https://raw.githubusercontent.com/chromium/chromium/{version}/{path}"
 
 
+def fetch(url, tries=6):
+    """GET with retries. raw.githubusercontent.com answers 429 (too many
+    requests) now and then on shared CI machines; wait and try again, as long
+    as the server asks (Retry-After) or 5, 10, 20, 40, 60 s."""
+    import time
+    import urllib.error
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504) or i == tries - 1:
+                raise
+            wait = e.headers.get("Retry-After")
+            wait = int(wait) if wait and wait.isdigit() else min(60, 5 * 2 ** i)
+        except urllib.error.URLError:
+            if i == tries - 1:
+                raise
+            wait = min(60, 5 * 2 ** i)
+        print(f"  server busy: retrying in {wait} s ({url.rsplit('/', 1)[-1]})", flush=True)
+        time.sleep(wait)
+
+
 def read_env():
     env = {}
     for line in (HERE / "base.env").read_text().splitlines():
@@ -90,8 +113,7 @@ def main():
             continue
         dest = tree / f
         dest.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(RAW.format(version=env["CHROMIUM_VERSION"], path=f)) as r:
-            dest.write_bytes(r.read())
+        dest.write_bytes(fetch(RAW.format(version=env["CHROMIUM_VERSION"], path=f)))
 
     ugm = ungoogled_checkout(env, scratch)
     ok = True
