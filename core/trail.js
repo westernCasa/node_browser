@@ -524,6 +524,18 @@ class TrailStore {
     this.save(id);
     return c;
   }
+  // B124: a card resized from its corner. Recorded as a moved event with its
+  // size (no new event type, so older copies of NODE still sync it).
+  resizeCard(id, cardId, w, h, { at = this.now() } = {}) {
+    const c = this.card(id, cardId);
+    if (!c || c.removed || this.get(id).trail.readonly || !Number.isFinite(w) || !Number.isFinite(h)) return null;
+    c.w = Math.round(Math.min(1200, Math.max(180, w)));
+    c.h = Math.round(Math.min(1200, Math.max(110, h)));
+    c.pinned = true;
+    this.event(id, { type: "moved", card: cardId, at, data: { x: c.x, y: c.y, w: c.w, h: c.h } });
+    this.save(id);
+    return c;
+  }
   // B123: several cards moved together (a selection dragged); each gets its
   // own moved event, and the trail is saved once.
   moveCards(id, moves, { at = this.now() } = {}) {

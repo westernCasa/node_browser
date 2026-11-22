@@ -125,6 +125,10 @@
   const secsText = (s) => String(s).split(":").reduce((n, p) => n * 60 + Number(p), 0);
   const KIND_LABEL = { page: "Page", video: "Video", capture: "Capture", report: "Report", question: "Question", note: "Note", voice: "Voice", search: "Search", media: "Media", moment: "Moment" };
   const MEDIA_LABEL = { image: "Image", screenshot: "Screenshot", video: "Video", audio: "Audio" };
+  // B124: cards can be resized from their corner, within these limits; at
+  // BIG_W × BIG_H or more a page card shows its details too.
+  const MIN_W = 180, MIN_H = 110, MAX_W = 1200, MAX_H = 1200, BIG_W = 380, BIG_H = 300;
+  const clampSize = (w, h) => ({ w: Math.round(Math.min(MAX_W, Math.max(MIN_W, w))), h: Math.round(Math.min(MAX_H, Math.max(MIN_H, h))) });
   // B114: what a card shows as media, and from where: the Library file on
   // this computer, or (in an opened file) the address it came from. Older
   // capture cards of a screenshot show it too.
@@ -442,6 +446,17 @@
           e.preventDefault();
           return this.openLabelMenu(label.dataset.line);
         }
+        const grip = e.target.closest?.(".cv-resize");
+        if (grip && card && !this.readonly) {
+          // B124: resize from the corner.
+          e.preventDefault();
+          const c = this.data.cards.find((k) => k.id === card.dataset.id);
+          this.clearMulti();
+          this.select(c.id);
+          drag = { mode: "resize", id: c.id, sx: e.clientX, sy: e.clientY, w: c.w, h: c.h, el: card, moved: false };
+          vp.setPointerCapture(e.pointerId);
+          return;
+        }
         if (name && tool === "select" && !this.readonly) {
           const g = this.data.groups.find((k) => k.id === name.closest(".cv-group").dataset.id);
           drag = { mode: "group", id: g.id, sx: e.clientX, sy: e.clientY, gx: g.x, gy: g.y, el: name.closest(".cv-group"), moved: false };
@@ -493,7 +508,12 @@
           this.sayReadonly();
         } else if (drag.mode === "pan") this.setView({ x: drag.x + dx, y: drag.y + dy, z: this.v.z });
         else if (drag.mode === "card" && drag.moved) drag.el.style.transform = `translate(${drag.cx + dx / this.v.z}px, ${drag.cy + dy / this.v.z}px)`;
-        else if (drag.mode === "multi" && drag.moved) for (const it of drag.items) it.el.style.transform = `translate(${it.c.x + dx / this.v.z}px, ${it.c.y + dy / this.v.z}px)`;
+        else if (drag.mode === "resize" && drag.moved) {
+          const sz = clampSize(drag.w + dx / this.v.z, drag.h + dy / this.v.z);
+          drag.el.style.width = `${sz.w}px`;
+          drag.el.style.height = `${sz.h}px`;
+          drag.el.classList.toggle("big", sz.w >= BIG_W && sz.h >= BIG_H);
+        } else if (drag.mode === "multi" && drag.moved) for (const it of drag.items) it.el.style.transform = `translate(${it.c.x + dx / this.v.z}px, ${it.c.y + dy / this.v.z}px)`;
         else if (drag.mode === "lasso") {
           const p = world(e), a = drag.start;
           drag.rect = { x: Math.min(a.x, p.x), y: Math.min(a.y, p.y), w: Math.abs(p.x - a.x), h: Math.abs(p.y - a.y) };
@@ -524,6 +544,9 @@
         } else if (d.mode === "card" && d.moved) {
           const x = d.cx + (e.clientX - d.sx) / this.v.z, y = d.cy + (e.clientY - d.sy) / this.v.z;
           this.apply(await this.hooks.move?.(d.id, x, y));
+        } else if (d.mode === "resize" && d.moved) {
+          const sz = clampSize(d.w + (e.clientX - d.sx) / this.v.z, d.h + (e.clientY - d.sy) / this.v.z);
+          this.apply(await this.hooks.resize?.(d.id, sz.w, sz.h));
         } else if (d.mode === "multi") {
           if (!d.moved) {
             // A click (no drag) on one of them selects just that card.
@@ -568,6 +591,7 @@
       vp.addEventListener("pointerup", end);
       vp.addEventListener("pointercancel", () => {
         if (drag?.box) drag.box.remove();
+        if (drag?.mode === "resize") Object.assign(drag.el.style, { width: `${drag.w}px`, height: `${drag.h}px` });
         if (drag?.mode === "multi") for (const it of drag.items) it.el.style.transform = `translate(${it.c.x}px, ${it.c.y}px)`;
         drag = null;
         this.drawDraft(null);
@@ -605,7 +629,7 @@
         // double-click arrives on it: find the card under the pointer.
         const under = document.elementFromPoint(e.clientX, e.clientY) || e.target;
         const card = under.closest?.(".cv-card");
-        if (!card || this.replay || under.closest?.(".cv-media-ctl, video[controls]")) return;
+        if (!card || this.replay || under.closest?.(".cv-media-ctl, video[controls], .cv-resize")) return;
         const c = this.data?.cards.find((k) => k.id === card.dataset.id);
         if (c && mediaOf(c)) return this.openViewer(c);
         this.openCard(card.dataset.id);
@@ -952,7 +976,15 @@
       el.append(h("div", "cv-card-title", title || ""));
       if (c.kind === "moment") el.append(...this.momentParts(c));
       const sub = md || c.kind === "moment" ? "" : this.cardSub(c);
-      if (sub && !pv?.thumb) el.append(h("div", "cv-card-sub", sub));
+      // B124: a card made bigger shows more: the excerpt even with a picture,
+      // and the page's details (authors, date, source, keywords, address).
+      const big = c.w >= BIG_W && c.h >= BIG_H;
+      if (big) el.classList.add("big");
+      if (sub && (!pv?.thumb || big)) el.append(h("div", "cv-card-sub", sub));
+      if (big && !md) {
+        const more = this.cardMore(c);
+        if (more) el.append(more);
+      }
       // How the page was reached (B83). NODE's own picks are marked.
       const via = c.kind === "page" && root.NodeProvenance ? root.NodeProvenance.viaText(c.via, c.played) : "";
       if (via) {
@@ -979,6 +1011,13 @@
       }
       const foot = this.cardFoot(c);
       if (foot) el.append(h("div", "cv-card-foot", foot));
+      // B124: drag the corner to resize (not in opened files or Replay).
+      if (!this.readonly) {
+        const grip = h("div", "cv-resize");
+        grip.setAttribute("aria-hidden", "true");
+        grip.title = "Drag to resize";
+        el.append(grip);
+      }
       el.setAttribute("aria-label", `${KIND_LABEL[c.kind] || "Card"}: ${title || ""}${pv ? ", open in a tab" : ""}`);
       return el;
     }
@@ -1446,6 +1485,24 @@
       this.vp.focus?.();
     }
 
+    // B124: details shown on a big page card.
+    cardMore(c) {
+      if (!["page", "video", "search", "report"].includes(c.kind)) return null;
+      const rows = [];
+      const ci = c.cite || {};
+      const who = (ci.authors || []).map((a) => (typeof a === "string" ? a : [a.given, a.family].filter(Boolean).join(" ") || a.literal || "")).filter(Boolean);
+      if (who.length) rows.push(["By", who.slice(0, 4).join(", ") + (who.length > 4 ? ` and ${who.length - 4} more` : "")]);
+      const src = [ci.container, ci.publisher].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
+      if (src) rows.push(["In", src]);
+      if (ci.date) rows.push(["Date", String(ci.date)]);
+      if (ci.doi) rows.push(["DOI", ci.doi]);
+      if (c.keywords?.length) rows.push(["Keywords", c.keywords.slice(0, 10).join(" · ")]);
+      if (c.url) rows.push(["Address", c.url]);
+      if (!rows.length) return null;
+      const box = h("dl", "cv-card-more");
+      for (const [k, v] of rows) box.append(h("dt", "", k), h("dd", "", v));
+      return box;
+    }
     cardSub(c) {
       if (c.kind === "question") {
         if (c.conclusion) return c.conclusion;

@@ -403,4 +403,17 @@ const session = (id, extra) => ({
   assert.strictEqual(store.moveCards(t, [{ card: a.id, x: NaN, y: 0 }]), null);
   ok("B123: several cards move together, each with its own moved event");
 }
+// B124: a card resized from its corner, within limits.
+{
+  const store = new TrailStore(memoryStorage(), { now });
+  const t = store.create("Sizes").trail.id;
+  const a = store.freeNote(t, { x: 10, y: 20, text: "a" });
+  store.resizeCard(t, a.id, 520, 410);
+  assert.deepStrictEqual([store.card(t, a.id).w, store.card(t, a.id).h, store.card(t, a.id).x], [520, 410, 10]);
+  store.resizeCard(t, a.id, 20, 5000);
+  assert.deepStrictEqual([store.card(t, a.id).w, store.card(t, a.id).h], [180, 1200]);
+  const ev = store.events(t).filter((e) => e.type === "moved");
+  assert.ok(ev.length === 2 && ev[0].data.w === 520 && ev[0].data.h === 410);
+  ok("B124: cards resize within 180–1200 × 110–1200, recorded as moved events with the size");
+}
 console.log(`\n${n} checks passed (ENGAGED_MS ${ENGAGED_MS})`);
