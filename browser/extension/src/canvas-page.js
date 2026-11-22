@@ -34,6 +34,7 @@ const canvas = new window.TrailCanvas(
     put: async (o) => (await call("place", o)) && refresh(),
     remove: async (id) => (await call("remove", { card: id })) && refresh(),
     move: (card, x, y) => call("move", { card, x, y }),
+    moveMany: (moves) => call("moveMany", { moves }),
     groupMove: (group, x, y) => call("groupMove", { group, x, y }),
     link: (from, to) => call("link", { from, to }),
     linkLabel: (line, label) => call("linkLabel", { line, label }),

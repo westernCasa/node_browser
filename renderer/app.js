@@ -4080,6 +4080,7 @@ async function openCanvas({ focus = false, select = "" } = {}) {
     remove: async (id) => (await api.trailRemove(id)) && refreshCanvasData(),
     // B105: canvas tools. Each returns { result, snap } for the canvas to draw.
     move: (id, x, y) => api.trailMove(id, x, y),
+    moveMany: (moves) => api.trailMoveMany(moves),
     groupMove: (id, x, y) => api.trailGroupMove(id, x, y),
     link: (from, to) => api.trailLink(from, to),
     linkLabel: (line, label) => api.trailLinkLabel(line, label),

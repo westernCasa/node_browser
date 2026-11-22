@@ -391,4 +391,16 @@ const session = (id, extra) => ({
   assert.strictEqual(store.get(c).trail.name, "Mine");
   ok("B128: a new trail is named by its first search or page, once; typed names stay");
 }
+// B123: several cards moved together.
+{
+  const store = new TrailStore(memoryStorage(), { now });
+  const t = store.create("Moves").trail.id;
+  const a = store.freeNote(t, { x: 0, y: 0, text: "a" }), b = store.freeNote(t, { x: 300, y: 0, text: "b" });
+  const out = store.moveCards(t, [{ card: a.id, x: 40, y: 60 }, { card: b.id, x: 340, y: 60 }, { card: "nope", x: 1, y: 1 }]);
+  assert.strictEqual(out.length, 2);
+  assert.deepStrictEqual([store.card(t, a.id).x, store.card(t, a.id).y, store.card(t, b.id).x, store.card(t, a.id).pinned], [40, 60, 340, true]);
+  assert.strictEqual(store.events(t).filter((e) => e.type === "moved").length, 2);
+  assert.strictEqual(store.moveCards(t, [{ card: a.id, x: NaN, y: 0 }]), null);
+  ok("B123: several cards move together, each with its own moved event");
+}
 console.log(`\n${n} checks passed (ENGAGED_MS ${ENGAGED_MS})`);

@@ -203,6 +203,52 @@ const server = http.createServer((req, res) => {
   await ui.click(`#canvas .cv-card[data-id="${B.id}"]`, { modifiers: ["Shift"] });
   await sleep(300);
   check("shift-click selects several: 2 selected, View in Mosaic", await ui.evaluate(() => !document.querySelector("#canvas .cv-multibar").hidden && /2 selected/.test(document.querySelector("#canvas .cv-multibar").textContent)));
+
+  // B123: drag one of the selected cards: both move by the same amount, and
+  // stay selected.
+  const box = async (id) => ui.evaluate((id) => { const r = document.querySelector(`#canvas .cv-card[data-id="${id}"]`).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 20 }; }, id);
+  const pos0 = Object.fromEntries((await snap()).cards.filter((c) => c.id === A.id || c.id === B.id).map((c) => [c.id, [c.x, c.y]]));
+  const zoom = await ui.evaluate(() => trailCanvas.v?.z || 1).catch(() => 1);
+  const pa = await box(A.id);
+  await ui.mouse.move(pa.x, pa.y);
+  await ui.mouse.down();
+  await ui.mouse.move(pa.x + 60, pa.y + 40, { steps: 6 });
+  await ui.mouse.up();
+  await sleep(800);
+  const pos1 = Object.fromEntries((await snap()).cards.filter((c) => c.id === A.id || c.id === B.id).map((c) => [c.id, [c.x, c.y]]));
+  const dA = [pos1[A.id][0] - pos0[A.id][0], pos1[A.id][1] - pos0[A.id][1]], dB = [pos1[B.id][0] - pos0[B.id][0], pos1[B.id][1] - pos0[B.id][1]];
+  check("dragging one of the selected cards moves them all by the same amount", dA[0] > 10 && dA[1] > 5 && dA[0] === dB[0] && dA[1] === dB[1], JSON.stringify({ dA, dB, zoom }));
+  check("and they stay selected", await ui.evaluate(() => document.querySelectorAll("#canvas .cv-card.multi").length === 2 && !document.querySelector("#canvas .cv-multibar").hidden));
+  const evMoved = fs.readFileSync(path.join(userData, "trails", "s-tools", "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((e) => e.type === "moved" && (e.card === A.id || e.card === B.id));
+  check("each card's move is its own event", new Set(evMoved.slice(-2).map((e) => e.card)).size === 2);
+  // A click on one of them (no drag) selects just that card.
+  await ui.click(`#canvas .cv-card[data-id="${B.id}"]`);
+  await sleep(300);
+  check("a click on one selects just that card", await ui.evaluate(() => document.querySelectorAll("#canvas .cv-card.multi").length === 0 && document.querySelector("#canvas .cv-multibar").hidden));
+  // Shift-drag on the background draws a box that selects the cards in it.
+  const all = (await snap()).cards.filter((c) => !c.removed);
+  const vpBox = await ui.evaluate(() => { const r = document.querySelector("#canvas .cv-vp").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  await ui.evaluate(() => trailCanvas.fit(false));
+  await sleep(500);
+  await ui.keyboard.down("Shift");
+  await ui.mouse.move(vpBox.x + 4, vpBox.y + 4);
+  await ui.mouse.down();
+  await ui.mouse.move(vpBox.x + vpBox.w - 4, vpBox.y + vpBox.h - 4, { steps: 8 });
+  await ui.mouse.up();
+  await ui.keyboard.up("Shift");
+  await sleep(400);
+  const lasso = await ui.evaluate(() => document.querySelectorAll("#canvas .cv-card.multi").length);
+  check("shift-drag on the background selects the cards in the box", lasso >= 2 && lasso <= all.length, `${lasso} of ${all.length}`);
+  await ui.keyboard.press("Escape");
+  await sleep(200);
+  check("Esc clears the selection", await ui.evaluate(() => document.querySelectorAll("#canvas .cv-card.multi").length === 0));
+  await ui.click("#canvas .cv-vp", { position: { x: 10, y: 10 } });
+  await ui.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  await sleep(300);
+  check("⌘A selects every card", (await ui.evaluate(() => document.querySelectorAll("#canvas .cv-card.multi").length)) === all.length, String(all.length));
+  await ui.click(`#canvas .cv-card[data-id="${A.id}"]`);
+  await ui.click(`#canvas .cv-card[data-id="${B.id}"]`, { modifiers: ["Shift"] });
+  await sleep(300);
   await ui.click("#canvas .cv-multibar button");
   await sleep(2500);
   const mos = await ui.evaluate(() => ({ layout, tiles: tabs.filter((x) => x.tile).map((x) => x.url) }));

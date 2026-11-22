@@ -450,6 +450,13 @@
         } else if (card && tool === "select") {
           const id = card.dataset.id;
           if (e.shiftKey) return this.toggleMulti(id);
+          // B123: dragging one of several selected cards moves them all.
+          if (this.multi.size > 1 && this.multi.has(id) && !this.readonly) {
+            const items = [...this.multi].map((cid) => ({ id: cid, c: this.data.cards.find((k) => k.id === cid), el: this.cardsEl.querySelector(`.cv-card[data-id="${CSS.escape(cid)}"]`) })).filter((it) => it.c && it.el);
+            drag = { mode: "multi", id, sx: e.clientX, sy: e.clientY, items, moved: false };
+            vp.setPointerCapture(e.pointerId);
+            return;
+          }
           this.clearMulti();
           this.select(id);
           if (this.readonly) {
@@ -459,6 +466,11 @@
           }
           const c = this.data.cards.find((k) => k.id === id);
           drag = { mode: "card", id, sx: e.clientX, sy: e.clientY, cx: c.x, cy: c.y, el: card, moved: false };
+        } else if (!card && tool === "select" && e.shiftKey && !this.readonly) {
+          // B123: shift-drag on the background draws a box that selects the
+          // cards whose centre is in it (added to the ones already selected).
+          drag = { mode: "lasso", start: world(e), box: h("div", "cv-box cv-lasso"), sx: e.clientX, sy: e.clientY, moved: false };
+          this.labelsEl.append(drag.box);
         } else if (tool === "group") {
           const p = world(e);
           drag = { mode: "box", start: p, box: h("div", "cv-box") };
@@ -481,6 +493,15 @@
           this.sayReadonly();
         } else if (drag.mode === "pan") this.setView({ x: drag.x + dx, y: drag.y + dy, z: this.v.z });
         else if (drag.mode === "card" && drag.moved) drag.el.style.transform = `translate(${drag.cx + dx / this.v.z}px, ${drag.cy + dy / this.v.z}px)`;
+        else if (drag.mode === "multi" && drag.moved) for (const it of drag.items) it.el.style.transform = `translate(${it.c.x + dx / this.v.z}px, ${it.c.y + dy / this.v.z}px)`;
+        else if (drag.mode === "lasso") {
+          const p = world(e), a = drag.start;
+          drag.rect = { x: Math.min(a.x, p.x), y: Math.min(a.y, p.y), w: Math.abs(p.x - a.x), h: Math.abs(p.y - a.y) };
+          Object.assign(drag.box.style, { transform: `translate(${drag.rect.x}px, ${drag.rect.y}px)`, width: `${drag.rect.w}px`, height: `${drag.rect.h}px` });
+          drag.ids = this.cardsIn(drag.rect);
+          for (const el of this.cardsEl.querySelectorAll(".cv-card")) el.classList.toggle("lasso", drag.ids.includes(el.dataset.id));
+          drag.box.dataset.count = drag.ids.length ? `${drag.ids.length} ${drag.ids.length === 1 ? "card" : "cards"}` : "";
+        }
         else if (drag.mode === "group" && drag.moved) drag.el.style.transform = `translate(${drag.gx + dx / this.v.z}px, ${drag.gy + dy / this.v.z}px)`;
         else if (drag.mode === "box") {
           const p = world(e), a = drag.start;
@@ -503,6 +524,25 @@
         } else if (d.mode === "card" && d.moved) {
           const x = d.cx + (e.clientX - d.sx) / this.v.z, y = d.cy + (e.clientY - d.sy) / this.v.z;
           this.apply(await this.hooks.move?.(d.id, x, y));
+        } else if (d.mode === "multi") {
+          if (!d.moved) {
+            // A click (no drag) on one of them selects just that card.
+            this.clearMulti();
+            this.select(d.id);
+          } else {
+            const dx = (e.clientX - d.sx) / this.v.z, dy = (e.clientY - d.sy) / this.v.z;
+            this.apply(await this.hooks.moveMany?.(d.items.map((it) => ({ card: it.id, x: it.c.x + dx, y: it.c.y + dy }))));
+            this.paintMulti();
+          }
+        } else if (d.mode === "lasso") {
+          d.box.remove();
+          for (const el of this.cardsEl.querySelectorAll(".cv-card.lasso")) el.classList.remove("lasso");
+          if (d.ids?.length) {
+            if (this.selected) this.multi.add(this.selected);
+            for (const id of d.ids) this.multi.add(id);
+            this.select(null);
+            this.paintMulti();
+          }
         } else if (d.mode === "group" && d.moved) {
           const x = d.gx + (e.clientX - d.sx) / this.v.z, y = d.gy + (e.clientY - d.sy) / this.v.z;
           this.apply(await this.hooks.groupMove?.(d.id, x, y));
@@ -528,6 +568,7 @@
       vp.addEventListener("pointerup", end);
       vp.addEventListener("pointercancel", () => {
         if (drag?.box) drag.box.remove();
+        if (drag?.mode === "multi") for (const it of drag.items) it.el.style.transform = `translate(${it.c.x}px, ${it.c.y}px)`;
         drag = null;
         this.drawDraft(null);
       });
@@ -590,6 +631,12 @@
           this.fit(true);
         } else if (e.key === "Enter" && e.target.closest(".cv-card")) {
           this.openCard(e.target.closest(".cv-card").dataset.id);
+        } else if (e.key.toLowerCase() === "a" && (e.metaKey || e.ctrlKey) && !this.replay) {
+          // B123: ⌘A selects every card on the canvas.
+          e.preventDefault();
+          this.selectAll();
+        } else if (e.key === "Escape" && this.multi.size) {
+          this.clearMulti();
         }
       });
       this.cardsEl.addEventListener("focusin", (e) => {
@@ -626,6 +673,7 @@
     show(snap, previews = {}, { seenAt = 0 } = {}) {
       if (this.replay && snap?.trail?.id !== this.data?.trail?.id) this.endReplay();
       this.seenAt = seenAt;
+      const sameTrail = snap?.trail?.id && snap.trail.id === this.data?.trail?.id;
       this.data = snap;
       // Tools are off for opened files (read-only trails) (B105).
       this.readonly = Boolean(snap?.trail?.readonly);
@@ -633,7 +681,9 @@
       this.selRemove.hidden = this.readonly;
       this.el.classList.toggle("readonly", this.readonly);
       this.setTool("select");
-      this.multi.clear();
+      // B123: a redraw of the same trail keeps the cards selected.
+      if (sameTrail) for (const id of [...this.multi]) !snap.cards.some((c) => c.id === id && !c.removed) && this.multi.delete(id);
+      else this.multi.clear();
       this.paintMulti();
       this.previews = previews || {};
       this.selected = snap?.view?.selected || null;
@@ -1100,6 +1150,15 @@
       this.select(null);
       this.paintMulti();
     }
+    // B123: the cards whose centre is inside a rectangle (world coordinates).
+    cardsIn(r) {
+      return (this.data?.cards || []).filter((c) => !c.removed && c.x + c.w / 2 >= r.x && c.x + c.w / 2 <= r.x + r.w && c.y + c.h / 2 >= r.y && c.y + c.h / 2 <= r.y + r.h).map((c) => c.id);
+    }
+    selectAll() {
+      this.multi = new Set((this.data?.cards || []).filter((c) => !c.removed).map((c) => c.id));
+      this.select(null);
+      this.paintMulti();
+    }
     clearMulti() {
       if (!this.multi.size) return;
       this.multi.clear();
@@ -1108,7 +1167,7 @@
     paintMulti() {
       for (const el of this.cardsEl.querySelectorAll(".cv-card")) el.classList.toggle("multi", this.multi.has(el.dataset.id));
       this.multiBar.hidden = this.multi.size < 2;
-      this.multiText.textContent = `${this.multi.size} selected`;
+      this.multiText.textContent = this.readonly ? `${this.multi.size} selected` : `${this.multi.size} selected · drag one to move them`;
     }
     // A hook's result: { result, snap }. Draws the new snapshot, keeping the view.
     apply(r) {
