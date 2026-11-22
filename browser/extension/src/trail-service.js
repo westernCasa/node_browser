@@ -126,6 +126,7 @@ const ops = {
   remove: ({ card }) => (store.removeCard(cur(), String(card)) ? snap() : null),
   // B105: canvas tools.
   move: ({ card, x, y }) => editable((id) => store.moveCard(id, String(card), Number(x), Number(y))),
+  resize: ({ card, w, h }) => editable((id) => store.resizeCard(id, String(card), Number(w), Number(h))),
   moveMany: ({ moves }) => editable((id) => store.moveCards(id, (Array.isArray(moves) ? moves : []).slice(0, 2000).map((m) => ({ card: String(m?.card || ""), x: Number(m?.x), y: Number(m?.y) })))),
   groupMove: ({ group, x, y }) => editable((id) => store.moveGroup(id, String(group), Number(x), Number(y))),
   link: ({ from, to, label = "" }) => editable((id) => store.link(id, String(from), String(to), { kind: "you", label: String(label || "") })),

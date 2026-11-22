@@ -249,6 +249,45 @@ const server = http.createServer((req, res) => {
   await ui.click(`#canvas .cv-card[data-id="${A.id}"]`);
   await ui.click(`#canvas .cv-card[data-id="${B.id}"]`, { modifiers: ["Shift"] });
   await sleep(300);
+
+  // B124: drag a card's corner to resize it; a big page card shows more.
+  // A page card whose corner nothing covers (cards moved above may overlap).
+  const R = await ui.evaluate(() => [...document.querySelectorAll("#canvas .cv-card.k-page")].map((el) => {
+    const r = el.querySelector(".cv-resize").getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".cv-card") === el ? el.dataset.id : null;
+  }).find(Boolean));
+  await ui.click(`#canvas .cv-card[data-id="${R}"]`, { position: { x: 20, y: 20 } });
+  await sleep(200);
+  const grip = await ui.evaluate((id) => { const r = document.querySelector(`#canvas .cv-card[data-id="${id}"] .cv-resize`).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, R);
+  const w0 = (await snap()).cards.find((c) => c.id === R);
+  await ui.mouse.move(grip.x, grip.y);
+  await ui.mouse.down();
+  await ui.mouse.move(grip.x + 220, grip.y + 200, { steps: 8 });
+  await ui.mouse.up();
+  await sleep(800);
+  const w1 = (await snap()).cards.find((c) => c.id === R);
+  const z = await ui.evaluate(() => trailCanvas.v.z);
+  check("dragging a card's corner resizes it", Math.abs(w1.w - (w0.w + 220 / z)) <= 2 && Math.abs(w1.h - (w0.h + 200 / z)) <= 2 && w1.x === w0.x && w1.y === w0.y, JSON.stringify({ w0: [w0.w, w0.h], w1: [w1.w, w1.h], z }));
+  const big = await ui.evaluate((id) => { const el = document.querySelector(`#canvas .cv-card[data-id="${id}"]`); return { big: el.classList.contains("big"), more: [...el.querySelectorAll(".cv-card-more dt")].map((d) => d.textContent), w: el.offsetWidth }; }, R);
+  await ui.locator(`#canvas .cv-card[data-id="${R}"]`).screenshot({ path: path.join(OUT, "43-big-card.png") });
+  check("a big page card shows its details (address and more)", big.big && big.more.includes("Address"), JSON.stringify(big));
+  const ev2 = fs.readFileSync(path.join(userData, "trails", "s-tools", "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((e) => e.type === "moved" && e.card === R).at(-1);
+  check("the new size is saved with the trail and recorded", ev2?.data?.w === w1.w && ev2?.data?.h === w1.h);
+  await ui.evaluate(() => trailCanvas.setView({ x: trailCanvas.v.x - 300, y: trailCanvas.v.y - 300, z: trailCanvas.v.z })); // clear of the minimap
+  await sleep(300);
+  const grip2 = await ui.evaluate((id) => { const el = document.querySelector(`#canvas .cv-card[data-id="${id}"]`); el.parentNode.append(el); const r = el.querySelector(".cv-resize").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, R);
+  await ui.mouse.move(grip2.x, grip2.y);
+  await ui.mouse.down();
+  await ui.mouse.move(grip2.x - 600, grip2.y - 600, { steps: 6 });
+  await ui.mouse.up();
+  await sleep(800);
+  const w2 = (await snap()).cards.find((c) => c.id === R);
+  check("it can't get smaller than 180 × 110", w2.w === 180 && w2.h === 110, `${w2.w}×${w2.h}`);
+  await ui.evaluate(() => trailCanvas.fit(false));
+  await sleep(400);
+  await ui.click(`#canvas .cv-card[data-id="${A.id}"]`);
+  await ui.click(`#canvas .cv-card[data-id="${B.id}"]`, { modifiers: ["Shift"] });
+  await sleep(300);
   await ui.click("#canvas .cv-multibar button");
   await sleep(2500);
   const mos = await ui.evaluate(() => ({ layout, tiles: tabs.filter((x) => x.tile).map((x) => x.url) }));
