@@ -882,7 +882,8 @@ function trailSnapshot(id) {
   // B87: whether each saved copy is on this computer.
   if (snap) snap.cards = snap.cards.map((c) => (c.copies?.length ? { ...c, copies: c.copies.map((x) => ({ ...x, here: fs.existsSync(copyFile(x.sha256)) })) } : c));
   // B125: a page picture shows only where its file is (not on other devices).
-  if (snap) snap.cards = snap.cards.map((c) => (c.shot ? { ...c, shot: fs.existsSync(shotFile(snap.trail.id, c.shot.file)) ? c.shot : null } : c));
+  // (A phone's capture keeps its own picture's address as a string; not here.)
+  if (snap) snap.cards = snap.cards.map((c) => (c.shot ? { ...c, shot: c.kind === "page" && /^shot-[a-z0-9-]+\.jpg$/.test(c.shot?.file || "") && fs.existsSync(shotFile(snap.trail.id, c.shot.file)) ? c.shot : null } : c));
   return snap;
 }
 
