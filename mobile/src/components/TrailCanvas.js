@@ -3,7 +3,7 @@
 // your own; Sven, 2026-11-15): press and hold a card, or a group's name, then
 // drag to move it; taps go to the tool in use (see CanvasEditor.js).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PanResponder, Pressable, Text, View } from "react-native";
+import { Image, PanResponder, Pressable, Text, View } from "react-native";
 import { colors, ui } from "../theme";
 import Button from "./Button";
 
@@ -28,6 +28,7 @@ export default function TrailCanvas({ snap, onCard, shown = null, focus = null, 
   const dragRef = useRef(null);
   const dragTaken = useRef(false); // the finger moved, so the canvas took the drag
   const [drag, setDrag] = useState(null); // { kind, id, dx, dy } in world units
+  const [noShot, setNoShot] = useState(() => new Set()); // B126: pictures not on this phone
   const editRef = useRef({});
   editRef.current = { onMoveCard, onMoveGroup };
   const count = snap?.cards?.length || 0;
@@ -219,10 +220,20 @@ export default function TrailCanvas({ snap, onCard, shown = null, focus = null, 
                     {start ? "Start here · " : ""}
                     {f.kicker}
                   </Text>
-                  <Text style={{ color: colors.text, fontSize: 20, fontWeight: "600", marginTop: 6 }} numberOfLines={3}>
-                    {f.title}
-                  </Text>
-                  {f.text ? (
+                  {M.cardShot(c) && !noShot.has(c.id) ? (
+                    <Image
+                      source={{ uri: M.cardShot(c) }}
+                      resizeMode="cover"
+                      onError={() => setNoShot((s) => new Set(s).add(c.id))}
+                      style={{ flex: 1, marginTop: 8, marginHorizontal: -14, marginBottom: -14, backgroundColor: colors.bg2 }}
+                      accessibilityLabel="Screenshot of the page"
+                    />
+                  ) : (
+                    <Text style={{ color: colors.text, fontSize: 20, fontWeight: "600", marginTop: 6 }} numberOfLines={3}>
+                      {f.title}
+                    </Text>
+                  )}
+                  {f.text && !(M.cardShot(c) && !noShot.has(c.id)) ? (
                     <Text style={{ color: colors.mute, fontSize: 15, marginTop: 6, lineHeight: 20 }} numberOfLines={4}>
                       {f.text}
                     </Text>

@@ -125,6 +125,10 @@ function buildCapture(info, { at = Date.now(), selection = "", shot = "" } = {})
   };
 }
 
+// B126: a screenshot card's size on the canvas (a phone screen is tall).
+const SHOT_W = 300;
+const SHOT_H = 400;
+
 // Saves the capture into the trail. The page becomes a card first (if it is
 // not one), then the capture card, linked "captured from" the page.
 // Returns { card, page, newPage } so Undo can take back both.
@@ -132,6 +136,9 @@ function saveCapture(store, trailId, card, { at = card.time, pageTitle } = {}) {
   const existing = store.pageCard(trailId, card.url);
   const had = existing && !existing.removed ? existing : null;
   const page = had || store.placePage(trailId, card.url, { title: pageTitle || card.title, at });
+  // B126: a screenshot is a bigger card, placed next to its page.
+  if (card.shot && !card.w) Object.assign(card, { w: SHOT_W, h: SHOT_H });
+  if (page && typeof card.x !== "number") Object.assign(card, store.spotNear(trailId, page, card.w || 260, card.h || 180));
   const c = store.addCard(trailId, card, { at, event: "captured", data: { url: card.url, title: card.quote || card.title } });
   if (c && page) store.link(trailId, page.id, c.id, { kind: "auto", label: "captured from", at });
   return { card: c, page, newPage: Boolean(page && !had) };
@@ -148,7 +155,7 @@ function undoCapture(store, trailId, saved) {
 
 // A short confirmation: "Captured to Sourdough starters · DOI found".
 function capturedText(card, trailName) {
-  const bits = [`Captured to ${trailName || "the trail"}`];
+  const bits = [card.shot ? `Screenshot added to ${trailName || "the trail"}'s canvas` : `Captured to ${trailName || "the trail"}`];
   if (card.quote) bits.push("with the selected text");
   if (card.doi) bits.push("DOI found");
   return bits.join(" · ");

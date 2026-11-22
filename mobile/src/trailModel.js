@@ -76,6 +76,9 @@ function cardFace(c) {
   return { kicker, title, text: String(text || "").replace(/\s+/g, " ").trim() };
 }
 
+// B126: the picture a capture took on this phone (a file address), if any.
+const cardShot = (c) => (c?.kind === "capture" && typeof c.shot === "string" && /^file:/.test(c.shot) ? c.shot : "");
+
 function lastReplyText(list) {
   let last = null;
   const walk = (l) => (l || []).forEach((r) => ((last = r), walk(r.replies)));
@@ -195,7 +198,7 @@ const byteLength = (text) => {
   return n;
 };
 
-module.exports = {
+module.exports = { cardShot,
   FILE_MAX,
   NOTE_MAX,
   ago,

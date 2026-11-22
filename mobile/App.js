@@ -370,7 +370,7 @@ function Browser({ services }) {
     const card = built.card;
     card.id = `c${at.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     try {
-      const tmp = await captureRef(tileRefs.current.get(id), { format: "jpg", quality: 0.6, width: 480, result: "tmpfile" });
+      const tmp = await captureRef(tileRefs.current.get(id), { format: "jpg", quality: 0.7, width: 720, result: "tmpfile" });
       const dir = new Directory(Paths.document, "captures");
       if (!dir.exists) dir.create();
       const dest = new File(dir, `${card.id}.jpg`);
@@ -659,7 +659,7 @@ function Browser({ services }) {
             badge={state.results.length}
             onPress={() => setSheet("suggest")}
           />
-          <IconButton icon="scan-outline" label="Capture" a11yHint="Saves this page, the selected text and a thumbnail into the trail" onPress={capture} />
+          <IconButton icon="camera-outline" label="Capture" a11yHint="Takes a screenshot of the page and adds it to the canvas, next to the page" onPress={capture} />
           <IconButton
             icon="grid-outline"
             label="Mosaic"
@@ -767,6 +767,7 @@ function Browser({ services }) {
           <Text style={{ color: colors.text, flex: 1 }} numberOfLines={2}>
             {toast.text}
           </Text>
+          {toast.saved?.card?.shot ? <Button label="View" small onPress={() => (setToast(null), setHome(true))} /> : null}
           {toast.saved ? <Button label="Undo" small onPress={undoCapture} /> : null}
           {toast.undoTrail ? <Button label="Undo" small onPress={undoTrailDelete} /> : null}
         </View>
