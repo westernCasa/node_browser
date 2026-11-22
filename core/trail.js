@@ -499,6 +499,13 @@ class TrailStore {
     this.save(id);
     return c;
   }
+  // B126: a free spot for a w × h card next to another card (as B104 places
+  // pages): { x, y }.
+  spotNear(id, source, w, h) {
+    const d = this.get(id);
+    if (!d) return {};
+    return placeNear({ cards: d.cards.filter((c) => !c.removed), groups: d.groups }, source && !source.removed ? source : null, w, h, { near: this.below(id, w) });
+  }
   // A free spot under all cards, left-aligned. Used until B104 places cards.
   below(id, w = 260) {
     const cards = (this.get(id)?.cards || []).filter((c) => !c.removed);
@@ -691,6 +698,17 @@ class TrailStore {
     c.cite = clean;
     this.save(id);
     return clean;
+  }
+  // B125: the picture taken of a page when it became a card, kept in the
+  // trail's files/ folder on this computer. Not an event; files never leave
+  // the computer (they don't go in trail files, and other devices show none).
+  setShot(id, url, shot) {
+    const d = this.get(id);
+    const c = url && this.pageCard(id, url);
+    if (!d || d.trail.readonly || !c || isSensitiveUrl(url) || !/^shot-[a-z0-9-]+\.jpg$/.test(shot?.file || "")) return null;
+    c.shot = { file: shot.file, at: Number(shot.at) || this.now(), w: Number(shot.w) || 0, h: Number(shot.h) || 0 };
+    this.save(id);
+    return c;
   }
   // ---- media moments (B88) ----
   // A section of a video or audio page, a to b in seconds, with the caption
