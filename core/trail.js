@@ -699,6 +699,17 @@ class TrailStore {
     this.save(id);
     return clean;
   }
+  // B125: the picture taken of a page when it became a card, kept in the
+  // trail's files/ folder on this computer. Not an event; files never leave
+  // the computer (they don't go in trail files, and other devices show none).
+  setShot(id, url, shot) {
+    const d = this.get(id);
+    const c = url && this.pageCard(id, url);
+    if (!d || d.trail.readonly || !c || isSensitiveUrl(url) || !/^shot-[a-z0-9-]+\.jpg$/.test(shot?.file || "")) return null;
+    c.shot = { file: shot.file, at: Number(shot.at) || this.now(), w: Number(shot.w) || 0, h: Number(shot.h) || 0 };
+    this.save(id);
+    return c;
+  }
   // ---- media moments (B88) ----
   // A section of a video or audio page, a to b in seconds, with the caption
   // text shown during it when the site had captions. It goes next to its
