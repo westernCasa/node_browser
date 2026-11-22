@@ -109,7 +109,7 @@ jobs:
       - name: Extension in Chromium of the same version
         run: |
           source browser/base.env
-          curl -sSLf -o /tmp/ugc.tar.xz "https://github.com/ungoogled-software/ungoogled-chromium-portablelinux/releases/download/${UNGOOGLED_MACOS_TAG%.*}/ungoogled-chromium-${UNGOOGLED_MACOS_TAG%.*}-x86_64_linux.tar.xz"
+          curl -sSLf --retry 5 --retry-delay 10 --retry-all-errors -o /tmp/ugc.tar.xz "https://github.com/ungoogled-software/ungoogled-chromium-portablelinux/releases/download/${UNGOOGLED_MACOS_TAG%.*}/ungoogled-chromium-${UNGOOGLED_MACOS_TAG%.*}-x86_64_linux.tar.xz"
           mkdir -p /tmp/ugc && tar xf /tmp/ugc.tar.xz -C /tmp/ugc --strip-components=1
           npm install --no-save playwright@1.56.0
           npx playwright install-deps chromium
