@@ -499,6 +499,13 @@ class TrailStore {
     this.save(id);
     return c;
   }
+  // B126: a free spot for a w × h card next to another card (as B104 places
+  // pages): { x, y }.
+  spotNear(id, source, w, h) {
+    const d = this.get(id);
+    if (!d) return {};
+    return placeNear({ cards: d.cards.filter((c) => !c.removed), groups: d.groups }, source && !source.removed ? source : null, w, h, { near: this.below(id, w) });
+  }
   // A free spot under all cards, left-aligned. Used until B104 places cards.
   below(id, w = 260) {
     const cards = (this.get(id)?.cards || []).filter((c) => !c.removed);

@@ -4,6 +4,7 @@ const core = require("../../core");
 const { TrailStore } = require("../../core/trail");
 const TrailFile = require("../../core/trail-file");
 const C = require("../src/capture");
+const M = require("../src/trailModel");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -80,6 +81,22 @@ test("saved into the trail: page card, capture card, link; Undo takes both back;
 test("confirmation line", () => {
   assert.strictEqual(C.capturedText({ quote: "q", doi: "10.1/x" }, "Sourdough"), "Captured to Sourdough · with the selected text · DOI found");
   assert.strictEqual(C.capturedText({}, ""), "Captured to the trail");
+});
+
+test("B126: a screenshot is a bigger card next to its page, and the picture stays on the phone", () => {
+  const store = new TrailStore(core.memoryStorage({}), { device: "phone", now: () => AT });
+  const id = store.current().trail.id;
+  const { card } = C.buildCapture({ url: "https://example.com/a", title: "A page" }, { at: AT, shot: "file:///captures/c1.jpg" });
+  const saved = C.saveCapture(store, id, card);
+  const c = store.card(id, saved.card.id), p = saved.page;
+  assert.deepStrictEqual([c.w, c.h], [300, 400]);
+  const gap = Math.min(Math.abs(c.x - (p.x + p.w)), Math.abs(p.x - (c.x + c.w)), Math.abs(c.y - (p.y + p.h)), Math.abs(p.y - (c.y + c.h)));
+  assert.ok(gap <= 60, `next to the page (gap ${gap})`);
+  assert.strictEqual(M.cardShot(c), "file:///captures/c1.jpg");
+  assert.strictEqual(M.cardShot({ kind: "page", shot: { file: "shot-x.jpg" } }), "", "a desktop page picture is not shown on the phone");
+  assert.match(C.capturedText(c, "Rye"), /^Screenshot added to Rye's canvas/);
+  const text = TrailFile.toTrailMd(store.snapshot(id), { by: "Sven", at: AT });
+  assert.ok(!text.includes("file:///captures"), "the picture's address never goes in a trail file");
 });
 
 console.log(`\n${passed} passed`);
