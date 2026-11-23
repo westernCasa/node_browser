@@ -387,8 +387,8 @@ function pipScript() {
 
 /**
  * Loop a section of the page's main video (B70). op: "next" (loop the next
- * `secs` seconds from now), "start" (loop from here), "end" (loop up to
- * here), "stop", or "get". The loop ends by itself when the page moves to
+ * `secs` seconds from now), "last" (loop the last `secs` seconds up to now,
+ * B130), "start" (loop from here), "end" (loop up to here), "stop", or "get". The loop ends by itself when the page moves to
  * another address (YouTube reuses one video element for every video).
  * Returns { a, b, duration } or "none".
  */
@@ -411,6 +411,7 @@ function loopScript(op, secs = 60, range = null) {
     if (op === "next") { a = now; b = Math.min(now + secs, end); }
     else if (op === "start") { a = now; b = L && L.b > now + 1 ? L.b : Math.min(now + secs, end); }
     else if (op === "end") { b = now; a = L && L.a < now - 1 ? L.a : Math.max(0, now - secs); }
+    else if (op === "last") { b = now; a = Math.max(0, now - secs); }
     else if (op === "range" && range) { a = range.a; b = Math.min(range.b, end); } // a saved moment (B88)
     else return "none";
     if (!(b > a + 0.5)) return "none";
@@ -438,7 +439,7 @@ function loopScript(op, secs = 60, range = null) {
       v.addEventListener("ended", v.__nodeLoopFn);
     }
     v.__nodePrev = v.currentTime;
-    if (op === "range") { v.currentTime = a; v.__nodePrev = a; v.play().catch(() => {}); }
+    if (op === "range" || op === "last") { v.currentTime = a; v.__nodePrev = a; v.play().catch(() => {}); }
     else if (op === "next" || op === "start") { if (v.paused) v.play().catch(() => {}); }
     else v.currentTime = a;
     return { a, b, duration: v.duration };
@@ -476,7 +477,7 @@ function anyPlayingScript() {
 //   start  mark the start (playback goes on) and collect the captions shown
 //   end    the start mark to now, with the captions collected; pauses
 //   last   the last secs seconds up to now, with the caption cues in that range; pauses
-//   loop   the B70 loop's range, with its caption cues; pauses
+//   loop   the B70 loop's range, with its caption cues; pauses (arg "play": goes on playing)
 //   cancel forget the start mark
 //   state  { marked, t } without changing anything
 // Playing a moment again uses loopScript("range", 0, { a, b }).
@@ -539,7 +540,7 @@ function momentScript(op, arg) {
     if (op === "loop") {
       const L = m.__nodeLoop;
       if (!L || L.b == null) return "none";
-      m.pause();
+      if (arg !== "play") m.pause(); // the phone keeps the loop playing (B130)
       return info(L.a, L.b, cues(L.a, L.b));
     }
     return "none";

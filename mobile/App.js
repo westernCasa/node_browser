@@ -10,11 +10,13 @@ import BarButton from "./src/components/BarButton";
 import GalleryView from "./src/components/GalleryView";
 import TrailSwitch from "./src/components/TrailSwitch";
 import TrailTabsRow from "./src/components/TrailTabsRow";
+import LoopSheet from "./src/components/LoopSheet";
 import { pinchOut } from "./src/pinch";
 import { DOUBLE_MS, LADDER, nextLevel, tabsOfTrail, tabAfterSwitch, tabCounts as countTabs } from "./src/tabsLadder";
 
 import { createServices } from "./src/services";
 const Capture = require("./src/capture");
+const Loop = require("./src/loop");
 const PageMessages = require("./src/pageMessages");
 const { createEngagement } = require("./src/engagement");
 import { autoplayCall, CENTER_ON_TAP, extractCall, MUTE_ALL, PAUSE_FOR_LIMIT, readCall, RESUME, UNMUTE } from "./src/bridge";
@@ -175,6 +177,11 @@ function Browser({ services }) {
   const tileRefs = useRef(new Map()); // tab id -> the View around its WebView (for capture thumbnails)
   const lastSelection = useRef({ tabId: null, url: "", text: "" }); // the last text selected, for Capture
   const [toast, setToast] = useState(null); // { text, saved, trailId }
+  // B130: the loop in a tab's video ({ tabId, a, b }), the time now (for the
+  // drawer) and which length was picked in the drawer ("last:30").
+  const [loop, setLoop] = useState(null);
+  const [loopNow, setLoopNow] = useState(null);
+  const [loopPick, setLoopPick] = useState("");
   // Pages becoming cards on the phone (desktop's B104 rule, every trail).
   const engagement = useRef(null);
   if (!engagement.current) {
@@ -323,6 +330,14 @@ function Browser({ services }) {
         p.resolve(msg);
         return;
       }
+      if (msg.type === "loop") {
+        const p = pending.current.get(msg.id);
+        if (!p) return;
+        clearTimeout(p.timer);
+        pending.current.delete(msg.id);
+        p.resolve(msg);
+        return;
+      }
       if (msg.type === "extract") {
         const p = pending.current.get(msg.id);
         if (!p) return;
@@ -332,6 +347,7 @@ function Browser({ services }) {
         return;
       }
       if (msg.type === "media") {
+        updateTab(tabId, { playing: msg.playing }); // B130: Capture becomes Loop
         if (msg.playing) {
           for (const id of playback.started(tabId, activeRef.current)) {
             refs.current.get(id)?.injectJavaScript(PAUSE_FOR_LIMIT);
@@ -378,6 +394,7 @@ function Browser({ services }) {
     if (tabId === activeRef.current && nav.loading && before && nav.url !== before.url) setBars(false); // a new page: show the bars
     if (before && !nav.loading && before.url && nav.url !== before.url) {
       if (lastSelection.current.tabId === tabId) lastSelection.current = { tabId: null, url: "", text: "" };
+      setLoop((l) => (l && l.tabId === tabId ? null : l)); // the page's own loop ends with it
       updateTab(tabId, { doi: "", pmid: "" });
       services.history.record(nav.url, nav.title);
       const tab = withRule({ ...before, url: nav.url });
@@ -439,6 +456,64 @@ function Browser({ services }) {
     setTrailVersion((v) => v + 1);
     showToast({ text: Capture.capturedText(card, services.trails.get(trailId)?.trail.name), saved, trailId });
   };
+  // B130: Loop. Asks the tab's page; the answer comes back as a "loop" message.
+  const askLoop = (op, secs, tabId = activeRef.current) =>
+    new Promise((resolve) => {
+      const view = refs.current.get(tabId);
+      if (!view) return resolve({ none: true });
+      const reqId = `loop${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+      const timer = setTimeout(() => {
+        pending.current.delete(reqId);
+        resolve({ none: true });
+      }, 3000);
+      pending.current.set(reqId, { resolve, reject: () => resolve({ none: true }), timer, tabId });
+      view.injectJavaScript(Loop.loopCall(reqId, op, secs));
+    });
+  const runLoop = async (op, secs) => {
+    const tabId = activeRef.current;
+    const ans = await askLoop(op, secs, tabId);
+    if (op === "stop") {
+      setLoop(null);
+      setLoopPick("");
+      return;
+    }
+    const l = Loop.loopFrom(ans);
+    if (!l) return showToast({ text: "There's no video to loop on this page." });
+    setLoop({ tabId, ...l });
+    setLoopPick(op === "last" || op === "next" ? `${op}:${secs}` : "");
+  };
+  const onLoopTap = () => (loopHere ? runLoop("stop") : runLoop("last", Loop.TAP_SECS));
+  const openLoopSheet = async () => {
+    setSheet("loop");
+    const ans = await askLoop("now");
+    setLoopNow(ans.none ? null : ans.t);
+  };
+  const saveMoment = async () => {
+    const tabId = activeRef.current;
+    const tab = tabById(tabId);
+    const ans = await askLoop("save", 0, tabId);
+    const l = Loop.loopFrom(ans);
+    if (!tab || !l) return showToast({ text: "There's no loop to save." });
+    engagement.current.engage(tabId, "moment"); // the page becomes a card too (B104)
+    services.research.saveNow();
+    const trailId = services.research.current.id;
+    const card = services.trails.momentCard(trailId, { url: tab.url, title: tab.title, a: l.a, b: l.b, transcript: ans.transcript });
+    if (!card) return showToast({ text: "This page can't be saved to the trail." });
+    setTrailVersion((v) => v + 1);
+    showToast({ text: `Moment ${Loop.clock(l.a)}–${Loop.clock(l.b)} saved to “${services.trails.get(trailId)?.trail.name || "the trail"}”.` });
+  };
+  // While a loop runs, check now and then that the page still has it (the
+  // person may have changed video in the player).
+  useEffect(() => {
+    if (!loop) return;
+    const t = setInterval(async () => {
+      if (activeRef.current !== loop.tabId) return;
+      const ans = await askLoop("now", 0, loop.tabId);
+      if (ans.none || ans.a == null) setLoop((l) => (l && l.tabId === loop.tabId ? null : l));
+    }, 4000);
+    return () => clearInterval(t);
+  }, [loop?.tabId, loop?.a, loop?.b]);
+
   const undoCapture = () => {
     if (!toast?.saved) return;
     Capture.undoCapture(services.trails, toast.trailId, toast.saved);
@@ -660,6 +735,8 @@ function Browser({ services }) {
     toLevel("page");
   };
   const tabCounts = countTabs(tabs);
+  const loopHere = loop && loop.tabId === active?.id ? loop : null;
+  const capMode = Loop.captureMode({ playing: Boolean(active?.playing), looping: Boolean(loopHere) });
   const trailChanged = () => {
     controller.adoptSession();
     setTrailVersion((v) => v + 1);
@@ -794,7 +871,22 @@ function Browser({ services }) {
                   onPress={() => setSheet("suggest")}
                 />
                 <BarButton icon="git-network-outline" label="Trail" onPress={() => setHome(true)} />
-                <BarButton icon="camera-outline" label="Capture" primary disabled={level === "gallery" || level === "canvas"} a11yHint="Takes a screenshot of the page and adds it to the canvas, next to the page" onPress={capture} />
+                {capMode === "capture" ? (
+                  <BarButton icon="camera-outline" label="Capture" primary disabled={level === "gallery" || level === "canvas"} a11yHint="Takes a screenshot of the page and adds it to the canvas, next to the page. Press and hold: loop options" onPress={capture} onLongPress={openLoopSheet} />
+                ) : (
+                  // B130: while a video plays, Capture becomes Loop.
+                  <BarButton
+                    icon={capMode === "looping" ? "repeat" : "repeat-outline"}
+                    label={capMode === "looping" ? "Looping" : "Loop"}
+                    primary={capMode === "loop"}
+                    looping={capMode === "looping"}
+                    disabled={level === "gallery" || level === "canvas"}
+                    a11yLabel={capMode === "looping" ? `${Loop.loopText(loopHere)}` : "Loop"}
+                    a11yHint={capMode === "looping" ? "Tap to stop looping. Press and hold for more" : "Loops the last 30 seconds of the video. Press and hold for more"}
+                    onPress={onLoopTap}
+                    onLongPress={openLoopSheet}
+                  />
+                )}
                 <BarButton
                   icon={LADDER[level].icon}
                   text={level === "page" ? String(shown.length) : undefined}
@@ -940,6 +1032,29 @@ function Browser({ services }) {
         onOpenSettings={() => setSheet("settings")}
       />
 
+      {loopHere && !home && !gallery && !toast ? (
+        // B130: what is looping, with Save moment.
+        <View accessibilityRole="summary" accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: (barsHidden ? STRIP_H + insets.bottom : barSpace) + 12, zIndex: 40, elevation: 40, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.bg2, borderWidth: 1, borderColor: colors.accent, borderRadius: 2 }}>
+          <Text style={{ flex: 1, color: colors.accent, fontSize: 13, fontFamily: MONO, textTransform: "uppercase" }}>{Loop.loopText(loopHere)}</Text>
+          <Pressable onPress={saveMoment} accessibilityRole="button" accessibilityLabel="Save this loop as a moment on the canvas" style={{ height: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: colors.text, borderRadius: 2 }}>
+            <Text style={{ color: colors.text, fontSize: 11, fontWeight: "600", letterSpacing: 1.2 }}>SAVE MOMENT</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      <LoopSheet
+        visible={sheet === "loop"}
+        onClose={() => setSheet(null)}
+        now={loopNow}
+        loop={loopHere}
+        picked={loopPick}
+        canSave={Boolean(active?.url)}
+        onLength={(op, secs) => runLoop(op, secs)}
+        onStart={() => runLoop("start")}
+        onEnd={() => runLoop("end")}
+        onSave={() => (setSheet(null), saveMoment())}
+        onShot={() => (setSheet(null), capture())}
+        onStop={() => (setSheet(null), runLoop("stop"))}
+      />
       {toast && (!home || toast.sync) ? (
         <View accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: (barsHidden ? STRIP_H + insets.bottom : barSpace) + 12, zIndex: toast.sync ? 60 : 40, elevation: toast.sync ? 60 : 40, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.bg3, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 10 }}>
           <Text style={{ color: colors.text, flex: 1 }} numberOfLines={2}>
