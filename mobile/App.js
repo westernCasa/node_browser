@@ -7,6 +7,11 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
 import BarButton from "./src/components/BarButton";
+import GalleryView from "./src/components/GalleryView";
+import TrailSwitch from "./src/components/TrailSwitch";
+import TrailTabsRow from "./src/components/TrailTabsRow";
+import { pinchOut } from "./src/pinch";
+import { DOUBLE_MS, LADDER, nextLevel, tabsOfTrail, tabAfterSwitch, tabCounts as countTabs } from "./src/tabsLadder";
 
 import { createServices } from "./src/services";
 const Capture = require("./src/capture");
@@ -38,15 +43,16 @@ const PHONE_TILES = 4; // most tiles shown at once on a phone screen
 let tabSeq = 1;
 let requestSeq = 1;
 
-function newTab(url) {
-  return { id: String(tabSeq++), startUrl: url, url, title: "", canGoBack: false, canGoForward: false, loading: true };
+// trail: the trail the tab belongs to (B129: trails keep their own tabs, as
+// on the desktop).
+function newTab(url, trail = "") {
+  return { id: String(tabSeq++), startUrl: url, url, title: "", canGoBack: false, canGoForward: false, loading: true, trail };
 }
 
 // B127: the glass bar: 6 + 52 (buttons) + 8 + 44 (address) + 8, plus the home
 // indicator area; shrunk while reading to a 28 pt strip.
 const BAR_H = 118;
 const STRIP_H = 28;
-
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -73,7 +79,7 @@ function NodeApp() {
 
 function Browser({ services }) {
   const { width } = useWindowDimensions();
-  const [tabs, setTabs] = useState(() => [newTab(HOME_URL)]);
+  const [tabs, setTabs] = useState(() => [newTab(HOME_URL, services.research.current.id)]);
   const [activeId, setActiveId] = useState(() => tabs[0].id);
   const [mosaic, setMosaic] = useState(false);
   // Mosaic layout (Auto, Stack, Side by side, Grid, Focus), kept between launches.
@@ -154,6 +160,15 @@ function Browser({ services }) {
     if (on) setTrailVersion((v) => v + 1); // pages read since are shown
   };
 
+  // B129: the Tabs ladder. One tap steps page → Mosaic → Gallery → trail
+  // canvas → page (the desktop's zoom ladder); a double tap opens the tab
+  // drawer, so a single tap waits DOUBLE_MS to be sure.
+  const [gallery, setGallery] = useState(false);
+  const [thumbs, setThumbs] = useState({}); // tab id → a picture for the Gallery
+  const tabsTap = useRef({ at: 0, timer: null });
+  const galleryRef = useRef(false);
+  galleryRef.current = gallery;
+
   const refs = useRef(new Map()); // tab id -> WebView ref
   const playback = useRef(new PlaybackLimiter()).current; // up to 4 tabs playing at once
   const pending = useRef(new Map()); // extract request id -> { resolve, reject, timer }
@@ -165,7 +180,8 @@ function Browser({ services }) {
   if (!engagement.current) {
     engagement.current = createEngagement({
       store: services.trails,
-      trailOf: () => services.research.current.id,
+      // B129: a page goes into its own tab's trail (tabs belong to trails).
+      trailOf: (tabId) => tabsRef.current.find((t) => t.id === tabId)?.trail || services.research.current.id,
       onCard: () => setTrailVersion((v) => v + 1),
       // B128: a new trail was named from its first search or page.
       onNamed: (id) => {
@@ -224,6 +240,23 @@ function Browser({ services }) {
   const toastTimer = useRef(null);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
+  // B129: the current trail's tabs are the ones shown; other trails' tabs stay
+  // open (and mounted) out of view until their trail is current again.
+  const curTrail = services.research.current.id;
+  const shown = tabsOfTrail(tabs, curTrail);
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  const lastActive = useRef({}); // trail id → its last active tab
+  const [mosaicPick, setMosaicPick] = useState([]); // B129: tiles chosen in the Gallery
+  // Another trail became current (here, on the trail screen, or by sync):
+  // show its last active tab, or a new tab if it has none open.
+  useEffect(() => {
+    const id = tabAfterSwitch(tabsRef.current, curTrail, activeRef.current, lastActive.current[curTrail]);
+    if (id === activeRef.current) return;
+    if (id) switchRef.current(id);
+    else addTabRef.current(HOME_URL);
+    setMosaicPick([]);
+  }, [curTrail]);
   const activeRef = useRef(activeId);
   activeRef.current = activeId;
 
@@ -441,13 +474,15 @@ function Browser({ services }) {
     // The page this tab was opened from: where its card goes (B104). Opened
     // from the trail screen: no source page.
     const from = fromTrail ? "" : tabById(activeRef.current)?.url || "";
-    const t = { ...newTab(url), openedFrom: /^https?:/i.test(from) ? from : "" };
+    const t = { ...newTab(url, services.research.current.id), openedFrom: /^https?:/i.test(from) ? from : "" };
     setTabs((list) => [...list, t]);
     if (activate) switchTo(t.id);
     return t.id;
   };
 
   const switchTo = (id) => {
+    const t = tabById(id);
+    if (t?.trail) lastActive.current[t.trail] = id;
     const prev = refs.current.get(activeRef.current);
     // Mute the tab being left (it keeps playing), then give sound to the new one.
     if (prev && activeRef.current !== id && !soundAllRef.current) prev.injectJavaScript(MUTE_ALL);
@@ -461,6 +496,9 @@ function Browser({ services }) {
     if (tab && !tab.loading) controller.onPage(tab, "tick");
   };
 
+  const addTabRef = useRef(addTab);
+  addTabRef.current = addTab;
+
   // ---- Gestures ----
   // Swipe left or right on the address bar: next or previous tab (as in Safari).
   const switchRef = useRef(switchTo);
@@ -472,7 +510,7 @@ function Browser({ services }) {
       onMoveShouldSetPanResponderCapture: (_e, g) => !editingRef.current && Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
       onPanResponderRelease: (_e, g) => {
         if (Math.abs(g.dx) < 60) return;
-        const list = tabsRef.current;
+        const list = shownRef.current;
         const i = list.findIndex((t) => t.id === activeRef.current);
         const next = list[i + (g.dx < 0 ? 1 : -1)];
         if (next) switchRef.current(next.id);
@@ -485,6 +523,10 @@ function Browser({ services }) {
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (homeRef.current) return false;
+      if (galleryRef.current) {
+        setGallery(false);
+        return true;
+      }
       const tab = tabsRef.current.find((t) => t.id === activeRef.current);
       if (tab?.canGoBack) {
         refs.current.get(tab.id)?.goBack();
@@ -501,13 +543,16 @@ function Browser({ services }) {
     refs.current.delete(id);
     playback.closed(id);
     setTabs((list) => {
+      const gone = list.find((t) => t.id === id);
       const rest = list.filter((t) => t.id !== id);
-      if (!rest.length) {
-        const t = newTab(HOME_URL);
-        setActiveId(t.id);
-        return [t];
+      const mine = rest.filter((t) => t.trail === gone?.trail);
+      // The trail's last tab closed: it gets a new empty tab.
+      if (!mine.length) {
+        const t = newTab(HOME_URL, gone?.trail || services.research.current.id);
+        if (id === activeRef.current) setActiveId(t.id);
+        return [...rest, t];
       }
-      if (id === activeRef.current) setActiveId(rest[rest.length - 1].id);
+      if (id === activeRef.current) setActiveId(mine[mine.length - 1].id);
       return rest;
     });
   };
@@ -529,19 +574,23 @@ function Browser({ services }) {
     addTab(url);
   };
 
-  const active = tabs.find((t) => t.id === activeId) || tabs[0];
+  const active = shown.find((t) => t.id === activeId) || shown[0] || tabs[0];
   // Mosaic works on every screen. Tablets and landscape phones get a square-ish
   // grid of all tabs. Phones in portrait stack up to 3 tiles in one column, or
   // show 4 in two columns; with more tabs, the active tab and the 3 most
   // recently opened others are shown.
   const canMosaic = true;
-  const showMosaic = mosaic && tabs.length > 1;
+  const showMosaic = mosaic && shown.length > 1;
   const wide = width >= WIDE;
+  // B129: tabs chosen in the Gallery ("View n in Mosaic") are the tiles.
+  const picked = mosaicPick.filter((id) => shown.some((t) => t.id === id));
   const tiled = !showMosaic
     ? []
-    : wide
-      ? tabs
-      : [active, ...tabs.filter((t) => t.id !== active?.id).slice(-(PHONE_TILES - 1))].sort((a, b) => tabs.indexOf(a) - tabs.indexOf(b));
+    : picked.length > 1
+      ? shown.filter((t) => picked.includes(t.id))
+      : wide
+      ? shown
+      : [active, ...shown.filter((t) => t.id !== active?.id).slice(-(PHONE_TILES - 1))].sort((a, b) => shown.indexOf(a) - shown.indexOf(b));
   const tiledIds = new Set(tiled.map((t) => t.id));
   // Time on page counts for the tabs on screen, with NODE in front and the trail screen closed.
   onScreenRef.current = home ? [] : showMosaic ? [...tiledIds] : active ? [active.id] : [];
@@ -552,6 +601,70 @@ function Browser({ services }) {
     if (barsRef.current.keep) setBars(false);
   }, [editing, sheet, showMosaic]);
 
+  // B129: where the Tabs ladder is now, and the next step.
+  const level = home ? "canvas" : gallery ? "gallery" : showMosaic ? "mosaic" : "page";
+  const toLevel = (next) => {
+    if (next === "mosaic") {
+      setGallery(false);
+      setHome(false);
+      setMosaic(true);
+    } else if (next === "gallery") {
+      setHome(false);
+      setGallery(true);
+      takeThumbs();
+    } else if (next === "canvas") {
+      setGallery(false);
+      setMosaic(false);
+      setHome(true);
+    } else {
+      setGallery(false);
+      setMosaic(false);
+      setMosaicPick([]);
+      setHome(false);
+    }
+  };
+  // A single tap steps; a second tap within DOUBLE_MS opens the drawer instead.
+  const onTabsTap = () => {
+    const t = tabsTap.current;
+    const now = Date.now();
+    if (t.timer && now - t.at < DOUBLE_MS) {
+      clearTimeout(t.timer);
+      t.timer = null;
+      setSheet("tabs");
+      return;
+    }
+    t.at = now;
+    const from = level;
+    t.timer = setTimeout(() => {
+      t.timer = null;
+      // With one tab, Mosaic has nothing to show: go on to the Gallery.
+      const next = nextLevel(from, shown.length);
+      toLevel(next);
+    }, DOUBLE_MS);
+  };
+  // Pictures of the trail's tabs for the Gallery (best effort, small).
+  const takeThumbs = async () => {
+    const out = {};
+    for (const t of shownRef.current) {
+      const view = tileRefs.current.get(t.id);
+      if (!view) continue;
+      try {
+        out[t.id] = await captureRef(view, { format: "jpg", quality: 0.5, width: 360, result: "tmpfile" });
+      } catch (_) {}
+    }
+    setThumbs(out);
+  };
+  // Open one tab full screen (Gallery card, Mosaic tile pinch, drawer row).
+  const focusTab = (id) => {
+    switchTo(id);
+    toLevel("page");
+  };
+  const tabCounts = countTabs(tabs);
+  const trailChanged = () => {
+    controller.adoptSession();
+    setTrailVersion((v) => v + 1);
+  };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={["top"]}>
       <StatusBar style="light" />
@@ -560,7 +673,7 @@ function Browser({ services }) {
           videos it considers invisible. */}
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: Platform.OS === "android" || showMosaic ? barSpace : 0 }}>
         {tabs.map((t) => {
-          const isActive = t.id === activeId;
+          const isActive = t.id === active?.id;
           const tile = showMosaic ? tiled.findIndex((x) => x.id === t.id) : -1;
           const onScreen = tile >= 0 || (!showMosaic && isActive);
           const style =
@@ -588,6 +701,10 @@ function Browser({ services }) {
                 onLoadEnd={onLoadEnd}
                 onOpenWindow={onOpenWindow(t.id)}
               />
+              {showMosaic ? (
+                // B129: pinch out on a tile: that tab fills the screen.
+                <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} pointerEvents="box-none" {...pinchOut(() => focusTab(t.id))} />
+              ) : null}
               {showMosaic && !isActive ? (
                 // Tap an inactive tile to make it the active tab; then it takes touches.
                 <Pressable
@@ -601,6 +718,28 @@ function Browser({ services }) {
             </View>
           );
         })}
+        {gallery && !home ? (
+          <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 5 }}>
+            <GalleryView
+              tabs={shown}
+              activeId={active?.id}
+              thumbs={thumbs}
+              bottomSpace={Platform.OS === "android" ? 0 : barSpace}
+              header={<TrailSwitch services={services} tabCounts={tabCounts} onChanged={trailChanged} />}
+              onOpen={focusTab}
+              onCloseTab={closeTab}
+              onNewTab={() => {
+                addTab(HOME_URL);
+                toLevel("page");
+              }}
+              onMosaic={(ids) => {
+                setMosaicPick(ids);
+                if (!ids.includes(active?.id)) switchTo(ids[0]);
+                toLevel("mosaic");
+              }}
+            />
+          </View>
+        ) : null}
       </View>
 
       {/* B127: the glass bar at the bottom, in thumb reach: Ideas, Trail,
@@ -608,7 +747,7 @@ function Browser({ services }) {
           Back and Forward are the edge swipes (iOS) and the back gesture
           (Android). While reading it shrinks to a strip with the site's name. */}
       <View
-        style={{ position: "absolute", left: 0, right: 0, bottom: editing ? keyboardH : 0, zIndex: 30, elevation: 30, borderTopWidth: 1, borderColor: GLASS.edge, overflow: "hidden" }}
+        style={{ position: "absolute", left: 0, right: 0, bottom: editing ? keyboardH : 0, zIndex: home ? 55 : 30, elevation: home ? 55 : 30, borderTopWidth: 1, borderColor: GLASS.edge, overflow: "hidden" }}
       >
         <BlurView intensity={40} tint="dark" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
         <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: GLASS.tint }} />
@@ -655,14 +794,17 @@ function Browser({ services }) {
                   onPress={() => setSheet("suggest")}
                 />
                 <BarButton icon="git-network-outline" label="Trail" onPress={() => setHome(true)} />
-                <BarButton icon="camera-outline" label="Capture" primary a11yHint="Takes a screenshot of the page and adds it to the canvas, next to the page" onPress={capture} />
+                <BarButton icon="camera-outline" label="Capture" primary disabled={level === "gallery" || level === "canvas"} a11yHint="Takes a screenshot of the page and adds it to the canvas, next to the page" onPress={capture} />
                 <BarButton
-                  text={String(tabs.length)}
-                  label="Tabs"
-                  current={mosaic}
-                  a11yLabel={`${tabs.length} ${tabs.length === 1 ? "tab" : "tabs"}, open the tab list`}
-                  a11yHint="Press and hold for a new tab"
-                  onPress={() => setSheet("tabs")}
+                  icon={LADDER[level].icon}
+                  text={level === "page" ? String(shown.length) : undefined}
+                  label={LADDER[level].label}
+                  current={level !== "page"}
+                  steps={4}
+                  step={LADDER[level].step}
+                  a11yLabel={`${LADDER[level].spoken}. ${shown.length} ${shown.length === 1 ? "tab" : "tabs"}`}
+                  a11yHint={`Tap: ${LADDER[LADDER[level].next].spoken}. Double-tap: the tab drawer. Press and hold: a new tab`}
+                  onPress={onTabsTap}
                   onLongPress={() => addTab(HOME_URL)}
                 />
                 <BarButton icon="ellipsis-horizontal" label="More" a11yHint="Forward, bookmark, Mosaic, settings" onPress={() => setSheet("more")} />
@@ -751,11 +893,12 @@ function Browser({ services }) {
       <TabsSheet
         visible={sheet === "tabs"}
         onClose={() => setSheet(null)}
-        tabs={tabs}
+        header={<TrailSwitch services={services} tabCounts={tabCounts} onChanged={trailChanged} />}
+        tabs={shown}
         activeId={activeId}
         onActivate={(id) => {
-          switchTo(id);
           setSheet(null);
+          focusTab(id);
         }}
         onCloseTab={closeTab}
         bookmarks={services.bookmarks}
@@ -811,14 +954,15 @@ function Browser({ services }) {
       {/* The trail, over the browser. The WebViews stay mounted underneath so
           tabs keep their pages (and media) while the trail is shown. */}
       {home ? (
-        <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 50, elevation: 50 }}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg2 }} edges={["top", "bottom"]}>
+        <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: barsHidden ? 0 : barSpace, zIndex: 50, elevation: 50 }}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg2 }} edges={barsHidden ? ["top", "bottom"] : ["top"]}>
             <TrailHome
               services={services}
               controller={controller}
               version={trailVersion}
               bump={() => setTrailVersion((v) => v + 1)}
-              tabCount={tabs.length}
+              tabCount={shown.length}
+              tabsRow={<TrailTabsRow tabs={shown} activeId={active?.id} onOpen={focusTab} onClose={closeTab} onDrawer={() => setSheet("tabs")} onNew={() => addTab(HOME_URL)} />}
               onBrowse={() => setHome(false)}
               onOpenUrl={(url) => {
                 setHome(false);
