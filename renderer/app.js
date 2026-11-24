@@ -935,8 +935,6 @@ async function wikiFallback(q) {
 document.getElementById("new-tab").addEventListener("click", () => {
   api ? api.createTab() : demoCreate("https://en.wikipedia.org/wiki/Main_Page");
 });
-document.getElementById("back").addEventListener("click", () => api && activeId && api.goBack(activeId));
-document.getElementById("forward").addEventListener("click", () => api && activeId && api.goForward(activeId));
 document.getElementById("reload").addEventListener("click", () => api && activeId && api.reload(activeId));
 document.getElementById("refresh-suggest").addEventListener("click", () => crawlViewport("manual"));
 const autoBtn = document.getElementById("auto-btn");
@@ -4623,7 +4621,10 @@ shieldBtn?.addEventListener("click", () => {
 var SIDE_WIDTH = 300; // handoff Visual spec; main.js SIDE_W
 var mosaicShown = []; // the tabs Mosaic shows (from main), for the Mosaic group
 var SIDE_SLOTS = {
-  nav: ["back", "forward", "reload"],
+  // No Back or Forward buttons: under the trail switcher they read as "the
+  // previous trail" (Sven, 2026-11-24). A page's history: ⌘[ and ⌘], the
+  // page's right-click menu, a two-finger swipe, the mouse's side buttons.
+  nav: ["reload"],
   address: ["omni-form", "zoom-badge"],
   pagetools: ["shield-btn", "star-btn"],
   find: ["findbar"],
