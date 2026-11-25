@@ -102,7 +102,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The Chromium source files the patches touch, kept between runs so
+      # raw.githubusercontent.com (which answers 429 on busy days) is asked
+      # only when the Chromium version or the patches change.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/node-chromium-src
+          key: chromium-src-${{ hashFiles('browser/base.env', 'browser/patches/**') }}
+          restore-keys: chromium-src-
       - name: Patches apply
+        env:
+          NODE_CHROMIUM_CACHE: ~/.cache/node-chromium-src
         run: npm run check:browser-patches
       - name: Build the built-in extension
         run: npm run build:browser-extension
