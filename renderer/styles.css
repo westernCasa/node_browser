@@ -1706,6 +1706,7 @@ body.sb-replaying .sb-timeline { display: none; }
 @media (prefers-reduced-motion: reduce) { .sb-menu-acts { animation: none; } }
 .sb-undo { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-top: 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 13px; animation: sb-undo-in var(--motion-base) var(--ease-enter); }
 .sb-undo[hidden] { display: none; }
+.sb-menu-undo { margin: 0 0 6px; }
 .sb-undo span { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sb-undo .chip { height: 26px; padding: 0 10px; font-size: 11px; }
 @keyframes sb-undo-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

@@ -170,13 +170,17 @@ const chip = (ui, label) => ui.evaluateHandle((l) => [...document.querySelectorA
   check("its files stay until NODE restarts", fs.existsSync(path.join(trailsDir, tid, "trail.json")));
   const undo = await ui.evaluate(() => ({ shown: !document.getElementById("sb-undo").hidden, text: document.getElementById("sb-undo-text").textContent }));
   check("Undo is offered", undo.shown && undo.text === "Deleted “Rye and spelt”.", JSON.stringify(undo));
+  const open = await ui.evaluate(() => ({ open: !document.getElementById("sb-switch-menu").hidden, rows: [...document.querySelectorAll("#sb-switch-menu .sb-menu-row .nm")].map((n) => n.textContent) }));
+  check("the trail menu stays open on the trails that are left (B132)", open.open && open.rows.length === 2 && !open.rows.includes("Rye and spelt"), JSON.stringify(open));
   await ui.screenshot({ path: path.join(OUT, "49-undo.png") });
 
   // Undo brings it back, current.
-  await ui.click("#sb-undo-btn");
+  check("with the menu open, Undo heads it (B132)", await ui.evaluate(() => document.querySelector("#sb-switch-menu > .sb-menu-undo span")?.textContent === "Deleted “Rye and spelt”."));
+  await ui.click("#sb-switch-menu .sb-menu-undo .chip");
   await sleep(1200);
   check("Undo brings the trail back as the current trail", (await current(ui)) === "Rye and spelt" && (await names(ui)).length === 3);
-  check("the Undo bar goes", await ui.evaluate(() => document.getElementById("sb-undo").hidden));
+  check("the Undo bar goes", await ui.evaluate(() => document.getElementById("sb-undo").hidden && !document.querySelector("#sb-switch-menu .sb-menu-undo")));
+  check("the menu stays open, with the trail back in it", await ui.evaluate(() => !document.getElementById("sb-switch-menu").hidden && [...document.querySelectorAll("#sb-switch-menu .sb-menu-row .nm")].some((n) => n.textContent === "Rye and spelt")));
 
   // Delete it again, with the keyboard, and restart: the files are purged.
   await openMenu(ui);
@@ -215,7 +219,7 @@ const chip = (ui, label) => ui.evaluateHandle((l) => [...document.querySelectorA
   await sleep(1500);
   const opened = (await ui.evaluate(() => window.scout.trailList())).find((t) => t.readonly);
   if (opened) {
-    await ui.evaluate(() => refreshSideTrails(true));
+    await ui.evaluate(() => (closeSwitchMenu(), refreshSideTrails(true))); // the menu stayed open after the last delete
     await more(ui, opened.name);
     const ren = await ui.evaluate(() => {
       const b = [...document.querySelectorAll("#sb-switch-menu .chip")].find((x) => x.textContent === "Rename");

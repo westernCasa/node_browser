@@ -3928,8 +3928,16 @@ async function saveMoment(id, mode = "mark", secs = 30) {
   const card = trailStore.momentCard(trail, { url, title: wc.getTitle(), a: r.a, b: r.b, transcript: r.transcript });
   research.reload();
   if (!card) return void sendUi("notice", { message: "This page can't be saved to a trail." });
+  // A moment saved from a loop also gets a screenshot of the frame it stopped
+  // on (B132), kept in the Library like any screenshot and put on the canvas.
+  let shot = false;
+  if (op === "loop") {
+    try {
+      shot = Boolean(await shotTab(tab.id));
+    } catch (_) {}
+  }
   sendUi("trail-changed", { trail, card: card.id });
-  sendUi("notice", { message: `Saved a moment, ${clock(card.a)} to ${clock(card.b)}, to the canvas.${r.transcript ? " Its captions came with it." : ""}` });
+  sendUi("notice", { message: `Saved a moment, ${clock(card.a)} to ${clock(card.b)}, to the canvas${shot ? ", with a screenshot" : ""}.${r.transcript ? " Its captions came with it." : ""}` });
   return card;
 }
 ipcMain.handle("tab:moment", (_e, id, mode, secs) => saveMoment(id, mode === "last" ? "last" : "mark", Number(secs) || 30));
