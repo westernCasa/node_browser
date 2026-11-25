@@ -3894,6 +3894,10 @@ function overlayEvent(ev) {
     if (typeof ev.value === "string") el.value = ev.value;
     if (ev.key === "Enter" && el.form) el.form.requestSubmit();
     else el.dispatchEvent(new KeyboardEvent("keydown", { key: ev.key, bubbles: true, cancelable: true, ...mods }));
+  } else if (ev.type === "swipe") {
+    // A two-finger swipe or a drag across the switcher in the sidebar over a
+    // page: next or previous trail (B132).
+    stepTrail(ev.dir > 0 ? 1 : -1);
   } else if (["click", "dblclick", "auxclick", "contextmenu"].includes(ev.type)) {
     // The copy sits where the sidebar is, so positions match.
     const y = ev.y || 0;
@@ -4845,8 +4849,13 @@ async function goTrail(id) {
   refreshTimeline(true);
   if (!canvasEl.hidden) openCanvas();
 }
+// The dots and the swipe go through trails in a fixed order, oldest first
+// (B132). The menu lists the most recently used first; using that order here
+// moved the trail just opened to the front, so the current dot never moved and
+// swiping went back and forth between the last two trails.
+const trailStrip = () => [...sideTrails].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.id).localeCompare(String(b.id)));
 function stepTrail(dir) {
-  const list = sideTrails.filter((t) => !t.readonly);
+  const list = trailStrip().filter((t) => !t.readonly);
   if (list.length < 2) return;
   const at = list.findIndex((t) => t.current);
   goTrail(list[(at + dir + list.length) % list.length].id);
@@ -4857,6 +4866,20 @@ function closeSwitchMenu() {
 }
 function openSwitchMenu() {
   switchMenu.innerHTML = "";
+  // While a delete can still be undone, Undo heads the open menu (the bar
+  // under the switcher is behind it) (B132).
+  if (undoState) {
+    const u = document.createElement("div");
+    u.className = "sb-undo sb-menu-undo";
+    u.setAttribute("role", "status");
+    u.innerHTML = `<span></span><button type="button" class="chip">Undo</button>`;
+    u.querySelector("span").textContent = `Deleted “${undoState.name}”.`;
+    u.querySelector("button").addEventListener("click", (e) => {
+      e.stopPropagation();
+      undoState?.run({ reopen: true });
+    });
+    switchMenu.appendChild(u);
+  }
   const item = (label, meta, run, opts = {}) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -5030,7 +5053,6 @@ function confirmDelete(acts, t) {
   no.textContent = "Keep";
   yes.addEventListener("click", async (e) => {
     e.stopPropagation();
-    closeSwitchMenu();
     const r = await api.trailDelete(t.id);
     if (!r) return;
     if (api.researchGet) adoptSession(await api.researchGet());
@@ -5038,6 +5060,10 @@ function confirmDelete(acts, t) {
     refreshTimeline(true);
     if (!canvasEl.hidden) openCanvas();
     showUndo(r);
+    // The menu stays open on the trails that are left, so several can be
+    // tidied in a row (B132).
+    openSwitchMenu();
+    switchMenu.querySelector(".sb-menu-item")?.focus();
   });
   no.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -5055,22 +5081,30 @@ function confirmDelete(acts, t) {
 // "Deleted “X”. Undo" in the sidebar for 10 s. Undo brings the trail back,
 // with its canvas and timeline; its tabs stay closed.
 let undoTimer = null;
+let undoState = null; // { name, run } while a delete can be undone
 function showUndo(r) {
   const bar = document.getElementById("sb-undo");
   if (!bar) return;
   clearTimeout(undoTimer);
   document.getElementById("sb-undo-text").textContent = `Deleted “${r.name}”.`;
   bar.hidden = false;
-  const undo = document.getElementById("sb-undo-btn");
-  undo.onclick = async () => {
+  const done = () => {
     bar.hidden = true;
+    undoState = null;
+    switchMenu.querySelector(".sb-menu-undo")?.remove();
+  };
+  const run = async ({ reopen = false } = {}) => {
+    done();
     await api.trailRestore(r.deleted);
     if (api.researchGet) adoptSession(await api.researchGet());
     await refreshSideTrails(true);
     refreshTimeline(true);
     if (!canvasEl.hidden) openCanvas();
+    if (reopen && !switchMenu.hidden) openSwitchMenu();
   };
-  undoTimer = setTimeout(() => (bar.hidden = true), 10000);
+  undoState = { name: r.name, run };
+  document.getElementById("sb-undo-btn").onclick = () => run();
+  undoTimer = setTimeout(done, 10000);
 }
 switchMenu.addEventListener("keydown", (e) => {
   const items = [...switchMenu.querySelectorAll(".sb-menu-item:not([disabled])")];
@@ -5228,7 +5262,11 @@ function paintSide(fetch = true) {
   switchName.setAttribute("aria-label", `Trail: ${name}. Open the trail menu`);
   const dots = document.getElementById("sb-dots");
   dots.innerHTML = "";
-  for (const t of sideTrails.slice(0, 12)) {
+  // At most 12 dots: a window of the strip around the current trail.
+  const strip = trailStrip();
+  const at = Math.max(0, strip.findIndex((t) => t.current));
+  const from = Math.max(0, Math.min(at - 5, strip.length - 12));
+  for (const t of strip.slice(from, from + 12)) {
     const d = document.createElement("button");
     d.type = "button";
     d.className = "sb-dot";

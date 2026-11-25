@@ -84,6 +84,8 @@ fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ firstRun
   ms = await moments();
   const looped = ms[2];
   check("with a loop set, one press saves the loop's range", ms.length === 3 && Math.abs(looped.b - looped.a - 5) < 0.6 && looped.a >= 19.5, JSON.stringify(looped && { a: looped.a, b: looped.b }));
+  const shots = (await ui.evaluate(() => window.scout.trailGet())).cards.filter((c) => c.kind === "media" && c.media === "screenshot");
+  check("a moment saved from a loop also puts a screenshot of its frame on the canvas, the others don't (B132)", shots.length === 1, String(shots.length));
 
   // The canvas: the card, change the times, Ask for ID, Play.
   await menuItem("Tab 1");

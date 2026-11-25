@@ -76,6 +76,41 @@ for (const type of ["click", "dblclick", "auxclick", "contextmenu"]) {
   });
 }
 bar.addEventListener("mousedown", (e) => e.button === 1 && e.preventDefault()); // no autoscroll icon
+
+// Change trail as in the window's sidebar (B132): a two-finger sideways swipe
+// on the sidebar, one trail per gesture (it ends after 400 ms without wheel
+// events), or a drag across the switcher of more than 48 px.
+let swipeSum = 0;
+let swipeFired = false;
+let swipeQuiet = 0;
+bar.addEventListener(
+  "wheel",
+  (e) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || e.ctrlKey) return;
+    e.preventDefault();
+    clearTimeout(swipeQuiet);
+    swipeQuiet = setTimeout(() => {
+      swipeSum = 0;
+      swipeFired = false;
+    }, 400);
+    if (swipeFired) return;
+    swipeSum += e.deltaX;
+    if (Math.abs(swipeSum) > 80) {
+      swipeFired = true;
+      api.send({ type: "swipe", path: [], dir: swipeSum > 0 ? 1 : -1 });
+    }
+  },
+  { passive: false },
+);
+let dragFrom = null;
+bar.addEventListener("pointerdown", (e) => {
+  const sw = e.target.closest("#sb-switcher");
+  dragFrom = sw && !e.target.closest(".sb-menu-item") ? e.clientX : null;
+});
+bar.addEventListener("pointerup", (e) => {
+  if (dragFrom !== null && Math.abs(e.clientX - dragFrom) > 48) api.send({ type: "swipe", path: [], dir: e.clientX < dragFrom ? 1 : -1 });
+  dragFrom = null;
+});
 bar.addEventListener("input", (e) => {
   const path = pathOf(e.target);
   if (path) api.send({ type: "input", path, value: e.target.value });
