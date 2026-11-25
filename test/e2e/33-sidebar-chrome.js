@@ -59,7 +59,7 @@ const inSidebar = (ui, sel) => ui.evaluate((s) => Boolean(document.querySelector
     return els.every((el, i) => i === 0 || els[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
   check("order: switcher, address bar, tabs, timeline, tool grid", order);
-  check("Back, Forward and Reload sit on the address bar's row", (await inSidebar(ui, ".sb-addr-row #back")) && (await inSidebar(ui, ".sb-addr-row #reload")));
+  check("Reload sits on the address bar's row, with no Back or Forward buttons", (await inSidebar(ui, ".sb-addr-row #reload")) && !(await ui.evaluate(() => document.querySelector("#back, #forward"))));
   const tiles = await ui.$$eval(".sb-tools .tb", (b) => b.filter((x) => x.offsetParent).map((x) => x.dataset.label));
   check("tools: Mosaic, Capture, Suggest, Sound, Private, Open, History, Menu", tiles.join() === "Mosaic,Capture,Suggest,Sound,Private,Open,History,Menu", tiles.join());
   const tile = await ui.$eval("#layout-btn", (b) => b.getBoundingClientRect().height);

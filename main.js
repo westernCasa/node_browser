@@ -109,7 +109,11 @@ let immersive = false;
 let chromeShown = true;
 let chromeHold = false; // the renderer is using the toolbar (address bar, find bar, menu)
 let popupHold = false; // a native menu from the toolbar is open
-let htmlFullId = null;
+// Tabs whose page is in its own full screen (a video). More than one can be:
+// in Mosaic a second video can go full screen over the first. A set, so the
+// sidebar comes back when the last one ends, whichever order they end in.
+const htmlFull = new Set();
+const htmlFullOn = () => htmlFull.size > 0;
 let chromePoll = null;
 let chromeHideTimer = null;
 let layout = "focus"; // focus | mosaic
@@ -203,7 +207,7 @@ function chromeBounds() {
 let coachHeight = 0;
 function contentRect() {
   const { width, height } = chromeBounds();
-  if (htmlFullId) return { x: 0, y: 0, width, height };
+  if (htmlFullOn()) return { x: 0, y: 0, width, height };
   // Sidebar layout (docs/18-sidebar-chrome.md): the page sits right of the
   // sidebar inside a 1px frame, 8px from the window's other edges (or from the
   // suggestions widget, whose column has its own 8px margins). Matches
@@ -367,7 +371,7 @@ let sideHideTimer = null;
 // over it and left, or the key is pressed again.
 let sideByKey = false;
 let sidePointerIn = false;
-const sideAway = () => Boolean(win) && !canvasOn && !libraryOpen && !htmlFullId;
+const sideAway = () => Boolean(win) && !canvasOn && !libraryOpen && !htmlFullOn();
 function updateSidePoll() {
   if (sideAway()) {
     if (!sidePoll) sidePoll = setInterval(pollSide, 50);
@@ -435,7 +439,7 @@ function showOverlay(on, { instant = false } = {}) {
   overlay.webContents.send("overlay:show", false);
   const detach = () => {
     overlayTimer = null;
-    if (!overlayAttached || (chromeShown && immersive && !htmlFullId) || sideShown) return;
+    if (!overlayAttached || (chromeShown && immersive && !htmlFullOn()) || sideShown) return;
     win.contentView.removeChildView(overlay);
     overlayAttached = false;
     osTop = 0;
@@ -450,7 +454,7 @@ function setChromeShown(on) {
   if (chromeShown === on) return;
   chromeShown = on;
   sendUi("chrome", { immersive, shown: on });
-  showOverlay(on && immersive && !htmlFullId);
+  showOverlay(on && immersive && !htmlFullOn());
 }
 
 // The page views cover the renderer, so it gets no mouse events over the
@@ -458,7 +462,7 @@ function setChromeShown(on) {
 function pollChrome() {
   // The menu does not hold the toolbar: it slides away and comes back with
   // the pointer, as over a page (reported by Sven, 0.9.5).
-  if (!win || !immersive || htmlFullId || chromeHold || overlayHold || popupHold) return;
+  if (!win || !immersive || htmlFullOn() || chromeHold || overlayHold || popupHold) return;
   const p = screen.getCursorScreenPoint();
   const b = win.getContentBounds();
   const inside = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
@@ -494,7 +498,7 @@ function enterImmersive() {
   chromeShown = true;
   sendUi("chrome", { immersive: true, shown: true, hint: true });
   applyLayout();
-  showOverlay(!htmlFullId);
+  showOverlay(!htmlFullOn());
   clearInterval(chromePoll);
   chromePoll = setInterval(pollChrome, 100);
   // Show the toolbar with its hint for a moment, then hide it.
@@ -503,6 +507,19 @@ function enterImmersive() {
     chromeHideTimer = null;
     if (!chromeHold && !overlayHold && !popupHold) setChromeShown(false);
   }, 1800);
+}
+
+// The window left full screen: no page is full screen any more. A page can
+// still think it is (in Mosaic, when the first of two full-screen videos
+// ended first), so end its full screen too; then the sidebar comes back.
+function endPageFullScreens() {
+  if (!htmlFull.size) return;
+  for (const id of htmlFull) {
+    const wc = tabs.get(id)?.view.webContents;
+    if (wc && !wc.isDestroyed()) wc.executeJavaScript("document.fullscreenElement && document.exitFullscreen().catch(() => {}); 0", true).catch(() => {});
+  }
+  htmlFull.clear();
+  applyLayout();
 }
 
 function leaveImmersive() {
@@ -2263,12 +2280,12 @@ function createTab(url, opts = {}) {
   attachListeners(tab);
   // A page's own full screen (a video) fills the window, above the toolbar.
   view.webContents.on("enter-html-full-screen", () => {
-    htmlFullId = id;
+    htmlFull.add(id);
     showOverlay(false, { instant: true }); // a video's own full screen never shows the toolbar
     applyLayout();
   });
   view.webContents.on("leave-html-full-screen", () => {
-    if (htmlFullId === id) htmlFullId = null;
+    htmlFull.delete(id);
     applyLayout();
   });
   if (!opts.background || !activeId) activeId = id;
@@ -2306,7 +2323,7 @@ function closeTab(id) {
     }
   }
   tabs.delete(id);
-  if (htmlFullId === id) htmlFullId = null;
+  htmlFull.delete(id);
   if (tab.attached) win.contentView.removeChildView(tab.view);
   // WebContentsView does not free its page on removal; close it explicitly.
   // Closing a page while a video is playing crashed Electron (seen on Linux),
@@ -3159,7 +3176,10 @@ function createWindow() {
   win.on("resized", measureMacBars);
   win.on("moved", measureMacBars);
   win.on("enter-full-screen", enterImmersive);
-  win.on("leave-full-screen", leaveImmersive);
+  win.on("leave-full-screen", () => {
+    endPageFullScreens();
+    leaveImmersive();
+  });
   win.webContents.on("console-message", (details) => {
     if (details.level === "error") log().error(`interface: ${details.message} (${details.sourceId?.split("/").pop()}:${details.lineNumber})`);
   });
@@ -3504,7 +3524,7 @@ ipcMain.handle("layout:panel", (_e, w, opts = {}) => {
   sidebarWidth = Math.max(0, Math.min(PANEL_MAX, Math.round(Number(w) || 0)));
   applyLayout();
   const anim = opts.animate === "open" || opts.animate === "close" ? opts.animate : null;
-  if (!anim || systemPreferences.getAnimationSettings().prefersReducedMotion || htmlFullId) return sidebarWidth;
+  if (!anim || systemPreferences.getAnimationSettings().prefersReducedMotion || htmlFullOn()) return sidebarWidth;
   const items = attached()
     .filter((t) => before.has(t))
     .map((t) => ({ view: t.view, from: before.get(t), to: t.view.getBounds() }))
@@ -3555,7 +3575,7 @@ ipcMain.on("overlay:hold", (e, on) => {
   if (overlayHold && immersive && !chromeShown) setChromeShown(true);
 });
 ipcMain.on("chrome:focus-overlay", (e, fieldPath) => {
-  if (e.sender !== win?.webContents || htmlFullId || !Array.isArray(fieldPath)) return;
+  if (e.sender !== win?.webContents || htmlFullOn() || !Array.isArray(fieldPath)) return;
   if (chromeSide) {
     // ⌘L or ⌘F over a page: the sidebar comes over the page with the field ready.
     if (!sideAway()) return;
