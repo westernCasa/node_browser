@@ -11,6 +11,7 @@ changing a patch or moving base.env to a new Chromium version.
     python3 browser/check_patches.py --keep DIR  leave the patched files in DIR
 """
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -107,13 +108,25 @@ def main():
     files = sorted({f for p in node_patches for f in touched(p.read_text())})
     new_files = {f for p in node_patches for f in re.findall(r"^--- /dev/null\n\+\+\+ b/(\S+)", p.read_text(), re.M)}
 
+    # A folder that keeps the fetched Chromium files between runs (CI keeps it
+    # with actions/cache), so raw.githubusercontent.com is asked only when the
+    # Chromium version or the patched files change, and its 429s matter less.
+    cache = Path(os.environ["NODE_CHROMIUM_CACHE"]).expanduser() / env["CHROMIUM_VERSION"] if os.environ.get("NODE_CHROMIUM_CACHE") else None
     print(f"Chromium {env['CHROMIUM_VERSION']}: fetching {len(files)} files")
     for f in files:
         if f in new_files:
             continue
         dest = tree / f
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(fetch(RAW.format(version=env["CHROMIUM_VERSION"], path=f)))
+        kept = cache / f if cache else None
+        if kept and kept.is_file():
+            dest.write_bytes(kept.read_bytes())
+            continue
+        data = fetch(RAW.format(version=env["CHROMIUM_VERSION"], path=f))
+        dest.write_bytes(data)
+        if kept:
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_bytes(data)
 
     ugm = ungoogled_checkout(env, scratch)
     ok = True
