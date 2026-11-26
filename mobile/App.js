@@ -55,6 +55,7 @@ function newTab(url, trail = "") {
 // indicator area; shrunk while reading to a 28 pt strip.
 const BAR_H = 118;
 const STRIP_H = 28;
+const BAR_H_ROW = 58; // landscape phones: one row
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -80,7 +81,10 @@ function NodeApp() {
 }
 
 function Browser({ services }) {
-  const { width } = useWindowDimensions();
+  const { width, height: winH } = useWindowDimensions();
+  // Landscape phones: the glass bar is one row (buttons either side of the
+  // address), so the pages keep most of the short screen.
+  const landscape = width > winH && winH < 600;
   const [tabs, setTabs] = useState(() => [newTab(HOME_URL, services.research.current.id)]);
   const [activeId, setActiveId] = useState(() => tabs[0].id);
   const [mosaic, setMosaic] = useState(false);
@@ -130,7 +134,7 @@ function Browser({ services }) {
       hide.remove();
     };
   }, []);
-  const barSpace = BAR_H + insets.bottom; // the bar's height when shown
+  const barSpace = (landscape ? BAR_H_ROW : BAR_H) + insets.bottom; // the bar's height when shown
   const barsRef = useRef({ hidden: false, keep: false, still: false, reduce: false });
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled?.().then((v) => (barsRef.current.reduce = v)).catch(() => {});
@@ -671,10 +675,13 @@ function Browser({ services }) {
   onScreenRef.current = home ? [] : showMosaic ? [...tiledIds] : active ? [active.id] : [];
   const rects = layoutRects(layout, tiled.length, { active: Math.max(0, tiled.findIndex((t) => t.id === active?.id)), wide });
 
-  barsRef.current.keep = editing || Boolean(sheet) || showMosaic;
+  // The bar hides while reading in Mosaic too: scrolling down in the active
+  // tile hides it, as with one tab.
+  barsRef.current.keep = editing || Boolean(sheet);
   useEffect(() => {
     if (barsRef.current.keep) setBars(false);
-  }, [editing, sheet, showMosaic]);
+  }, [editing, sheet]);
+  const stripSpace = STRIP_H + insets.bottom;
 
   // B129: where the Tabs ladder is now, and the next step.
   const level = home ? "canvas" : gallery ? "gallery" : showMosaic ? "mosaic" : "page";
@@ -742,13 +749,55 @@ function Browser({ services }) {
     setTrailVersion((v) => v + 1);
   };
 
+  // B127 buttons; on landscape phones they sit either side of the address.
+  const barButtons = [
+    <BarButton key="ideas" compact={landscape}
+      icon="sparkles-outline"
+      label="Ideas"
+      count={state.results.length}
+      busy={state.busy}
+      a11yLabel={`Ideas${state.results.length ? `, ${state.results.length}` : ""}${state.busy ? ", searching" : ""}`}
+      onPress={() => setSheet("suggest")}
+    />,
+    <BarButton key="trail" compact={landscape} icon="git-network-outline" label="Trail" onPress={() => setHome(true)} />,
+    capMode === "capture" ? (
+      <BarButton key="capture" compact={landscape} icon="camera-outline" label="Capture" primary disabled={level === "gallery" || level === "canvas"} a11yHint="Takes a screenshot of the page and adds it to the canvas, next to the page. Press and hold: loop options" onPress={capture} onLongPress={openLoopSheet} />
+    ) : (
+      // B130: while a video plays, Capture becomes Loop.
+      <BarButton
+        icon={capMode === "looping" ? "repeat" : "repeat-outline"}
+        label={capMode === "looping" ? "Looping" : "Loop"}
+        primary={capMode === "loop"}
+        looping={capMode === "looping"}
+        disabled={level === "gallery" || level === "canvas"}
+        a11yLabel={capMode === "looping" ? `${Loop.loopText(loopHere)}` : "Loop"}
+        a11yHint={capMode === "looping" ? "Tap to stop looping. Press and hold for more" : "Loops the last 30 seconds of the video. Press and hold for more"}
+        onPress={onLoopTap}
+        onLongPress={openLoopSheet}
+      />
+    ),
+    <BarButton key="tabs" compact={landscape}
+      icon={LADDER[level].icon}
+      text={level === "page" ? String(shown.length) : undefined}
+      label={LADDER[level].label}
+      current={level !== "page"}
+      steps={4}
+      step={LADDER[level].step}
+      a11yLabel={`${LADDER[level].spoken}. ${shown.length} ${shown.length === 1 ? "tab" : "tabs"}`}
+      a11yHint={`Tap: ${LADDER[LADDER[level].next].spoken}. Double-tap: the tab drawer. Press and hold: a new tab`}
+      onPress={onTabsTap}
+      onLongPress={() => addTab(HOME_URL)}
+    />,
+    <BarButton key="more" compact={landscape} icon="ellipsis-horizontal" label="More" a11yHint="Forward, bookmark, Mosaic, settings" onPress={() => setSheet("more")} />,
+  ];
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={["top"]}>
       <StatusBar style="light" />
       {/* Tabs: every WebView stays mounted at full size. Tabs not on screen sit
           behind the visible ones instead of being shrunk away, because iOS pauses
           videos it considers invisible. */}
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: Platform.OS === "android" || showMosaic ? barSpace : 0 }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: Platform.OS === "android" || showMosaic ? (barsHidden && !editing ? stripSpace : barSpace) : 0 }}>
         {tabs.map((t) => {
           const isActive = t.id === active?.id;
           const tile = showMosaic ? tiled.findIndex((x) => x.id === t.id) : -1;
@@ -842,7 +891,7 @@ function Browser({ services }) {
             </Text>
           </Pressable>
         ) : (
-          <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: editing ? 8 : insets.bottom + 8 }}>
+          <View style={{ paddingLeft: 12 + insets.left, paddingRight: 12 + insets.right, paddingTop: 6, paddingBottom: editing ? 8 : insets.bottom + 8 }}>
             {/* While typing: suggestions from history and Wikipedia, above the address. */}
             {editing ? (
               <View style={{ maxHeight: 320, marginBottom: 8 }}>
@@ -860,50 +909,15 @@ function Browser({ services }) {
                 />
               </View>
             ) : null}
-            {editing ? null : (
+            {editing || landscape ? null : (
               <View style={{ flexDirection: "row", marginBottom: 8 }}>
-                <BarButton
-                  icon="sparkles-outline"
-                  label="Ideas"
-                  count={state.results.length}
-                  busy={state.busy}
-                  a11yLabel={`Ideas${state.results.length ? `, ${state.results.length}` : ""}${state.busy ? ", searching" : ""}`}
-                  onPress={() => setSheet("suggest")}
-                />
-                <BarButton icon="git-network-outline" label="Trail" onPress={() => setHome(true)} />
-                {capMode === "capture" ? (
-                  <BarButton icon="camera-outline" label="Capture" primary disabled={level === "gallery" || level === "canvas"} a11yHint="Takes a screenshot of the page and adds it to the canvas, next to the page. Press and hold: loop options" onPress={capture} onLongPress={openLoopSheet} />
-                ) : (
-                  // B130: while a video plays, Capture becomes Loop.
-                  <BarButton
-                    icon={capMode === "looping" ? "repeat" : "repeat-outline"}
-                    label={capMode === "looping" ? "Looping" : "Loop"}
-                    primary={capMode === "loop"}
-                    looping={capMode === "looping"}
-                    disabled={level === "gallery" || level === "canvas"}
-                    a11yLabel={capMode === "looping" ? `${Loop.loopText(loopHere)}` : "Loop"}
-                    a11yHint={capMode === "looping" ? "Tap to stop looping. Press and hold for more" : "Loops the last 30 seconds of the video. Press and hold for more"}
-                    onPress={onLoopTap}
-                    onLongPress={openLoopSheet}
-                  />
-                )}
-                <BarButton
-                  icon={LADDER[level].icon}
-                  text={level === "page" ? String(shown.length) : undefined}
-                  label={LADDER[level].label}
-                  current={level !== "page"}
-                  steps={4}
-                  step={LADDER[level].step}
-                  a11yLabel={`${LADDER[level].spoken}. ${shown.length} ${shown.length === 1 ? "tab" : "tabs"}`}
-                  a11yHint={`Tap: ${LADDER[LADDER[level].next].spoken}. Double-tap: the tab drawer. Press and hold: a new tab`}
-                  onPress={onTabsTap}
-                  onLongPress={() => addTab(HOME_URL)}
-                />
-                <BarButton icon="ellipsis-horizontal" label="More" a11yHint="Forward, bookmark, Mosaic, settings" onPress={() => setSheet("more")} />
+                {barButtons}
               </View>
             )}
+            <View style={landscape && !editing ? { flexDirection: "row", alignItems: "center", gap: 2 } : null}>
+            {landscape && !editing ? barButtons.slice(0, 2) : null}
             {/* Swipe the address left or right: next or previous tab. */}
-            <View {...(editing ? {} : addressPan.panHandlers)}>
+            <View style={landscape && !editing ? { flex: 1, marginHorizontal: 6 } : null} {...(editing ? {} : addressPan.panHandlers)}>
             <TextInput
               style={[ui.input, { textAlign: editing ? "left" : "center", backgroundColor: GLASS.field, borderColor: GLASS.fieldLine, borderRadius: 2, fontFamily: MONO, fontSize: 14 }]}
               value={editing ? address : hostOf(active?.url) || active?.url || ""}
@@ -931,6 +945,8 @@ function Browser({ services }) {
               selectTextOnFocus
             />
               {active?.loading && !editing ? <ActivityIndicator size="small" color={colors.mute} style={{ position: "absolute", right: 12, top: 12 }} /> : null}
+            </View>
+            {landscape && !editing ? barButtons.slice(2) : null}
             </View>
           </View>
         )}
