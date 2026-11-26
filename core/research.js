@@ -149,6 +149,9 @@ class ResearchStore {
 
   rename(name) {
     this.current.name = String(name || "").trim().slice(0, 120) || this.current.name;
+    // When the person named it: a session view read earlier carries an older
+    // time, so its name can't put an old name back (core/trail.js applySession).
+    this.current.nameAt = Math.max(Date.now(), (Number(this.current.nameAt) || 0) + 1);
     this.saveSoon();
   }
 
