@@ -428,4 +428,32 @@ const session = (id, extra) => ({
   assert.ok(!store.events(t).some((e) => e.type === "shot"), "not an event");
   ok("B125: a page card keeps the name of its picture");
 }
+// A rename sticks: an older view of the session (read before an automatic
+// name, a switcher rename or a synced rename) can't put an old name back.
+{
+  const store = new TrailStore(memoryStorage());
+  store.current();
+  const research = new ResearchStore(sessionStorageOver(store));
+  const id = research.current.id;
+  store.autoName(id, "slot machine emulator");
+  research.reload();
+  const before = store.sessionView(id); // e.g. another screen's copy
+  research.rename("Mahimining research");
+  research.saveNow();
+  assert.strictEqual(store.get(id).trail.name, "Mahimining research", "a rename through the session applies");
+  research.visit("https://example.com/a", "A", []);
+  research.saveNow();
+  store.applySession(before);
+  assert.strictEqual(store.get(id).trail.name, "Mahimining research", "an older view keeps the new name");
+  store.rename(id, "Slot UI");
+  const view = store.sessionView(id);
+  research.reload();
+  store.applySession({ ...view, name: "Mahimining research" });
+  assert.strictEqual(store.get(id).trail.name, "Slot UI", "a rename in the switcher isn't undone by the session");
+  research.rename("Slot game UI");
+  research.saveNow();
+  assert.strictEqual(store.get(id).trail.name, "Slot game UI", "a later rename through the session still applies");
+  assert.strictEqual(store.events(id).filter((e) => e.type === "renamed").length, 4, "one renamed event per real rename");
+  ok("a rename sticks; an older session view can't put an old name back");
+}
 console.log(`\n${n} checks passed (ENGAGED_MS ${ENGAGED_MS})`);
