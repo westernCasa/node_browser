@@ -50,12 +50,6 @@ fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ firstRun
   await sleep(1200);
   const third = await current();
   check("swiping on again reaches the next trail, not the one before (B132)", third !== page && third !== afterSwipe, `${page} → ${afterSwipe} → ${third}`);
-  // These trails have no tabs, so their canvas shows, with the window's sidebar.
-  const dots = () => ui.evaluate(() => [...document.querySelectorAll("#sb-dots .sb-dot")].map((d) => d.getAttribute("aria-selected") === "true"));
-  await sleep(400);
-  const d = await dots();
-  const order = ["Starters", "Rye breads", "Scoring"]; // oldest first
-  check("the current dot moves along with it, in the order the trails were made", d.length === 3 && d.indexOf(true) === order.indexOf(third), `${JSON.stringify(d)} ${third}`);
   await swipe(-30);
   await sleep(1200);
   check("swiping back goes back one", (await current()) === afterSwipe, await current());

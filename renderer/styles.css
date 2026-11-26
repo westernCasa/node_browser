@@ -1453,11 +1453,6 @@ body.side .shell { grid-template-columns: var(--side-w, 300px) minmax(0, 1fr) va
 .sb-switch-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .sb-switch-title { font: 600 16px/20px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-switch-name .ic { width: 16px; height: 16px; color: var(--ink-muted); }
-.sb-dots { display: flex; align-items: center; gap: 6px; padding: 0 8px; min-height: 8px; }
-.sb-dot { all: unset; width: 6px; height: 6px; border-radius: 999px; background: var(--ink-muted); cursor: pointer; transition: width var(--motion-base) var(--ease-enter); }
-.sb-dot[aria-selected="true"] { width: 16px; background: var(--ink); }
-.sb-dot.live { background: var(--live); }
-.sb-dot:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .sb-switch-menu { position: absolute; z-index: 5; left: 0; right: 0; top: 50px; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .sb-switch-menu[hidden] { display: none; }
 .sb-menu-item { all: unset; box-sizing: border-box; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; color: var(--ink); font-size: 14px; }
@@ -1468,6 +1463,7 @@ body.side .shell { grid-template-columns: var(--side-w, 300px) minmax(0, 1fr) va
 .sb-menu-item .mono { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--radius-sm); font: 10px/1 var(--mono); color: var(--ink-muted); }
 .sb-menu-item .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sb-menu-item .n { font: 11px var(--mono); color: var(--ink-muted); }
+.sb-menu-item .n .live { color: var(--live); }
 .sb-menu-line { height: 1px; margin: 2px 0; background: var(--line); }
 .sb-addr-row { flex: none; display: flex; align-items: center; gap: 2px; }
 .sb-nav { display: flex; gap: 0; }
