@@ -77,6 +77,9 @@ function itemsOf(data) {
 // Puts one item into a trail's data (value null: takes it out).
 function putItem(data, key, value) {
   if (key === "trail") {
+    // A name from another device: stamped with this device's time, so a
+    // session view read here before it arrived can't put the old name back.
+    if (value && value.name !== undefined && value.name !== data.trail.name) data.trail.nameAt = Date.now();
     for (const f of TRAIL_FIELDS) {
       if (value && value[f] !== undefined) data.trail[f] = value[f];
       else if (value) delete data.trail[f];
