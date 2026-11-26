@@ -1,10 +1,13 @@
 // Bottom sheet used for Suggestions, Tabs, Trail and Settings.
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, ui } from "../theme";
 import Button from "./Button";
 
 export default function Sheet({ visible, title, kicker, onClose, children, scroll = true }) {
   const Body = scroll ? ScrollView : View;
+  // Clear of the home indicator and Android's navigation buttons.
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }} onPress={onClose} />
@@ -16,7 +19,7 @@ export default function Sheet({ visible, title, kicker, onClose, children, scrol
           </View>
           <Button label="Close" onPress={onClose} small />
         </View>
-        <Body style={{ paddingHorizontal: 14 }} contentContainerStyle={{ paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+        <Body style={{ paddingHorizontal: 14 }} contentContainerStyle={{ paddingBottom: 30 + insets.bottom }} keyboardShouldPersistTaps="handled">
           {children}
         </Body>
       </View>

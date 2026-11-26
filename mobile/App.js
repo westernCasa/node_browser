@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, AppState, BackHandler, Keyboard, LayoutAnimation, PanResponder, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { BlurView } from "expo-blur";
+import { BlurTargetView, BlurView } from "expo-blur";
 import BarButton from "./src/components/BarButton";
 import GalleryView from "./src/components/GalleryView";
 import TrailSwitch from "./src/components/TrailSwitch";
@@ -128,6 +128,7 @@ function Browser({ services }) {
   // B127: the glass bar's size, the iPhone's home indicator area, and the
   // keyboard (the address is at the bottom, so it rises above the keyboard).
   const insets = useSafeAreaInsets();
+  const blurTarget = useRef(null); // what the glass bar blurs on Android
   const [keyboardH, setKeyboardH] = useState(0);
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (e) => setKeyboardH(e.endCoordinates?.height || 0));
@@ -798,6 +799,9 @@ function Browser({ services }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={["top"]}>
       <StatusBar style="light" />
+      {/* Everything under the glass bar, so Android can blur it (expo-blur
+          blurs a BlurTargetView there; iOS blurs whatever is behind). */}
+      <BlurTargetView ref={blurTarget} style={{ flex: 1 }}>
       {/* Tabs: every WebView stays mounted at full size. Tabs not on screen sit
           behind the visible ones instead of being shrunk away, because iOS pauses
           videos it considers invisible. */}
@@ -872,6 +876,33 @@ function Browser({ services }) {
         ) : null}
       </View>
 
+      {/* The trail, over the browser. The WebViews stay mounted underneath so
+          tabs keep their pages (and media) while the trail is shown. */}
+      {home ? (
+        <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 50, elevation: 50, backgroundColor: colors.bg2, paddingBottom: barsHidden ? stripSpace : barSpace }}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg2 }} edges={["top"]}>
+            <TrailHome
+              services={services}
+              controller={controller}
+              version={trailVersion}
+              bump={() => setTrailVersion((v) => v + 1)}
+              tabCount={shown.length}
+              tabsRow={<TrailTabsRow tabs={shown} activeId={active?.id} onOpen={focusTab} onClose={closeTab} onDrawer={() => setSheet("tabs")} onNew={() => addTab(HOME_URL)} />}
+              onBrowse={() => setHome(false)}
+              onOpenUrl={(url) => {
+                setHome(false);
+                addTab(url, true, { fromTrail: true });
+              }}
+              onSearch={(q) => {
+                setHome(false);
+                addTab(normalizeUrl(q), true, { fromTrail: true });
+              }}
+            />
+          </SafeAreaView>
+        </View>
+      ) : null}
+      </BlurTargetView>
+
       {/* B127: the glass bar at the bottom, in thumb reach: Ideas, Trail,
           Capture, Tabs, More, then the address. The page runs on under it.
           Back and Forward are the edge swipes (iOS) and the back gesture
@@ -879,7 +910,7 @@ function Browser({ services }) {
       <View
         style={{ position: "absolute", left: 0, right: 0, bottom: editing ? keyboardH : 0, zIndex: home ? 55 : 30, elevation: home ? 55 : 30, borderTopWidth: 1, borderColor: GLASS.edge, overflow: "hidden" }}
       >
-        <BlurView intensity={40} tint="dark" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
+        <BlurView intensity={40} tint="dark" blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" blurReductionFactor={4} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
         <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: GLASS.tint }} />
         {barsHidden && !editing ? (
           <Pressable
@@ -1086,31 +1117,6 @@ function Browser({ services }) {
         </View>
       ) : null}
 
-      {/* The trail, over the browser. The WebViews stay mounted underneath so
-          tabs keep their pages (and media) while the trail is shown. */}
-      {home ? (
-        <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: barsHidden ? 0 : barSpace, zIndex: 50, elevation: 50 }}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg2 }} edges={barsHidden ? ["top", "bottom"] : ["top"]}>
-            <TrailHome
-              services={services}
-              controller={controller}
-              version={trailVersion}
-              bump={() => setTrailVersion((v) => v + 1)}
-              tabCount={shown.length}
-              tabsRow={<TrailTabsRow tabs={shown} activeId={active?.id} onOpen={focusTab} onClose={closeTab} onDrawer={() => setSheet("tabs")} onNew={() => addTab(HOME_URL)} />}
-              onBrowse={() => setHome(false)}
-              onOpenUrl={(url) => {
-                setHome(false);
-                addTab(url, true, { fromTrail: true });
-              }}
-              onSearch={(q) => {
-                setHome(false);
-                addTab(normalizeUrl(q), true, { fromTrail: true });
-              }}
-            />
-          </SafeAreaView>
-        </View>
-      ) : null}
     </SafeAreaView>
   );
 }
