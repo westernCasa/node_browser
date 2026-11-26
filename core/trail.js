@@ -385,6 +385,7 @@ class TrailStore {
     delete d.trail.autoName; // a name the person chose is never replaced (B128)
     d.trail.name = nm;
     d.trail.mono = monogram(nm);
+    d.trail.nameAt = this.now();
     this.event(id, { type: "renamed", data: { trail: nm } });
     this.save(id);
     return d;
@@ -397,6 +398,7 @@ class TrailStore {
     const nm = trailNameFrom(text, { title });
     if (!nm) return null;
     d.trail.autoFrom = d.trail.name; // the default name, so a stale session view can't put it back
+    d.trail.nameAt = at;
     delete d.trail.autoName;
     d.trail.name = nm;
     d.trail.mono = monogram(nm);
@@ -1071,6 +1073,7 @@ class TrailStore {
     const s = {
       id: trail.id,
       name: trail.name,
+      nameAt: trail.nameAt || 0,
       started: trail.createdAt,
       updated: trail.lastAt,
       pins: research.pins.slice(),
@@ -1102,12 +1105,17 @@ class TrailStore {
     const now = this.now();
     // A rename made through research:* is an event too, like rename().
     const nm = session.name ? String(session.name).trim().slice(0, 120) : "";
-    // B128: a session view read before the trail was named still has the
-    // default name; that isn't a rename.
-    if (nm && nm !== d.trail.name && !(d.trail.autoFrom && nm === d.trail.autoFrom)) {
+    // A session's name is a rename only when the person renamed it through
+    // the session (ResearchStore.rename stamps nameAt) after the trail's name
+    // last changed. A session view read earlier (before an automatic name, a
+    // rename in the switcher, or a rename synced from another device) still
+    // carries the old name, and must not put it back.
+    const renamedAt = Number(session.nameAt) || 0;
+    if (nm && nm !== d.trail.name && renamedAt > (d.trail.nameAt || 0) && !(d.trail.autoFrom && nm === d.trail.autoFrom)) {
       delete d.trail.autoName;
       d.trail.name = nm;
       d.trail.mono = monogram(nm);
+      d.trail.nameAt = renamedAt;
       this.event(id, { type: "renamed", data: { trail: nm } });
     }
     if (session.started && session.started < d.trail.createdAt) d.trail.createdAt = session.started;
