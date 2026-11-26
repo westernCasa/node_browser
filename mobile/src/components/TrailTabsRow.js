@@ -6,8 +6,10 @@ import { colors } from "../theme";
 const SHOW = 4;
 
 export default function TrailTabsRow({ tabs, activeId, onOpen, onClose, onDrawer, onNew }) {
+  // flexGrow 0: a ScrollView grows by default, and in the trail screen's column
+  // this row took all the free height, leaving the canvas a strip.
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 14, paddingBottom: 10 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 6, paddingHorizontal: 14, paddingBottom: 10 }}>
       {tabs.slice(0, SHOW).map((t) => (
         <Pressable
           key={t.id}
