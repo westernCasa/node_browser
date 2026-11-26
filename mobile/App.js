@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, AppState, BackHandler, Keyboard, LayoutAnimation, PanResponder, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { BlurView } from "expo-blur";
+import { BlurTargetView, BlurView } from "expo-blur";
 import BarButton from "./src/components/BarButton";
 import GalleryView from "./src/components/GalleryView";
 import TrailSwitch from "./src/components/TrailSwitch";
@@ -54,7 +54,11 @@ function newTab(url, trail = "") {
 // B127: the glass bar: 6 + 52 (buttons) + 8 + 44 (address) + 8, plus the home
 // indicator area; shrunk while reading to a 28 pt strip.
 const BAR_H = 118;
-const STRIP_H = 28;
+// The bar while reading, as in Safari on iPhone: the site's name in small
+// type just above the home indicator, overlapping its safe area.
+const STRIP_H = 16; // above the home indicator area
+const STRIP_ALONE = 26; // no home indicator (older iPhones, Android buttons)
+const BAR_H_ROW = 58; // landscape phones: one row
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -80,7 +84,10 @@ function NodeApp() {
 }
 
 function Browser({ services }) {
-  const { width } = useWindowDimensions();
+  const { width, height: winH } = useWindowDimensions();
+  // Landscape phones: the glass bar is one row (buttons either side of the
+  // address), so the pages keep most of the short screen.
+  const landscape = width > winH && winH < 600;
   const [tabs, setTabs] = useState(() => [newTab(HOME_URL, services.research.current.id)]);
   const [activeId, setActiveId] = useState(() => tabs[0].id);
   const [mosaic, setMosaic] = useState(false);
@@ -121,6 +128,7 @@ function Browser({ services }) {
   // B127: the glass bar's size, the iPhone's home indicator area, and the
   // keyboard (the address is at the bottom, so it rises above the keyboard).
   const insets = useSafeAreaInsets();
+  const blurTarget = useRef(null); // what the glass bar blurs on Android
   const [keyboardH, setKeyboardH] = useState(0);
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (e) => setKeyboardH(e.endCoordinates?.height || 0));
@@ -130,7 +138,9 @@ function Browser({ services }) {
       hide.remove();
     };
   }, []);
-  const barSpace = BAR_H + insets.bottom; // the bar's height when shown
+  const barSpace = (landscape ? BAR_H_ROW : BAR_H) + insets.bottom; // the bar's height when shown
+  // The strip's height: the type sits in the top of the home indicator's area.
+  const stripSpace = insets.bottom ? Math.max(STRIP_ALONE, insets.bottom + STRIP_H - 12) : STRIP_ALONE;
   const barsRef = useRef({ hidden: false, keep: false, still: false, reduce: false });
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled?.().then((v) => (barsRef.current.reduce = v)).catch(() => {});
@@ -671,10 +681,12 @@ function Browser({ services }) {
   onScreenRef.current = home ? [] : showMosaic ? [...tiledIds] : active ? [active.id] : [];
   const rects = layoutRects(layout, tiled.length, { active: Math.max(0, tiled.findIndex((t) => t.id === active?.id)), wide });
 
-  barsRef.current.keep = editing || Boolean(sheet) || showMosaic;
+  // The bar hides while reading in Mosaic too: scrolling down in the active
+  // tile hides it, as with one tab.
+  barsRef.current.keep = editing || Boolean(sheet);
   useEffect(() => {
     if (barsRef.current.keep) setBars(false);
-  }, [editing, sheet, showMosaic]);
+  }, [editing, sheet]);
 
   // B129: where the Tabs ladder is now, and the next step.
   const level = home ? "canvas" : gallery ? "gallery" : showMosaic ? "mosaic" : "page";
@@ -752,13 +764,58 @@ function Browser({ services }) {
     setTrailVersion((v) => v + 1);
   };
 
+  // B127 buttons; on landscape phones they sit either side of the address.
+  const barButtons = [
+    <BarButton key="ideas" compact={landscape}
+      icon="sparkles-outline"
+      label="Ideas"
+      count={state.results.length}
+      busy={state.busy}
+      a11yLabel={`Ideas${state.results.length ? `, ${state.results.length}` : ""}${state.busy ? ", searching" : ""}`}
+      onPress={() => setSheet("suggest")}
+    />,
+    <BarButton key="trail" compact={landscape} icon="git-network-outline" label="Trail" onPress={() => setHome(true)} />,
+    capMode === "capture" ? (
+      <BarButton key="capture" compact={landscape} icon="camera-outline" label="Capture" primary disabled={level === "gallery" || level === "canvas"} a11yHint="Takes a screenshot of the page and adds it to the canvas, next to the page. Press and hold: loop options" onPress={capture} onLongPress={openLoopSheet} />
+    ) : (
+      // B130: while a video plays, Capture becomes Loop.
+      <BarButton
+        icon={capMode === "looping" ? "repeat" : "repeat-outline"}
+        label={capMode === "looping" ? "Looping" : "Loop"}
+        primary={capMode === "loop"}
+        looping={capMode === "looping"}
+        disabled={level === "gallery" || level === "canvas"}
+        a11yLabel={capMode === "looping" ? `${Loop.loopText(loopHere)}` : "Loop"}
+        a11yHint={capMode === "looping" ? "Tap to stop looping. Press and hold for more" : "Loops the last 30 seconds of the video. Press and hold for more"}
+        onPress={onLoopTap}
+        onLongPress={openLoopSheet}
+      />
+    ),
+    <BarButton key="tabs" compact={landscape}
+      icon={LADDER[level].icon}
+      text={level === "page" ? String(shown.length) : undefined}
+      label={LADDER[level].label}
+      current={level !== "page"}
+      steps={4}
+      step={LADDER[level].step}
+      a11yLabel={`${LADDER[level].spoken}. ${shown.length} ${shown.length === 1 ? "tab" : "tabs"}`}
+      a11yHint={`Tap: ${LADDER[LADDER[level].next].spoken}. Double-tap: the tab drawer. Press and hold: a new tab`}
+      onPress={onTabsTap}
+      onLongPress={() => addTab(HOME_URL)}
+    />,
+    <BarButton key="more" compact={landscape} icon="ellipsis-horizontal" label="More" a11yHint="Forward, bookmark, Mosaic, settings" onPress={() => setSheet("more")} />,
+  ];
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={["top"]}>
       <StatusBar style="light" />
+      {/* Everything under the glass bar, so Android can blur it (expo-blur
+          blurs a BlurTargetView there; iOS blurs whatever is behind). */}
+      <BlurTargetView ref={blurTarget} style={{ flex: 1 }}>
       {/* Tabs: every WebView stays mounted at full size. Tabs not on screen sit
           behind the visible ones instead of being shrunk away, because iOS pauses
           videos it considers invisible. */}
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: Platform.OS === "android" || showMosaic ? barSpace : 0 }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: Platform.OS === "android" || showMosaic ? (barsHidden && !editing ? stripSpace : barSpace) : 0 }}>
         {tabs.map((t) => {
           const isActive = t.id === active?.id;
           const tile = showMosaic ? tiled.findIndex((x) => x.id === t.id) : -1;
@@ -829,6 +886,33 @@ function Browser({ services }) {
         ) : null}
       </View>
 
+      {/* The trail, over the browser. The WebViews stay mounted underneath so
+          tabs keep their pages (and media) while the trail is shown. */}
+      {home ? (
+        <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 50, elevation: 50, backgroundColor: colors.bg2, paddingBottom: barsHidden ? stripSpace : barSpace }}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg2 }} edges={["top"]}>
+            <TrailHome
+              services={services}
+              controller={controller}
+              version={trailVersion}
+              bump={() => setTrailVersion((v) => v + 1)}
+              tabCount={shown.length}
+              tabsRow={<TrailTabsRow tabs={shown} activeId={active?.id} onOpen={focusTab} onClose={closeTab} onDrawer={() => setSheet("tabs")} onNew={() => addTab(HOME_URL)} />}
+              onBrowse={() => setHome(false)}
+              onOpenUrl={(url) => {
+                setHome(false);
+                addTab(url, true, { fromTrail: true });
+              }}
+              onSearch={(q) => {
+                setHome(false);
+                addTab(normalizeUrl(q), true, { fromTrail: true });
+              }}
+            />
+          </SafeAreaView>
+        </View>
+      ) : null}
+      </BlurTargetView>
+
       {/* B127: the glass bar at the bottom, in thumb reach: Ideas, Trail,
           Capture, Tabs, More, then the address. The page runs on under it.
           Back and Forward are the edge swipes (iOS) and the back gesture
@@ -836,7 +920,7 @@ function Browser({ services }) {
       <View
         style={{ position: "absolute", left: 0, right: 0, bottom: editing ? keyboardH : 0, zIndex: home ? 55 : 30, elevation: home ? 55 : 30, borderTopWidth: 1, borderColor: GLASS.edge, overflow: "hidden" }}
       >
-        <BlurView intensity={40} tint="dark" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
+        <BlurView intensity={40} tint="dark" blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" blurReductionFactor={4} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
         <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: GLASS.tint }} />
         {barsHidden && !editing ? (
           <Pressable
@@ -844,15 +928,15 @@ function Browser({ services }) {
             hitSlop={{ top: 12 }}
             accessibilityRole="button"
             accessibilityLabel={`${hostOf(active?.url) || "Page"}. Show the address bar and buttons`}
-            style={{ height: STRIP_H + insets.bottom, paddingBottom: insets.bottom, alignItems: "center", justifyContent: "center" }}
+            style={{ height: stripSpace, paddingTop: insets.bottom ? 4 : 0, alignItems: "center", justifyContent: insets.bottom ? "flex-start" : "center" }}
           >
-            <Text style={{ color: colors.mute, fontSize: 12, fontFamily: MONO }} numberOfLines={1}>
+            <Text style={{ color: colors.text, fontSize: 11, lineHeight: 14, fontFamily: MONO, opacity: 0.8 }} numberOfLines={1}>
               {active?.loading ? "Loading… " : ""}
               {hostOf(active?.url) || ""}
             </Text>
           </Pressable>
         ) : (
-          <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: editing ? 8 : insets.bottom + 8 }}>
+          <View style={{ paddingLeft: 12 + insets.left, paddingRight: 12 + insets.right, paddingTop: 6, paddingBottom: editing ? 8 : insets.bottom + 8 }}>
             {/* While typing: suggestions from history and Wikipedia, above the address. */}
             {editing ? (
               <View style={{ maxHeight: 320, marginBottom: 8 }}>
@@ -870,50 +954,15 @@ function Browser({ services }) {
                 />
               </View>
             ) : null}
-            {editing ? null : (
+            {editing || landscape ? null : (
               <View style={{ flexDirection: "row", marginBottom: 8 }}>
-                <BarButton
-                  icon="sparkles-outline"
-                  label="Ideas"
-                  count={state.results.length}
-                  busy={state.busy}
-                  a11yLabel={`Ideas${state.results.length ? `, ${state.results.length}` : ""}${state.busy ? ", searching" : ""}`}
-                  onPress={() => setSheet("suggest")}
-                />
-                <BarButton icon="git-network-outline" label="Trail" onPress={() => setHome(true)} />
-                {capMode === "capture" ? (
-                  <BarButton icon="camera-outline" label="Capture" primary disabled={level === "gallery" || level === "canvas"} a11yHint="Takes a screenshot of the page and adds it to the canvas, next to the page. Press and hold: loop options" onPress={capture} onLongPress={openLoopSheet} />
-                ) : (
-                  // B130: while a video plays, Capture becomes Loop.
-                  <BarButton
-                    icon={capMode === "looping" ? "repeat" : "repeat-outline"}
-                    label={capMode === "looping" ? "Looping" : "Loop"}
-                    primary={capMode === "loop"}
-                    looping={capMode === "looping"}
-                    disabled={level === "gallery" || level === "canvas"}
-                    a11yLabel={capMode === "looping" ? `${Loop.loopText(loopHere)}` : "Loop"}
-                    a11yHint={capMode === "looping" ? "Tap to stop looping. Press and hold for more" : "Loops the last 30 seconds of the video. Press and hold for more"}
-                    onPress={onLoopTap}
-                    onLongPress={openLoopSheet}
-                  />
-                )}
-                <BarButton
-                  icon={LADDER[level].icon}
-                  text={level === "page" ? String(shown.length) : undefined}
-                  label={LADDER[level].label}
-                  current={level !== "page"}
-                  steps={4}
-                  step={LADDER[level].step}
-                  a11yLabel={`${LADDER[level].spoken}. ${shown.length} ${shown.length === 1 ? "tab" : "tabs"}`}
-                  a11yHint={`Tap: ${LADDER[LADDER[level].next].spoken}. Double-tap: the tab drawer. Press and hold: a new tab`}
-                  onPress={onTabsTap}
-                  onLongPress={() => addTab(HOME_URL)}
-                />
-                <BarButton icon="ellipsis-horizontal" label="More" a11yHint="Forward, bookmark, Mosaic, settings" onPress={() => setSheet("more")} />
+                {barButtons}
               </View>
             )}
+            <View style={landscape && !editing ? { flexDirection: "row", alignItems: "center", gap: 2 } : null}>
+            {landscape && !editing ? barButtons.slice(0, 2) : null}
             {/* Swipe the address left or right: next or previous tab. */}
-            <View {...(editing ? {} : addressPan.panHandlers)}>
+            <View style={landscape && !editing ? { flex: 1, marginHorizontal: 6 } : null} {...(editing ? {} : addressPan.panHandlers)}>
             <TextInput
               style={[ui.input, { textAlign: editing ? "left" : "center", backgroundColor: GLASS.field, borderColor: GLASS.fieldLine, borderRadius: 2, fontFamily: MONO, fontSize: 14 }]}
               value={editing ? address : hostOf(active?.url) || active?.url || ""}
@@ -941,6 +990,8 @@ function Browser({ services }) {
               selectTextOnFocus
             />
               {active?.loading && !editing ? <ActivityIndicator size="small" color={colors.mute} style={{ position: "absolute", right: 12, top: 12 }} /> : null}
+            </View>
+            {landscape && !editing ? barButtons.slice(2) : null}
             </View>
           </View>
         )}
@@ -1028,7 +1079,7 @@ function Browser({ services }) {
       <MosaicLayoutSheet visible={sheet === "layout"} onClose={() => setSheet(null)} value={layout} onChange={setLayout} wide={wide} />
 
       {(active?.doi || active?.pmid) && !home && !sheet ? (
-        <View style={{ position: "absolute", right: 12, bottom: (barsHidden ? STRIP_H + insets.bottom : barSpace) + (toast ? 70 : 12), zIndex: 39, elevation: 39 }}>
+        <View style={{ position: "absolute", right: 12, bottom: (barsHidden ? stripSpace : barSpace) + (toast ? 70 : 12), zIndex: 39, elevation: 39 }}>
           <Button label="Full text" active a11yHint="Finds a free copy of this paper" onPress={() => setSheet("fulltext")} />
         </View>
       ) : null}
@@ -1044,7 +1095,7 @@ function Browser({ services }) {
 
       {loopHere && !home && !gallery && !toast ? (
         // B130: what is looping, with Save moment.
-        <View accessibilityRole="summary" accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: (barsHidden ? STRIP_H + insets.bottom : barSpace) + 12, zIndex: 40, elevation: 40, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.bg2, borderWidth: 1, borderColor: colors.accent, borderRadius: 2 }}>
+        <View accessibilityRole="summary" accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: (barsHidden ? stripSpace : barSpace) + 12, zIndex: 40, elevation: 40, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.bg2, borderWidth: 1, borderColor: colors.accent, borderRadius: 2 }}>
           <Text style={{ flex: 1, color: colors.accent, fontSize: 13, fontFamily: MONO, textTransform: "uppercase" }}>{Loop.loopText(loopHere)}</Text>
           <Pressable onPress={saveMoment} accessibilityRole="button" accessibilityLabel="Save this loop as a moment on the canvas" style={{ height: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: colors.text, borderRadius: 2 }}>
             <Text style={{ color: colors.text, fontSize: 11, fontWeight: "600", letterSpacing: 1.2 }}>SAVE MOMENT</Text>
@@ -1066,7 +1117,7 @@ function Browser({ services }) {
         onStop={() => (setSheet(null), runLoop("stop"))}
       />
       {toast && (!home || toast.sync) ? (
-        <View accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: (barsHidden ? STRIP_H + insets.bottom : barSpace) + 12, zIndex: toast.sync ? 60 : 40, elevation: toast.sync ? 60 : 40, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.bg3, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 10 }}>
+        <View accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: (barsHidden ? stripSpace : barSpace) + 12, zIndex: toast.sync ? 60 : 40, elevation: toast.sync ? 60 : 40, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.bg3, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 10 }}>
           <Text style={{ color: colors.text, flex: 1 }} numberOfLines={2}>
             {toast.text}
           </Text>
@@ -1076,31 +1127,6 @@ function Browser({ services }) {
         </View>
       ) : null}
 
-      {/* The trail, over the browser. The WebViews stay mounted underneath so
-          tabs keep their pages (and media) while the trail is shown. */}
-      {home ? (
-        <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: barsHidden ? 0 : barSpace, zIndex: 50, elevation: 50 }}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg2 }} edges={barsHidden ? ["top", "bottom"] : ["top"]}>
-            <TrailHome
-              services={services}
-              controller={controller}
-              version={trailVersion}
-              bump={() => setTrailVersion((v) => v + 1)}
-              tabCount={shown.length}
-              tabsRow={<TrailTabsRow tabs={shown} activeId={active?.id} onOpen={focusTab} onClose={closeTab} onDrawer={() => setSheet("tabs")} onNew={() => addTab(HOME_URL)} />}
-              onBrowse={() => setHome(false)}
-              onOpenUrl={(url) => {
-                setHome(false);
-                addTab(url, true, { fromTrail: true });
-              }}
-              onSearch={(q) => {
-                setHome(false);
-                addTab(normalizeUrl(q), true, { fromTrail: true });
-              }}
-            />
-          </SafeAreaView>
-        </View>
-      ) : null}
     </SafeAreaView>
   );
 }
