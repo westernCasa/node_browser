@@ -749,6 +749,16 @@ function Browser({ services }) {
   const tabCounts = countTabs(tabs);
   const loopHere = loop && loop.tabId === active?.id ? loop : null;
   const capMode = Loop.captureMode({ playing: Boolean(active?.playing), looping: Boolean(loopHere) });
+  // A deleted trail's tabs close, as on the desktop.
+  // (Not through closeTab, which gives a trail whose last tab closed a new one.)
+  const closeTrailTabs = (tid) => {
+    for (const t of tabsRef.current.filter((x) => x.trail === tid)) {
+      engagement.current.closed(t.id);
+      refs.current.delete(t.id);
+      playback.closed(t.id);
+    }
+    setTabs((list) => list.filter((t) => t.trail !== tid));
+  };
   const trailChanged = () => {
     controller.adoptSession();
     setTrailVersion((v) => v + 1);
@@ -859,7 +869,7 @@ function Browser({ services }) {
               activeId={active?.id}
               thumbs={thumbs}
               bottomSpace={Platform.OS === "android" ? 0 : barSpace}
-              header={<TrailSwitch services={services} tabCounts={tabCounts} onChanged={trailChanged} />}
+              header={<TrailSwitch services={services} tabCounts={tabCounts} onChanged={trailChanged} onDeleted={closeTrailTabs} />}
               onOpen={focusTab}
               onCloseTab={closeTab}
               onNewTab={() => {
@@ -1036,7 +1046,7 @@ function Browser({ services }) {
       <TabsSheet
         visible={sheet === "tabs"}
         onClose={() => setSheet(null)}
-        header={<TrailSwitch services={services} tabCounts={tabCounts} onChanged={trailChanged} />}
+        header={<TrailSwitch services={services} tabCounts={tabCounts} onChanged={trailChanged} onDeleted={closeTrailTabs} />}
         tabs={shown}
         activeId={activeId}
         onActivate={(id) => {
