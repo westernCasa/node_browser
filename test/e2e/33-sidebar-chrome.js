@@ -10,6 +10,11 @@ const path = require("path"), fs = require("fs"), os = require("os");
 const OUT = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "node-e2e-"));
 const BASE = "http://127.0.0.1:8765";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// The other trail, through the trail menu (the name ▾).
+const otherTrail = async (ui) => {
+  await ui.click("#sb-switch-name");
+  await ui.click("#sb-switch-menu .sb-menu-item:not(.current)");
+};
 let failed = 0;
 const check = (name, ok, detail = "") => {
   if (!ok) failed++;
@@ -122,7 +127,7 @@ const inSidebar = (ui, sel) => ui.evaluate((s) => Boolean(document.querySelector
   check("New trail makes a trail and shows its canvas", second.id !== first.id && (await ui.evaluate(() => !document.getElementById("canvas").hidden)), `${firstName} → ${second.name}`);
   await ui.evaluate(() => refreshSideTrails(true));
   await sleep(400);
-  check("a dot per trail, the current one wide", (await ui.$$eval("#sb-dots .sb-dot", (d) => d.length)) === 2 && (await ui.$eval('#sb-dots .sb-dot[aria-selected="true"]', (d) => d.getBoundingClientRect().width)) === 16);
+  check("no dots under the trail name", !(await ui.evaluate(() => document.querySelector("#sb-dots, .sb-dot"))));
   check("its tabs: none yet", (await ui.evaluate(() => tabs.length)) === 0);
   // Two-finger swipe on the sidebar: the other trail.
   await ui.evaluate(() => {
@@ -132,10 +137,10 @@ const inSidebar = (ui, sel) => ui.evaluate((s) => Boolean(document.querySelector
   await sleep(1200);
   check("a two-finger swipe on the sidebar goes to the next trail", (await ui.evaluate(() => window.scout.researchGet())).id === first.id && (await ui.evaluate(() => tabs.length)) === 3);
   check("the switcher shows the current trail", (await ui.$eval("#sb-switch-title", (n) => n.textContent)) === firstName);
-  await ui.click('#sb-dots .sb-dot[aria-selected="false"]');
+  await otherTrail(ui);
   await sleep(1000);
-  check("a dot goes to its trail", (await ui.evaluate(() => window.scout.researchGet())).id !== first.id);
-  await ui.click('#sb-dots .sb-dot[aria-selected="false"]');
+  check("the trail menu goes to the other trail", (await ui.evaluate(() => window.scout.researchGet())).id !== first.id);
+  await otherTrail(ui);
   await sleep(1000);
 
   // Timeline.
@@ -168,7 +173,7 @@ const inSidebar = (ui, sel) => ui.evaluate((s) => Boolean(document.querySelector
   const trailNow = await ui.evaluate(() => window.scout.researchGet());
   check("nothing from a private tab goes into history or the trail", hist.length === 0 && !trailNow.trail.some((r) => /secret/.test(r.url)), JSON.stringify(hist.map((h) => h.url)));
   await ui.evaluate(() => refreshSideTrails(true));
-  await ui.click('#sb-dots .sb-dot[aria-selected="false"]');
+  await otherTrail(ui);
   await sleep(1000);
   check("a private tab is in no trail: it shows in every trail", await ui.evaluate(() => tabs.some((t) => t.private)));
   await ui.evaluate(() => window.scout.closeTab(tabs.find((t) => t.private).id));

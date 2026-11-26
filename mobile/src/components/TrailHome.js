@@ -22,7 +22,6 @@ import ShareTrailSheet, { shareTrailFile } from "./ShareTrailSheet";
 const M = require("../trailModel");
 const { createEditor } = require("../trailEdit");
 
-const MAX_DOTS = 7;
 
 export default function TrailHome({ services, controller, onBrowse, onOpenUrl, onSearch, tabCount, version, bump, tabsRow }) {
   const store = services.trails;
@@ -126,7 +125,8 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg2 }}>
-      {/* Trail switcher: initials, name, last visit, dots; Share next to it. */}
+      {/* Trail switcher: initials, name, last visit; Share next to it. Swipe it
+          sideways for the next or previous trail (no dots, Sven 2026-11-26). */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6 }} {...swipe.panHandlers}>
         <Pressable
           onPress={() => setMenu(true)}
@@ -158,17 +158,6 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
         </Pressable>
         <Button label="Share" a11yLabel={readonly ? "Share this file" : "Share this trail as a file"} small onPress={() => (readonly ? openOnDesktop() : setSharing(true))} />
       </View>
-      {list.length > 1 ? (
-        <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: -6 }}>
-          {list.slice(0, MAX_DOTS).map((t) => (
-            // Each dot sits in its own 44 × 44 pt touch area.
-            <Pressable key={t.id} onPress={() => show(t.id)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }} accessibilityRole="button" accessibilityLabel={`Trail: ${t.name}`} accessibilityState={{ selected: t.id === id }}>
-              <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: t.id === id ? colors.accent : colors.line }} />
-            </Pressable>
-          ))}
-          {list.length > MAX_DOTS ? <Text style={[ui.help, { fontSize: 10, lineHeight: 8 }]}>+{list.length - MAX_DOTS}</Text> : null}
-        </View>
-      ) : null}
 
       {/* B129: the trail's open tabs, to switch to or close (from App). */}
       {tabsRow}

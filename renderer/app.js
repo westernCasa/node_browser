@@ -4804,7 +4804,7 @@ async function refreshTimeline(force = false) {
   paintTimeline();
 }
 
-// ---- Trail switcher: name and menu, dots, swipe ----
+// ---- Trail switcher: name and menu, swipe ----
 const switchName = document.getElementById("sb-switch-name");
 const switchMenu = document.getElementById("sb-switch-menu");
 // B89: go to a result from past trails: its trail, then its card on the
@@ -4849,10 +4849,10 @@ async function goTrail(id) {
   refreshTimeline(true);
   if (!canvasEl.hidden) openCanvas();
 }
-// The dots and the swipe go through trails in a fixed order, oldest first
-// (B132). The menu lists the most recently used first; using that order here
-// moved the trail just opened to the front, so the current dot never moved and
-// swiping went back and forth between the last two trails.
+// The swipe goes through trails in a fixed order, oldest first (B132). The menu
+// lists the most recently used first; using that order here moved the trail
+// just opened to the front, so swiping went back and forth between the last
+// two trails.
 const trailStrip = () => [...sideTrails].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.id).localeCompare(String(b.id)));
 function stepTrail(dir) {
   const list = trailStrip().filter((t) => !t.readonly);
@@ -4898,6 +4898,8 @@ function openSwitchMenu() {
   sideTrails.forEach((t, i) => {
     const nt = t.tabs ?? 0;
     const b = item(t.name, `${nt} ${nt === 1 ? "tab" : "tabs"}`, () => (t.current ? closeSwitchMenu() : goTrail(t.id)), { mono: t.mono || monogram(t.name), current: t.current });
+    // Media keeps playing muted in another trail's tabs: its row says so.
+    if (!t.current && t.playing) b.querySelector(".n").innerHTML = '<span class="live">Playing</span> · ' + b.querySelector(".n").textContent;
     // B115: Rename and Delete for each trail, behind the "…" button.
     const row = document.createElement("div");
     row.className = "sb-menu-row";
@@ -5252,7 +5254,7 @@ function paintSide(fetch = true) {
     refreshSideTrails();
     refreshTimeline();
   }
-  // Switcher: the current trail's name and monogram, and a dot per trail.
+  // Switcher: the current trail's name and monogram.
   const s = typeof session !== "undefined" ? session : null;
   const cur = sideTrails.find((t) => t.current);
   if (s && cur && cur.id !== s.id && api?.researchGet) api.researchGet().then((fresh) => fresh?.id === cur.id && adoptSession(fresh)); // switched elsewhere
@@ -5260,25 +5262,7 @@ function paintSide(fetch = true) {
   document.getElementById("sb-switch-title").textContent = name;
   document.getElementById("sb-switch-mono").textContent = cur?.mono || monogram(name);
   switchName.setAttribute("aria-label", `Trail: ${name}. Open the trail menu`);
-  const dots = document.getElementById("sb-dots");
-  dots.innerHTML = "";
-  // At most 12 dots: a window of the strip around the current trail.
-  const strip = trailStrip();
-  const at = Math.max(0, strip.findIndex((t) => t.current));
-  const from = Math.max(0, Math.min(at - 5, strip.length - 12));
-  for (const t of strip.slice(from, from + 12)) {
-    const d = document.createElement("button");
-    d.type = "button";
-    d.className = "sb-dot";
-    d.setAttribute("role", "tab");
-    d.setAttribute("aria-selected", String(Boolean(t.current)));
-    d.setAttribute("aria-label", t.name);
-    d.title = t.name;
-    // Media keeps playing muted in other trails: their dot turns green.
-    if (!t.current && t.playing) d.classList.add("live");
-    d.addEventListener("click", () => !t.current && goTrail(t.id));
-    dots.appendChild(d);
-  }
+  // No dots under the name (Sven, 2026-11-26): the menu and the swipe change trail.
   paintOpened(cur);
   document.getElementById("sb-tabs-count").textContent = tabs.length ? String(tabs.length) : "";
   // Mosaic group: the tiles, above the tabs, while Mosaic is on (not in the rail).
