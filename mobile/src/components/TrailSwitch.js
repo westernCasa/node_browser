@@ -1,15 +1,18 @@
 // B129: the current trail and its other trails, wherever tabs are managed
 // (the tab drawer and the Gallery; the trail screen has its own header).
-// Tap the name or "…": the trail list (switch, rename, new trail). Tap another
-// trail: switch to it and its tabs. "+ New trail": a new trail with a new tab.
+// Tap the name: the trail list (switch, new trail, open a file). "…": manage
+// this trail (rename, delete). Tap another trail: switch to it and its tabs.
+// "+ New trail": a new trail with a new tab.
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { colors, MONO } from "../theme";
 import { TrailsMenu } from "./TrailHome";
+import TrailActions from "./TrailActions";
 
-export default function TrailSwitch({ services, tabCounts = {}, onChanged, onOpenFile }) {
+export default function TrailSwitch({ services, tabCounts = {}, onChanged, onOpenFile, onDeleted }) {
   const [menu, setMenu] = useState(false);
+  const [actions, setActions] = useState(false);
   const store = services.trails;
   const research = services.research;
   const list = store.list();
@@ -47,9 +50,9 @@ export default function TrailSwitch({ services, tabCounts = {}, onChanged, onOpe
           <Ionicons name="chevron-down" size={16} color={colors.mute} />
         </Pressable>
         <Pressable
-          onPress={() => setMenu(true)}
+          onPress={() => setActions(true)}
           accessibilityRole="button"
-          accessibilityLabel="Trail actions: rename, new trail, open a file"
+          accessibilityLabel={`Trail actions for ${cur.name}: rename, delete`}
           style={{ width: 44, height: 44, borderWidth: 1, borderColor: colors.line, borderRadius: 2, alignItems: "center", justifyContent: "center" }}
         >
           <Ionicons name="ellipsis-horizontal" size={18} color={colors.text} />
@@ -68,6 +71,7 @@ export default function TrailSwitch({ services, tabCounts = {}, onChanged, onOpe
           <Text style={{ color: colors.text, fontSize: 11, fontWeight: "600", letterSpacing: 1.2 }}>+ NEW TRAIL</Text>
         </Pressable>
       </ScrollView>
+      <TrailActions visible={actions} onClose={() => setActions(false)} services={services} trailId={cur.id} onChanged={onChanged} onDeleted={onDeleted} />
       <TrailsMenu
         visible={menu}
         onClose={() => setMenu(false)}
