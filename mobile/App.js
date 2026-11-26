@@ -54,7 +54,10 @@ function newTab(url, trail = "") {
 // B127: the glass bar: 6 + 52 (buttons) + 8 + 44 (address) + 8, plus the home
 // indicator area; shrunk while reading to a 28 pt strip.
 const BAR_H = 118;
-const STRIP_H = 28;
+// The bar while reading, as in Safari on iPhone: the site's name in small
+// type just above the home indicator, overlapping its safe area.
+const STRIP_H = 16; // above the home indicator area
+const STRIP_ALONE = 26; // no home indicator (older iPhones, Android buttons)
 const BAR_H_ROW = 58; // landscape phones: one row
 export default function App() {
   return (
@@ -135,6 +138,8 @@ function Browser({ services }) {
     };
   }, []);
   const barSpace = (landscape ? BAR_H_ROW : BAR_H) + insets.bottom; // the bar's height when shown
+  // The strip's height: the type sits in the top of the home indicator's area.
+  const stripSpace = insets.bottom ? Math.max(STRIP_ALONE, insets.bottom + STRIP_H - 12) : STRIP_ALONE;
   const barsRef = useRef({ hidden: false, keep: false, still: false, reduce: false });
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled?.().then((v) => (barsRef.current.reduce = v)).catch(() => {});
@@ -681,7 +686,6 @@ function Browser({ services }) {
   useEffect(() => {
     if (barsRef.current.keep) setBars(false);
   }, [editing, sheet]);
-  const stripSpace = STRIP_H + insets.bottom;
 
   // B129: where the Tabs ladder is now, and the next step.
   const level = home ? "canvas" : gallery ? "gallery" : showMosaic ? "mosaic" : "page";
@@ -883,9 +887,9 @@ function Browser({ services }) {
             hitSlop={{ top: 12 }}
             accessibilityRole="button"
             accessibilityLabel={`${hostOf(active?.url) || "Page"}. Show the address bar and buttons`}
-            style={{ height: STRIP_H + insets.bottom, paddingBottom: insets.bottom, alignItems: "center", justifyContent: "center" }}
+            style={{ height: stripSpace, paddingTop: insets.bottom ? 4 : 0, alignItems: "center", justifyContent: insets.bottom ? "flex-start" : "center" }}
           >
-            <Text style={{ color: colors.mute, fontSize: 12, fontFamily: MONO }} numberOfLines={1}>
+            <Text style={{ color: colors.text, fontSize: 11, lineHeight: 14, fontFamily: MONO, opacity: 0.8 }} numberOfLines={1}>
               {active?.loading ? "Loading… " : ""}
               {hostOf(active?.url) || ""}
             </Text>
@@ -1034,7 +1038,7 @@ function Browser({ services }) {
       <MosaicLayoutSheet visible={sheet === "layout"} onClose={() => setSheet(null)} value={layout} onChange={setLayout} wide={wide} />
 
       {(active?.doi || active?.pmid) && !home && !sheet ? (
-        <View style={{ position: "absolute", right: 12, bottom: (barsHidden ? STRIP_H + insets.bottom : barSpace) + (toast ? 70 : 12), zIndex: 39, elevation: 39 }}>
+        <View style={{ position: "absolute", right: 12, bottom: (barsHidden ? stripSpace : barSpace) + (toast ? 70 : 12), zIndex: 39, elevation: 39 }}>
           <Button label="Full text" active a11yHint="Finds a free copy of this paper" onPress={() => setSheet("fulltext")} />
         </View>
       ) : null}
@@ -1050,7 +1054,7 @@ function Browser({ services }) {
 
       {loopHere && !home && !gallery && !toast ? (
         // B130: what is looping, with Save moment.
-        <View accessibilityRole="summary" accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: (barsHidden ? STRIP_H + insets.bottom : barSpace) + 12, zIndex: 40, elevation: 40, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.bg2, borderWidth: 1, borderColor: colors.accent, borderRadius: 2 }}>
+        <View accessibilityRole="summary" accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: (barsHidden ? stripSpace : barSpace) + 12, zIndex: 40, elevation: 40, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.bg2, borderWidth: 1, borderColor: colors.accent, borderRadius: 2 }}>
           <Text style={{ flex: 1, color: colors.accent, fontSize: 13, fontFamily: MONO, textTransform: "uppercase" }}>{Loop.loopText(loopHere)}</Text>
           <Pressable onPress={saveMoment} accessibilityRole="button" accessibilityLabel="Save this loop as a moment on the canvas" style={{ height: 36, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: colors.text, borderRadius: 2 }}>
             <Text style={{ color: colors.text, fontSize: 11, fontWeight: "600", letterSpacing: 1.2 }}>SAVE MOMENT</Text>
@@ -1072,7 +1076,7 @@ function Browser({ services }) {
         onStop={() => (setSheet(null), runLoop("stop"))}
       />
       {toast && (!home || toast.sync) ? (
-        <View accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: (barsHidden ? STRIP_H + insets.bottom : barSpace) + 12, zIndex: toast.sync ? 60 : 40, elevation: toast.sync ? 60 : 40, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.bg3, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 10 }}>
+        <View accessibilityLiveRegion="polite" style={{ position: "absolute", left: 12, right: 12, bottom: (barsHidden ? stripSpace : barSpace) + 12, zIndex: toast.sync ? 60 : 40, elevation: toast.sync ? 60 : 40, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.bg3, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 10 }}>
           <Text style={{ color: colors.text, flex: 1 }} numberOfLines={2}>
             {toast.text}
           </Text>
