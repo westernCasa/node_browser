@@ -55,7 +55,7 @@ export default function TrailSwitch({ services, tabCounts = {}, onChanged, onOpe
           <Ionicons name="ellipsis-horizontal" size={18} color={colors.text} />
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingTop: 8, paddingBottom: 20 }} style={{ borderBottomWidth: 1, borderColor: colors.line, marginBottom: 4 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingTop: 8, paddingBottom: 20 }} style={{ flexGrow: 0, borderBottomWidth: 1, borderColor: colors.line, marginBottom: 4 }}>
         {others.map((t) => (
           <Pressable key={t.id} onPress={() => switchTo(t.id)} accessibilityRole="button" accessibilityLabel={`Switch to ${t.name}, ${tabCounts[t.id] || 0} tabs`} style={{ height: 32, paddingHorizontal: 10, justifyContent: "center", borderWidth: 1, borderColor: colors.line, borderRadius: 4 }}>
             <Text style={{ color: colors.text, fontSize: 13 }} numberOfLines={1}>
