@@ -5,7 +5,9 @@ import { Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { colors, MONO } from "../theme";
 
-export default function BarButton({ icon, text, label, onPress, onLongPress, primary, current, count, busy, a11yLabel, a11yHint, delayLongPress, steps, step, disabled, looping }) {
+export default function BarButton({ icon, text, label, onPress, onLongPress, primary, current, count, busy, a11yLabel, a11yHint, delayLongPress, steps, step, disabled, looping, compact }) {
+  // Landscape phones (compact): 52 × 44 pt, the label only for screen
+  // readers, so the bar is one row.
   // B130: Looping: black with a violet edge and violet ink.
   const ink = looping ? colors.accent : primary ? colors.bg : busy ? colors.accent : colors.text;
   return (
@@ -18,8 +20,9 @@ export default function BarButton({ icon, text, label, onPress, onLongPress, pri
       accessibilityHint={a11yHint}
       accessibilityState={{ disabled: Boolean(disabled), ...(current !== undefined ? { selected: Boolean(current) } : {}) }}
       style={({ pressed }) => ({
-        flex: 1,
-        height: 52,
+        flex: compact ? 0 : 1,
+        width: compact ? 52 : undefined,
+        height: compact ? 44 : 52,
         marginHorizontal: primary || looping ? 4 : current ? 2 : 0,
         alignItems: "center",
         justifyContent: "center",
@@ -38,7 +41,7 @@ export default function BarButton({ icon, text, label, onPress, onLongPress, pri
       ) : (
         <Ionicons name={icon} size={20} color={ink} />
       )}
-      <Text style={{ color: ink, fontSize: 10, fontWeight: "600", letterSpacing: 1.2, textTransform: "uppercase" }}>{label}</Text>
+      {compact ? null : <Text style={{ color: ink, fontSize: 10, fontWeight: "600", letterSpacing: 1.2, textTransform: "uppercase" }}>{label}</Text>}
       {steps ? (
         // B129: which step of the Tabs ladder is showing (page, Mosaic, Gallery, canvas).
         <View style={{ flexDirection: "row", gap: 3 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
