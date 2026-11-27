@@ -139,6 +139,25 @@ function Browser({ services }) {
       hide.remove();
     };
   }, []);
+  // Android: depending on the version, the system either makes the window
+  // shorter for the keyboard or draws the keyboard over it (Sven, 2026-11-27:
+  // the address stayed behind the keyboard). Measure both: how much shorter
+  // the window got, and the keyboard's height (from its events, or asked for
+  // just after the address is tapped). The bar rises by whatever the window
+  // didn't already give up.
+  const fullH = useRef({ w: 0, h: 0 }); // the window without the keyboard, per orientation
+  if (!keyboardH && (width !== fullH.current.w || winH > fullH.current.h)) fullH.current = { w: width, h: winH };
+  const shrunk = Platform.OS === "android" && width === fullH.current.w ? Math.max(0, fullH.current.h - winH) : 0;
+  const keyboardLift = Math.max(0, keyboardH - shrunk);
+  const askKeyboard = () => {
+    if (Platform.OS !== "android") return;
+    for (const ms of [150, 400, 800]) {
+      setTimeout(() => {
+        const m = Keyboard.metrics?.();
+        if (m?.height) setKeyboardH((h) => h || m.height);
+      }, ms);
+    }
+  };
   const barSpace = (landscape ? BAR_H_ROW : BAR_H) + insets.bottom; // the bar's height when shown
   // The strip's height: the type sits in the top of the home indicator's area.
   const stripSpace = insets.bottom ? Math.max(STRIP_ALONE, insets.bottom + STRIP_H - 12) : STRIP_ALONE;
@@ -898,7 +917,9 @@ function Browser({ services }) {
           tabs keep their pages (and media) while the trail is shown. */}
       {home ? (
         <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 50, elevation: 50, backgroundColor: colors.bg2, paddingBottom: barsHidden ? stripSpace : barSpace }}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg2 }} edges={["top"]}>
+          {/* No top inset here: the app's own SafeAreaView already keeps it
+              below the status bar (it was counted twice: a gap on iPhone). */}
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg2 }} edges={[]}>
             <TrailHome
               services={services}
               controller={controller}
@@ -928,7 +949,7 @@ function Browser({ services }) {
           Back and Forward are the edge swipes (iOS) and the back gesture
           (Android). While reading it shrinks to a strip with the site's name. */}
       <View
-        style={{ position: "absolute", left: 0, right: 0, bottom: editing ? keyboardH : 0, zIndex: home ? 55 : 30, elevation: home ? 55 : 30, borderTopWidth: 1, borderColor: GLASS.edge, overflow: "hidden" }}
+        style={{ position: "absolute", left: 0, right: 0, bottom: editing ? keyboardLift : 0, zIndex: home ? 55 : 30, elevation: home ? 55 : 30, borderTopWidth: 1, borderColor: GLASS.edge, overflow: "hidden" }}
       >
         <BlurView intensity={40} tint="dark" blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" blurReductionFactor={4} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
         <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: GLASS.tint }} />
@@ -981,6 +1002,7 @@ function Browser({ services }) {
                 setEditing(true);
                 setTyped(false);
                 setAddress(active?.url || "");
+                askKeyboard();
               }}
               onBlur={() => setEditing(false)}
               onChangeText={(v) => {

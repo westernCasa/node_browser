@@ -14,7 +14,7 @@ export default function CardPreview({ card, onClose, onOpenUrl, extra = null }) 
   const walk = (l, depth) => (l || []).forEach((r) => (replies.push({ ...r, depth }), walk(r.replies, depth + 1)));
   walk(card.replies, 0);
   return (
-    <Sheet visible onClose={onClose} title={f.title} kicker={f.kicker}>
+    <Sheet visible blur onClose={onClose} title={f.title} kicker={f.kicker}>
       {card.shot && /^file:/.test(card.shot) ? (
         <Image source={{ uri: card.shot }} resizeMode="cover" style={{ width: "100%", aspectRatio: 3 / 4, maxHeight: 360, borderRadius: 8, marginBottom: 10, backgroundColor: colors.bg3 }} accessibilityLabel="Thumbnail of the page when it was captured" />
       ) : null}

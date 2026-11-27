@@ -15,18 +15,23 @@ import Button from "./Button";
 import CardPreview from "./CardPreview";
 import Sheet from "./Sheet";
 import TrailCanvas from "./TrailCanvas";
+import ActionButton, { ActionDivider, ActionRow } from "./ActionButton";
 
 const M = require("../trailModel");
 
+// [id, label, what to do, icon]. The tools sit in the bottom row with the
+// trail screen's actions (Sven, 2026-11-27).
 const TOOLS = [
-  ["select", "Select", "Tap a card to open it. Press and hold, then drag, to move"],
-  ["link", "Link", "Tap a card, then the card to link it to"],
-  ["group", "Group", "Tap the cards to put in a group"],
-  ["note", "Note", "Tap the canvas where the note goes"],
-  ["question", "Question", "Tap the canvas where the question goes"],
+  ["select", "Select", "Tap a card to open it. Press and hold, then drag, to move", "hand-left-outline"],
+  ["link", "Link", "Tap a card, then the card to link it to", "link-outline"],
+  ["group", "Group", "Tap the cards to put in a group", "albums-outline"],
+  ["note", "Note", "Tap the canvas where the note goes", "document-text-outline"],
+  ["question", "Ask", "Tap the canvas where the question goes", "help-circle-outline"],
 ];
 
-export default function CanvasEditor({ snap, editor, onChanged, onOpenUrl }) {
+// actions: the trail screen's own buttons (Browse, Open file, Trails), shown
+// after the tools in the same row.
+export default function CanvasEditor({ snap, editor, onChanged, onOpenUrl, actions }) {
   const [tool, setTool] = useState("select");
   const [pickA, setPickA] = useState(null); // Link: the first card
   const [picked, setPicked] = useState(() => new Set()); // Group: chosen cards
@@ -102,14 +107,6 @@ export default function CanvasEditor({ snap, editor, onChanged, onOpenUrl }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, paddingHorizontal: 10, paddingBottom: 6 }} accessibilityRole="tablist">
-        {TOOLS.map(([id, label]) => (
-          <Button key={id} label={label} small active={tool === id} a11yHint={TOOLS.find((t) => t[0] === id)[2]} onPress={() => pickTool(id)} />
-        ))}
-      </View>
-      <Text style={[ui.help, { paddingHorizontal: 12, paddingBottom: 4 }]} accessibilityLiveRegion="polite">
-        {hint}
-      </Text>
       <View style={{ flex: 1 }}>
         <TrailCanvas
           snap={snap}
@@ -121,6 +118,14 @@ export default function CanvasEditor({ snap, editor, onChanged, onOpenUrl }) {
           onMoveGroup={(id, x, y) => run(editor.moveGroup(id, x, y))}
           onGroupTap={(g) => tool === "select" && setGroup(g)}
         />
+        {/* What the chosen tool does, over the canvas (not for Select). */}
+        {tool !== "select" && !(tool === "group" && picked.size) ? (
+          <View pointerEvents="none" style={{ position: "absolute", left: 10, right: 10, top: 8, alignItems: "center" }}>
+            <Text style={[ui.help, { backgroundColor: colors.bg3, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 2, overflow: "hidden" }]} accessibilityLiveRegion="polite">
+              {hint}
+            </Text>
+          </View>
+        ) : null}
         {tool === "group" && picked.size ? (
           <View style={{ position: "absolute", left: 10, right: 10, top: 10, flexDirection: "row", gap: 6, alignItems: "center", backgroundColor: colors.bg3, borderRadius: 10, borderWidth: 1, borderColor: colors.line, padding: 8 }}>
             <Text style={{ color: colors.text, flex: 1 }}>{picked.size} chosen</Text>
@@ -153,6 +158,20 @@ export default function CanvasEditor({ snap, editor, onChanged, onOpenUrl }) {
           </View>
         ) : null}
       </View>
+
+      <ActionRow>
+        <View accessibilityRole="tablist" style={{ flexDirection: "row", flex: 5, gap: 2 }}>
+          {TOOLS.map(([id, label, help, icon]) => (
+            <ActionButton key={id} role="tab" icon={icon} label={label} a11yLabel={id === "question" ? "Question" : label} a11yHint={help} active={tool === id} onPress={() => pickTool(id)} />
+          ))}
+        </View>
+        {actions ? (
+          <>
+            <ActionDivider />
+            <View style={{ flexDirection: "row", flex: 3, gap: 2 }}>{actions}</View>
+          </>
+        ) : null}
+      </ActionRow>
 
       <CardPreview
         card={card}
