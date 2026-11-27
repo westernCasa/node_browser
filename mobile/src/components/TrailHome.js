@@ -162,10 +162,11 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
       {/* B129: the trail's open tabs, to switch to or close (from App). */}
       {tabsRow}
 
-      {/* Search or address: opens in a tab. */}
-      <View style={{ paddingHorizontal: 14, paddingBottom: 8 }}>
+      {/* Search or address (opens in a tab), with Timeline / Canvas on the same
+          row, small, so the canvas gets the height (Sven, 2026-11-27). */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingBottom: 8 }}>
         <TextInput
-          style={ui.input}
+          style={[ui.input, { flex: 1 }]}
           value={query}
           onChangeText={setQuery}
           placeholder="Search or enter address"
@@ -180,17 +181,16 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
             setQuery("");
           }}
         />
+        <View accessibilityRole="tablist" style={{ flexDirection: "row", borderWidth: 1, borderColor: colors.line, borderRadius: 2, overflow: "hidden" }}>
+          {tabs.map(([k, label]) => (
+            <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} accessibilityLabel={label} style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", alignItems: "center", backgroundColor: tab === k ? colors.bg3 : "transparent" }}>
+              <Text style={{ color: tab === k ? colors.accent : colors.mute, fontSize: 11, fontWeight: "600", letterSpacing: 0.6, textTransform: "uppercase" }}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
 
-      <View style={{ flexDirection: "row", marginHorizontal: 14, borderWidth: 1, borderColor: colors.line, borderRadius: 8, overflow: "hidden" }}>
-        {tabs.map(([k, label]) => (
-          <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} accessibilityLabel={label} style={{ flex: 1, minHeight: 40, justifyContent: "center", alignItems: "center", backgroundColor: tab === k ? colors.bg3 : "transparent" }} hitSlop={{ top: 2, bottom: 2 }}>
-            <Text style={{ color: tab === k ? colors.accent : colors.mute, fontSize: 13, fontWeight: "600" }}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <View style={{ flex: 1, marginTop: 8 }}>
+      <View style={{ flex: 1 }}>
         {!snap ? null : tab === "canvas" ? (
           readonly ? (
             <TrailCanvas snap={snap} onCard={setCard} shown={shown?.cards ? shown : null} focus={replay?.steps[step]?.card || null} />
@@ -238,11 +238,9 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
           <Text style={ui.help}>{note}</Text>
         </Pressable>
       ) : null}
-      <View style={{ flexDirection: "row", gap: 6, padding: 8, borderTopWidth: 1, borderColor: colors.line }}>
-        <Button label={`Browse${tabCount ? ` (${tabCount})` : ""}`} onPress={onBrowse} />
-        <Button label="Open file" onPress={openFile} />
-        <Button label="Trails" onPress={() => setMenu(true)} />
-      </View>
+      {/* No Browse / Open file / Trails row (Sven, 2026-11-27): the Tabs
+          button browses, the trail's name opens the trail list, and Open file
+          is in that list. */}
 
       <CardPreview
         card={card}
