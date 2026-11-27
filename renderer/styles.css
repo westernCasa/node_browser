@@ -1652,6 +1652,13 @@ body.sb-replaying .sb-timeline { display: none; }
 #canvas .cv-media-img, #canvas .cv-media-video { display: block; width: 100%; height: 100%; object-fit: contain; }
 #canvas .cv-card.media-screenshot .cv-media-img { object-fit: cover; object-position: top center; }
 #canvas .cv-media-missing { padding: 12px; font-size: 13px; line-height: 18px; color: var(--ink-muted); text-align: center; }
+/* B134: a screenshot's spot: what became of the page, and Open here. */
+#canvas .cv-media-spot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--surface-raised); border-top: 1px solid var(--line); }
+#canvas .cv-media-spot .cv-live { flex: 1; min-width: 0; font: 11px var(--mono); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#canvas .cv-media-spot .cv-live.changed { color: var(--alert); }
+#canvas .cv-media-spot .cv-live.live { color: var(--live); }
+#canvas .cv-media-spot .cv-spot-open { margin-left: auto; height: 28px; padding: 0 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-sm); font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+#canvas .cv-media-spot .cv-spot-open:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 #canvas .cv-media-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: 32px; padding: 0 14px; background: var(--surface-raised); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-sm); font: 600 12px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
 #canvas .cv-media-play[hidden] { display: none; }
 #canvas .cv-media-play:focus-visible, #canvas .cv-audio-btn:focus-visible, #canvas .cv-viewer-close:focus-visible, #canvas .cv-viewer-link:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }

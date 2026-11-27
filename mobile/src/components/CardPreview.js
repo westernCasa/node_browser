@@ -47,7 +47,7 @@ export default function CardPreview({ card, onClose, onOpenUrl, extra = null }) 
             {card.url}
           </Text>
           <View style={{ flexDirection: "row", marginTop: 10 }}>
-            <Button label="Open page" onPress={() => onOpenUrl(card.url)} />
+            <Button label={card.spot ? "Open here" : "Open page"} a11yHint={card.spot ? "Opens the page where this was taken" : undefined} onPress={() => onOpenUrl(card.url, card.spot)} />
             {card.doi ? <Button label="Open DOI" onPress={() => onOpenUrl(`https://doi.org/${card.doi}`)} style={{ marginLeft: 6 }} /> : null}
             {card.pmid ? <Button label="PubMed" onPress={() => onOpenUrl(`https://pubmed.ncbi.nlm.nih.gov/${card.pmid}/`)} style={{ marginLeft: 6 }} /> : null}
           </View>

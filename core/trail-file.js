@@ -13,6 +13,7 @@
 //   Reply: { id, by, at, text, replies: [Reply] }
 
 const { isSensitiveUrl } = require("./urls");
+const { spotLine, parseSpotLine } = require("./spot");
 const Cite = require("./citations");
 const Prov = require("./provenance");
 
@@ -617,6 +618,8 @@ function cardBody(c) {
       break;
     case "capture":
       out.push(c.fromText || `Captured from ${c.source || "a page"}${c.time ? ` · ${c.device || "desktop"} ${hhmm(c.time)}` : ""}`);
+      // B134: where on the page it was taken, so the reader's NODE can draw it again.
+      if (c.spot && spotLine(c.spot)) out.push(spotLine(c.spot));
       break;
     case "report":
       if (c.excerpt) out.push(oneLine(c.excerpt));
@@ -643,7 +646,8 @@ function cardBody(c) {
       break;
     case "media":
       if (c.url) out.push(`From [${mdText(hostOf(c.url) || c.url)}](${c.url})`);
-      if (!c.src) out.push("The file stayed on the sender's computer.");
+      if (c.spot && c.url && spotLine(c.spot)) out.push(spotLine(c.spot));
+      if (!c.src) out.push(c.spot && c.url ? "The file stayed on the sender's computer; NODE draws it again from the page." : "The file stayed on the sender's computer.");
       break;
     case "moment":
       // The captions shown during the moment, when the site had them.
@@ -672,6 +676,7 @@ const sendable = (c) => !c.removed && !(c.url && isSensitiveUrl(c.url)) && !(["p
 // media card's file and Library id stay behind.
 const forFile = (c) => {
   const o = c.url ? { ...c, url: cleanUrl(c.url) || undefined } : { ...c };
+  delete o.live; // B134: this device's drawing of a screenshot
   if (o.kind === "media") {
     delete o.lib;
     if (o.src) o.src = cleanUrl(o.src) || undefined;
@@ -940,6 +945,10 @@ function readCard(raw) {
       c.quote = raw.head.replace(/^>\s*/, "");
       c.fromText = b[0] || "";
       c.source = ((b[0] || "").match(/^Captured from (.*?)(?: · |$)/) || [])[1] || "";
+      {
+        const sp = parseSpotLine(b.find((l) => /^Spot: /.test(l)));
+        if (sp) c.spot = sp;
+      }
       break;
     case "report":
       c.title = raw.head.replace(/^Report:\s*/, "");
@@ -989,6 +998,8 @@ function readCard(raw) {
       const from = b.find((l) => /^From \[/.test(l));
       const fu = from && from.match(/\]\((\S+)\)/);
       if (fu && /^https?:\/\//i.test(fu[1])) c.url = fu[1];
+      const sp = parseSpotLine(b.find((l) => /^Spot: /.test(l)));
+      if (sp && c.media === "screenshot" && c.url) c.spot = sp;
       break;
     }
   }

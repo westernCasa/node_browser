@@ -7,6 +7,7 @@
 // linked "captured from" its page, and capturing a page makes the page a card
 // (B104: a capture is an engagement signal).
 const { isSensitiveUrl } = require("../../core/urls");
+const { cleanSpot, spotScript } = require("../../core/spot");
 
 const QUOTE_MAX = 600;
 
@@ -25,7 +26,10 @@ const captureInfoCall = (id) => `(function () {
     for (var i = 0; i < as.length && i < 5; i++) links.push(as[i].href);
     var sel = String(window.getSelection ? window.getSelection() : "").trim();
     var text = (document.body && document.body.innerText || "").slice(0, 20000);
-    post({ type: "capinfo", id: ${JSON.stringify(id)}, url: location.href, title: document.title || "", selection: sel.slice(0, 2000), metas: metas, links: links, text: text });
+    // B134: where on the page this is (scroll, a quote, screen size, video time).
+    var spot = null;
+    try { spot = ${spotScript()}; } catch (e) {}
+    post({ type: "capinfo", id: ${JSON.stringify(id)}, url: location.href, title: document.title || "", selection: sel.slice(0, 2000), metas: metas, links: links, text: text, spot: spot });
   } catch (e) { post({ type: "capinfo", id: ${JSON.stringify(id)}, error: String(e) }); }
   true;
 })();`;
@@ -120,6 +124,8 @@ function buildCapture(info, { at = Date.now(), selection = "", shot = "" } = {})
       shot,
       doi: ids.doi || "",
       pmid: ids.pmid || "",
+      // B134: where on the page it was taken; another device draws it again from there.
+      ...(cleanSpot(info.spot) ? { spot: cleanSpot(info.spot) } : {}),
       fromText: parts.join(" · "),
     },
   };

@@ -54,6 +54,8 @@ contextBridge.exposeInMainWorld("scout", {
   researchExport: () => ipcRenderer.invoke("research:export"),
   // Trail store (B100)
   trailGet: (id) => ipcRenderer.invoke("trail:get", id),
+  trailLiveDraw: (id) => ipcRenderer.invoke("trail:live-draw", id),
+  trailOpenSpot: (url, spot) => ipcRenderer.invoke("trail:open-spot", { url, spot }),
   trailList: () => ipcRenderer.invoke("trail:list"),
   trailSaveAsNew: () => ipcRenderer.invoke("trail:save-as-new"),
   // B115: rename and delete from the switcher.

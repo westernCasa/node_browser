@@ -10,6 +10,7 @@
 // can't start a network request. No React Native imports (tested in Node).
 
 const MAX_RAW = 400000; // a whole page's text is ~ 200 KB at most
+const { cleanSpot } = require("../../core/spot");
 const TYPES = new Set(["extract", "capinfo", "media", "syspause", "selection", "scroll", "scrolldir", "loop"]);
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 
@@ -42,6 +43,7 @@ function checkMessage(raw, { tabId, pendingFor = () => null }) {
         metas: Array.isArray(m.metas) ? m.metas.filter((x) => Array.isArray(x) && x.length === 2).slice(0, 20).map(([n, v]) => [str(n, 60), str(v, 500)]) : [],
         links: Array.isArray(m.links) ? m.links.map((x) => str(x, 500)).filter(Boolean).slice(0, 5) : [],
         error: str(m.error, 300),
+        spot: cleanSpot(m.spot) || undefined, // B134
       };
     }
     case "loop": {

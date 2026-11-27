@@ -7,6 +7,7 @@
 const TRAIL_MAX = 500;
 // Start pages and search-result pages are not research reading.
 const { isSensitiveUrl } = require("./urls");
+const { cleanSpot } = require("./spot");
 
 const NOT_READING = /wikipedia\.org\/wiki\/(Main_Page|Special:)|duckduckgo\.com\/(\?|html)|google\.[a-z.]+\/search|bing\.com\/search|search\.brave\.com\/search/i;
 
@@ -343,11 +344,11 @@ class ResearchStore {
 
   // A screenshot, saved page or saved media file taken during this session.
   // The file lives in the Library; the session keeps a link to it.
-  capture({ libraryId, kind, name, url, title, src }) {
+  capture({ libraryId, kind, name, url, title, src, spot }) {
     // The file stays in the Library; a sign-in or payment page is not linked into the session.
     if (isSensitiveUrl(url)) return;
     const list = (this.current.captures = this.current.captures || []);
-    list.push({ at: Date.now(), libraryId: String(libraryId || ""), kind: String(kind || "shot"), name: String(name || ""), url: String(url || ""), title: String(title || "").slice(0, 300), ...(/^https?:/i.test(src || "") ? { src: String(src) } : {}) });
+    list.push({ at: Date.now(), libraryId: String(libraryId || ""), kind: String(kind || "shot"), name: String(name || ""), url: String(url || ""), title: String(title || "").slice(0, 300), ...(/^https?:/i.test(src || "") ? { src: String(src) } : {}), ...(cleanSpot(spot) ? { spot: cleanSpot(spot) } : {}) });
     if (list.length > 500) list.splice(0, list.length - 500);
     // A page captured counts as read, even if NODE had not recorded it yet.
     if (/^https?:/i.test(url || "") && !this.current.trail.some((r) => r.url === url)) this.visit(url, title);

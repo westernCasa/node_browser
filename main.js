@@ -50,6 +50,7 @@ const { createNet } = require("./core/net");
 const { createSuggest } = require("./core/suggest");
 const { createPreview } = require("./core/preview");
 const { momentScript, extractionScript, autoplayScript, blockAutoplayScript, centerOnClickScript, pipScript, loopScript, readableTextScript, pauseForLimitScript, resumeScript, anyPlayingScript } = require("./core/page-scripts");
+const { spotScript, goToSpotScript, spotUrl, drawLive } = require("./core/spot");
 const { PlaybackLimiter } = require("./core/playback");
 const { fsStorage } = require("./fs-storage");
 const { normalizeUrl, hostOf, SEARCH_URL, isSensitiveUrl } = require("./core/urls");
@@ -878,6 +879,96 @@ async function readShot(id, url, cardId) {
     log().warn(`shot: ${e.message}`);
   }
 }
+// B134: live screenshots. A screenshot taken on another device (synced, or in
+// an opened trail file) has no image here, only its spot: where on the page it
+// was taken. When its trail's canvas opens, NODE loads the page out of sight
+// at the saved screen size, in a separate session with no cookies (so never
+// signed in), goes to the spot, and takes the picture itself. One page at a
+// time, 20 s each. Pages that change all the time are not loaded
+// (core/spot.js drawLive). Each card is drawn once per run of NODE.
+const liveDrawn = new Set(); // "<trail>/<card>" drawn (or tried) this run
+const liveQueue = [];
+let liveBusy = false;
+// Whether this device has the screenshot's own image.
+function shotHere(c) {
+  const lib = c.kind === "media" ? c.lib : c.libraryId;
+  if (!lib) return false;
+  const item = readIndex().find((r) => r.id === lib);
+  return Boolean(item && fs.existsSync(item.file));
+}
+const needsLive = (c) => !c.removed && c.spot && c.url && ((c.kind === "media" && c.media === "screenshot") || c.kind === "capture") && !shotHere(c);
+function liveDraw(trailId) {
+  const d = trailStore.get(trailId);
+  if (!d) return 0;
+  let n = 0;
+  for (const c of d.cards) {
+    const key = `${trailId}/${c.id}`;
+    if (!needsLive(c) || liveDrawn.has(key)) continue;
+    liveDrawn.add(key);
+    if (!drawLive(c.url)) {
+      if (c.live?.state !== "skipped") trailStore.setLive(trailId, c.id, { state: "skipped" }) && sendUi("trail-changed", { trail: trailId });
+      continue;
+    }
+    liveQueue.push({ trailId, card: c.id, url: c.url, spot: c.spot });
+    n++;
+  }
+  liveNext();
+  return n;
+}
+async function liveNext() {
+  if (liveBusy || !liveQueue.length) return;
+  liveBusy = true;
+  const job = liveQueue.shift();
+  try {
+    const live = await liveShot(job);
+    if (trailStore.setLive(job.trailId, job.card, live)) sendUi("trail-changed", { trail: job.trailId });
+  } catch (e) {
+    log().warn(`live shot: ${e.message}`);
+  } finally {
+    liveBusy = false;
+    liveNext();
+  }
+}
+async function liveShot({ trailId, card, url, spot }) {
+  if (!/^[a-z0-9-]+$/i.test(trailId) || !/^[a-z0-9-]+$/i.test(card)) return { state: "gone" };
+  const w = Math.round(spot.vw || 1280), hgt = Math.round(spot.vh || 800);
+  const box = new BrowserWindow({ show: false, width: w, height: hgt, paintWhenInitiallyHidden: true, webPreferences: { partition: "node-live", sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+  box.webContents.setAudioMuted(true);
+  box.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  let code = 0;
+  box.webContents.on("did-navigate", (_e, _u, status) => (code = status || code));
+  try {
+    const loaded = await Promise.race([
+      box.loadURL(spotUrl(url, spot)).then(() => true, () => false),
+      new Promise((r) => setTimeout(() => r(false), 20000)),
+    ]);
+    const now = box.webContents.getURL();
+    if (isSensitiveUrl(now)) return { state: "signin" };
+    if (!loaded || code >= 400) return { state: "gone" };
+    await new Promise((r) => setTimeout(r, 1500));
+    const where = await box.webContents.executeJavaScript(goToSpotScript(spot), true).catch(() => "none");
+    await new Promise((r) => setTimeout(r, 700));
+    let img = await box.webContents.capturePage();
+    if (!img || img.isEmpty()) return { state: "gone" };
+    if (img.getSize().width > SHOT_W) img = img.resize({ width: SHOT_W, quality: "good" });
+    const file = `shot-live-${card.toLowerCase()}.jpg`;
+    fs.mkdirSync(path.dirname(shotFile(trailId, file)), { recursive: true });
+    fs.writeFileSync(shotFile(trailId, file), img.toJPEG(72));
+    const sz = img.getSize();
+    return { file, at: Date.now(), state: where === "moved" ? "changed" : "live", w: sz.width, h: sz.height };
+  } finally {
+    if (!box.isDestroyed()) box.destroy();
+  }
+}
+// Open a screenshot's page at its spot, in a new tab.
+function openSpot(url, spot) {
+  if (!/^https?:/i.test(url || "") || isSensitiveUrl(url)) return false;
+  const tabId = createTab(spotUrl(url, spot));
+  const wc = tabs.get(tabId)?.view?.webContents;
+  if (wc) wc.once("did-finish-load", () => setTimeout(() => wc.executeJavaScript(goToSpotScript(spot), true).catch(() => {}), 900));
+  return true;
+}
+
 // B91: a page that becomes a card is asked for its citation details
 // (authors, date, DOI, journal or site), from its own tags, if a tab is
 // showing it. Pages saved before 0.12 have none; their entries use the
@@ -901,6 +992,8 @@ function trailSnapshot(id) {
   // B125: a page picture shows only where its file is (not on other devices).
   // (A phone's capture keeps its own picture's address as a string; not here.)
   if (snap) snap.cards = snap.cards.map((c) => (c.shot ? { ...c, shot: c.kind === "page" && /^shot-[a-z0-9-]+\.jpg$/.test(c.shot?.file || "") && fs.existsSync(shotFile(snap.trail.id, c.shot.file)) ? c.shot : null } : c));
+  // B134: whether a screenshot's own image is here, and its live drawing.
+  if (snap) snap.cards = snap.cards.map((c) => (c.spot ? { ...c, own: shotHere(c), live: c.live && (!c.live.file || fs.existsSync(shotFile(snap.trail.id, c.live.file))) ? c.live : null } : c));
   return snap;
 }
 
@@ -3116,11 +3209,14 @@ function buildMenu() {
 async function shotTab(id) {
   const tab = tabs.get(id) || tabs.get(activeId);
   if (!tab) throw new Error("No tab");
+  // B134: where on the page it was taken, so the screenshot can be drawn
+  // again from the page on another device (the image stays here).
+  const spot = await tab.view.webContents.executeJavaScript(spotScript(), true).catch(() => null);
   const image = await tab.view.webContents.capturePage();
   const name = stamp("shot", "png");
   const file = path.join(libraryRoot(), "screenshots", name);
   fs.writeFileSync(file, image.toPNG());
-  return addRecord("screenshots", name, tab.view.webContents.getURL(), tab.view.webContents.getTitle());
+  return addRecord("screenshots", name, tab.view.webContents.getURL(), tab.view.webContents.getTitle(), { spot });
 }
 
 async function runShotFromMain(id) {
@@ -4339,7 +4435,7 @@ function stamp(prefix, ext) {
   return `${prefix}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${ext}`;
 }
 
-function addRecord(folder, name, sourceUrl, note) {
+function addRecord(folder, name, sourceUrl, note, { spot } = {}) {
   const rows = readIndex();
   // Ids are the time saved; two saves in the same millisecond get the next one.
   let n = Date.now();
@@ -4361,7 +4457,7 @@ function addRecord(folder, name, sourceUrl, note) {
   const kind = { screenshots: "shot", saves: "save", media: "media" }[folder];
   if (research && kind && /^https?:/i.test(sourceUrl || "")) {
     engageUrl(sourceUrl, "capture"); // B104: a page captured from becomes a card
-    research.capture({ libraryId: item.id, kind, name, url: sourceUrl, title: folder === "media" ? "" : note, src: folder === "media" ? note : "" });
+    research.capture({ libraryId: item.id, kind, name, url: sourceUrl, title: folder === "media" ? "" : note, src: folder === "media" ? note : "", spot: kind === "shot" ? spot : undefined });
     usage().count("captures");
   }
   return item;
@@ -4397,6 +4493,9 @@ function extensionFor(contentType, url, kind) {
 // trail:* channels (B100). research:* stays as a wrapper over the same store
 // until the old sidebar is gone.
 ipcMain.handle("trail:get", (_e, id) => trailSnapshot(id ? String(id) : ""));
+// B134: draw this trail's screenshots that have no image here; open one at its spot.
+ipcMain.handle("trail:live-draw", (_e, id) => liveDraw(String(id || research.current.id)));
+ipcMain.handle("trail:open-spot", (_e, { url, spot } = {}) => openSpot(String(url || ""), spot || {}));
 // Pictures of the current trail's open tabs for their cards (B101), by
 // address: { url: { thumb, tabId } }. Taken now for tabs on screen; other
 // tabs use the picture from when they left the screen. Kept in memory only.
