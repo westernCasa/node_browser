@@ -247,9 +247,9 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
       <CardPreview
         card={card}
         onClose={() => setCard(null)}
-        onOpenUrl={(url) => {
+        onOpenUrl={(url, spot) => {
           setCard(null);
-          onOpenUrl(url);
+          onOpenUrl(url, spot);
         }}
       />
       <TrailsMenu

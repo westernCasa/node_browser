@@ -17,6 +17,7 @@ import { DOUBLE_MS, LADDER, nextLevel, tabsOfTrail, tabAfterSwitch, tabCounts as
 import { createServices } from "./src/services";
 const Capture = require("./src/capture");
 const Loop = require("./src/loop");
+const { spotUrl, goToSpotScript } = require("../core/spot");
 const PageMessages = require("./src/pageMessages");
 const { createEngagement } = require("./src/engagement");
 import { autoplayCall, CENTER_ON_TAP, extractCall, MUTE_ALL, PAUSE_FOR_LIMIT, readCall, RESUME, UNMUTE } from "./src/bridge";
@@ -192,6 +193,7 @@ function Browser({ services }) {
   const [loop, setLoop] = useState(null);
   const [loopNow, setLoopNow] = useState(null);
   const [loopPick, setLoopPick] = useState("");
+  const pendingSpots = useRef(new Map()); // B134: tab id → spot to go to once its page loads
   // Pages becoming cards on the phone (desktop's B104 rule, every trail).
   const engagement = useRef(null);
   if (!engagement.current) {
@@ -546,6 +548,12 @@ function Browser({ services }) {
       view.injectJavaScript(autoplayCall(tab.rule.autoplay));
       if (tab.rule.center !== false) view.injectJavaScript(CENTER_ON_TAP);
       view.injectJavaScript(Capture.captureInfoCall(`ft:${tabId}`)); // DOI for the Full text button
+      // B134: opened from a screenshot: go to where it was taken.
+      const spotFor = pendingSpots.current.get(tabId);
+      if (spotFor) {
+        pendingSpots.current.delete(tabId);
+        setTimeout(() => refs.current.get(tabId)?.injectJavaScript(`${goToSpotScript(spotFor)};true;`), 900);
+      }
       if (tabId !== activeRef.current) {
         if (!soundAllRef.current) view.injectJavaScript(MUTE_ALL); // only the active tab plays sound
         return;
@@ -899,9 +907,11 @@ function Browser({ services }) {
               tabCount={shown.length}
               tabsRow={<TrailTabsRow tabs={shown} activeId={active?.id} onOpen={focusTab} onClose={closeTab} onDrawer={() => setSheet("tabs")} onNew={() => addTab(HOME_URL)} />}
               onBrowse={() => setHome(false)}
-              onOpenUrl={(url) => {
+              onOpenUrl={(url, spot) => {
                 setHome(false);
-                addTab(url, true, { fromTrail: true });
+                // B134: a screenshot's page opens where it was taken.
+                const tid = addTab(spot ? spotUrl(url, spot) : url, true, { fromTrail: true });
+                if (spot) pendingSpots.current.set(tid, spot);
               }}
               onSearch={(q) => {
                 setHome(false);

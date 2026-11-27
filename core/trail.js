@@ -16,6 +16,7 @@
 // Names may contain "/" (for example "t1/trail.json").
 
 const { isSensitiveUrl, hostOf } = require("./urls");
+const { cleanSpot } = require("./spot");
 const Prov = require("./provenance");
 const { placeNear } = require("./placement");
 const Cite = require("./citations");
@@ -631,7 +632,7 @@ class TrailStore {
   // shared file links to it). url: the page it was saved from: the card goes
   // next to that page's card, with a "captured from" line. The same Library
   // item is one card; putting it on again brings it back.
-  mediaCard(id, { lib = "", media, title = "", src = "", url = "", near, x, y, at = this.now() } = {}) {
+  mediaCard(id, { lib = "", media, title = "", src = "", url = "", spot, near, x, y, at = this.now() } = {}) {
     const d = this.get(id);
     if (!d || d.trail.readonly || !MEDIA_KINDS.has(media)) return null;
     if (url && isSensitiveUrl(url)) url = "";
@@ -653,7 +654,10 @@ class TrailStore {
       }
     }
     const name = String(title || "").trim().slice(0, 300) || { image: "Image", screenshot: "Screenshot", video: "Video", audio: "Audio" }[media];
-    const card = this.addCard(id, { kind: "media", media, title: name, lib: lib || undefined, src: src || undefined, url: url || undefined, placedAt: at, w, h, x: pos.x, y: pos.y }, { at, event: "captured", data: { media, url, src } });
+    // B134: a screenshot's spot (where on the page it was taken) travels with
+    // the card, so another device can draw it again from the page.
+    const where = media === "screenshot" && url ? cleanSpot(spot) : null;
+    const card = this.addCard(id, { kind: "media", media, title: name, lib: lib || undefined, src: src || undefined, url: url || undefined, ...(where ? { spot: where } : {}), placedAt: at, w, h, x: pos.x, y: pos.y }, { at, event: "captured", data: { media, url, src } });
     if (card && source && !source.removed) this.link(id, source.id, card.id, { kind: "auto", label: "captured from", at });
     return card;
   }
@@ -709,6 +713,20 @@ class TrailStore {
     const c = url && this.pageCard(id, url);
     if (!d || d.trail.readonly || !c || isSensitiveUrl(url) || !/^shot-[a-z0-9-]+\.jpg$/.test(shot?.file || "")) return null;
     c.shot = { file: shot.file, at: Number(shot.at) || this.now(), w: Number(shot.w) || 0, h: Number(shot.h) || 0 };
+    this.save(id);
+    return c;
+  }
+  // B134: a screenshot drawn again on this device from its page (it was
+  // taken on another one). live: { file, at, state, w, h }. A cache on this
+  // device: it does not travel (core/sync.js, core/trail-file.js), and an
+  // opened (read-only) trail gets one too.
+  setLive(id, cardId, live) {
+    const d = this.get(id);
+    const c = d?.cards.find((x) => x.id === cardId);
+    if (!c || !c.spot || !c.url || isSensitiveUrl(c.url)) return null;
+    if (live.file && !/^shot-live-[a-z0-9-]+\.jpg$/.test(live.file)) return null;
+    const state = ["live", "changed", "gone", "signin", "skipped"].includes(live.state) ? live.state : "live";
+    c.live = { file: live.file || "", at: Number(live.at) || this.now(), state, w: Number(live.w) || 0, h: Number(live.h) || 0 };
     this.save(id);
     return c;
   }
@@ -1206,7 +1224,7 @@ class TrailStore {
       if (have) return have;
       const host = cap.url ? hostOf(cap.url) : "";
       const word = { image: "Image", screenshot: "Screenshot", video: "Video", audio: "Audio" }[media];
-      return this.mediaCard(id, { lib: cap.libraryId, media, title: cap.title || (host ? `${word} from ${host}` : word), src: cap.src || "", url: cap.url || "", at: cap.at || this.now(), ...(place || {}) });
+      return this.mediaCard(id, { lib: cap.libraryId, media, title: cap.title || (host ? `${word} from ${host}` : word), src: cap.src || "", url: cap.url || "", spot: cap.spot, at: cap.at || this.now(), ...(place || {}) });
     }
     const cid = hashId("c", cap.libraryId || "", String(cap.at || ""), cap.name || "");
     if (this.card(id, cid)) return this.card(id, cid);

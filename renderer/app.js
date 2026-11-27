@@ -4145,6 +4145,8 @@ async function openCanvas({ focus = false, select = "" } = {}) {
   }
   store.set(seenKey, Date.now());
   trailCanvas.show(snap, previews || {}, { seenAt: canvasSeenAt });
+  // B134: screenshots taken on another device are drawn again from their pages.
+  if (snap?.trail.id && snap.cards.some((c) => c.spot && c.own === false && !c.live)) api.trailLiveDraw?.(snap.trail.id).catch(() => {});
   trailCanvas.setSurvey(days || 0);
   trailCanvas.setResume((list || []).filter((t) => t.id !== snap?.trail.id && t.cards > 0));
   if (select) trailCanvas.selectUrl(select);

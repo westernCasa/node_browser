@@ -323,6 +323,14 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
 - **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
 
+## Live screenshots (B134)
+
+- **Spot:** `core/spot.js` (no Electron or DOM imports). `spotScript()` runs in the page when a screenshot is taken (`shotTab` on the desktop, the capture info call on the phone) and returns `{ y, pct, vw, vh, quote, t, a, b }`; `cleanSpot` keeps known fields in range. `goToSpotScript(spot)` scrolls to the quote, or to the same share of the page, sets the video's time or loop start, and returns `found`, `moved` or `none`. `spotUrl` puts the time in YouTube and Vimeo addresses. `drawLive(url)` is false for sign-in pages and sites that change all the time (maps, feeds, search).
+- **Store:** `mediaCard` and `captureCard` keep `spot` on screenshot cards with a page address. `TrailStore.setLive(id, card, { file, at, state, w, h })` keeps the drawing as `live` (file only `shot-live-<card>.jpg`; state `live`, `changed`, `gone`, `signin` or `skipped`). Not an event; allowed on read-only trails.
+- **Drawing (main):** `trailSnapshot` adds `own` (the Library image is on this computer, `shotHere`) and `live` (only if its file is here). When the canvas opens with a spot card that has `own: false` and no `live`, the window calls `trail:live-draw`. `liveDraw` queues each card once per run; `liveShot` loads the page in a hidden window (partition `node-live`, sandboxed, muted, pop-ups denied, 20 s limit) at the screenshot's screen size, waits 1.5 s, runs `goToSpotScript`, captures, scales to 640 px wide, and writes JPEG 72 to `userData/trails/<id>/files/`. A sign-in page gives `signin`, HTTP 400+ or a failed load `gone`, a missing quote `changed`.
+- **Shown:** the canvas draws `scoutlib://shot/<trail>/<file>` for a `live` card, with a state line and Open here (`trail:open-spot`: a new tab at `spotUrl`, then `goToSpotScript` after load). The phone's card preview has Open here; App.js keeps the spot per tab id and runs `goToSpotScript` after the page loads.
+- **Never sent:** `live` is left out of sync items (`travel`) and trail files (`forFile`). The spot travels as text: the `Spot:` line (doc 26).
+
 ## Saved copies (B87)
 
 - **Files:** `userData/copies/<sha256>.mhtml` (`webContents.savePage(…, "MHTML")`, then renamed to its SHA-256) and `<sha256>.txt` (`readableTextScript`). MHTML differs on every save (date, part boundaries), so a copy whose text equals the newest copy's text is dropped and the newest one stands (`sameAsLastCopy`). `cleanCopies` at start-up deletes files that no trail names (`TrailStore.copyHashes`, after `purge`).

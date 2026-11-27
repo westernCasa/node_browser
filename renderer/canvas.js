@@ -132,11 +132,29 @@
   // B114: what a card shows as media, and from where: the Library file on
   // this computer, or (in an opened file) the address it came from. Older
   // capture cards of a screenshot show it too.
-  function mediaOf(c) {
-    if (c.kind === "media") return { media: c.media, src: c.lib ? `scoutlib://item/${c.lib}` : c.src || "" };
-    if (c.kind === "capture" && c.libraryId && c.captureKind === "shot") return { media: "screenshot", src: `scoutlib://item/${c.libraryId}` };
+  // B134: a screenshot taken on another device (own === false) shows this
+  // device's drawing of its page (c.live), or what became of it.
+  function liveOf(c, trail) {
+    const st = c.live?.state || "waiting";
+    const src = c.live?.file && trail ? `scoutlib://shot/${encodeURIComponent(trail)}/${encodeURIComponent(c.live.file)}` : "";
+    return { media: "screenshot", src, live: st, spot: c.spot };
+  }
+  function mediaOf(c, trail = "") {
+    if (c.kind === "media" && c.media === "screenshot" && c.spot && c.own === false) return liveOf(c, trail);
+    if (c.kind === "media") return { media: c.media, src: c.lib ? `scoutlib://item/${c.lib}` : c.src || "", spot: c.spot };
+    if (c.kind === "capture" && c.spot && c.url && c.own === false) return liveOf(c, trail);
+    if (c.kind === "capture" && c.libraryId && c.captureKind === "shot") return { media: "screenshot", src: `scoutlib://item/${c.libraryId}`, spot: c.spot };
     return null;
   }
+  // What a live screenshot says under its picture (B134).
+  const LIVE_TEXT = {
+    waiting: "Drawing it from the page…",
+    live: "Drawn from the page",
+    changed: "Page changed since capture",
+    gone: "Page gone",
+    signin: "The page asks to sign in now",
+    skipped: "This site changes all the time, so NODE doesn't draw it again",
+  };
   const clock = (t) => {
     if (!Number.isFinite(t)) return "0:00";
     const s = Math.max(0, Math.round(t));
@@ -631,7 +649,10 @@
         const card = under.closest?.(".cv-card");
         if (!card || this.replay || under.closest?.(".cv-media-ctl, video[controls], .cv-resize")) return;
         const c = this.data?.cards.find((k) => k.id === card.dataset.id);
-        if (c && mediaOf(c)) return this.openViewer(c);
+        const md = c && mediaOf(c, this.data?.trail?.id);
+        // B134: a screenshot not drawn here (gone, sign-in, not drawn) opens its page at the spot.
+        if (md && md.live && !md.src && c.url) return this.api?.trailOpenSpot?.(c.url, md.spot);
+        if (md) return this.openViewer(c);
         this.openCard(card.dataset.id);
       });
       // One video or audio card plays at a time.
@@ -958,7 +979,7 @@
       if (pv) head.append(h("span", "cv-tab-mark", "Tab"));
       el.append(head);
 
-      const md = mediaOf(c);
+      const md = mediaOf(c, this.data?.trail?.id);
       if (md) {
         el.classList.add("media", `media-${md.media}`);
         el.append(this.mediaBox(c, md));
@@ -1345,7 +1366,7 @@
     // so a video or audio card that is playing keeps playing.
     mediaBox(c, md) {
       this.mediaEls = this.mediaEls || new Map();
-      const key = `${c.id}|${md.src}`;
+      const key = `${c.id}|${md.src}|${md.live || ""}`;
       this.mediaUsed?.add(key);
       const have = this.mediaEls.get(key);
       if (have) return have;
@@ -1354,7 +1375,7 @@
         box.replaceChildren(h("div", "cv-media-missing", text));
         box.classList.add("missing");
       };
-      if (!md.src) missing(md.media === "screenshot" ? "The screenshot stayed with the sender." : "The file stayed with the sender.");
+      if (!md.src) missing(md.live ? LIVE_TEXT[md.live] || LIVE_TEXT.waiting : md.media === "screenshot" ? "The screenshot stayed with the sender." : "The file stayed with the sender.");
       else if (md.media === "image" || md.media === "screenshot") {
         const img = h("img", "cv-media-img");
         img.alt = c.title || "";
@@ -1415,6 +1436,22 @@
         ctl.addEventListener("pointerdown", (e) => e.stopPropagation());
         box.append(a, ctl);
       }
+      // B134: a screenshot with its spot opens its page there; one drawn on
+      // this device says so (or what became of the page).
+      if (md.media === "screenshot" && md.spot && c.url) {
+        const bar = h("div", "cv-media-spot");
+        if (md.live && md.src) bar.append(h("span", `cv-live ${md.live}`, LIVE_TEXT[md.live] || ""));
+        const go = h("button", "cv-media-ctl cv-spot-open", "Open here");
+        go.type = "button";
+        go.setAttribute("aria-label", `Open ${c.title || "the page"} where this screenshot was taken`);
+        go.addEventListener("pointerdown", (e) => e.stopPropagation());
+        go.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.api?.trailOpenSpot?.(c.url, md.spot);
+        });
+        bar.append(go);
+        box.append(bar);
+      }
       this.mediaEls.set(key, box);
       return box;
     }
@@ -1425,7 +1462,7 @@
     // The viewer: the media large over the canvas. Esc, ✕ or a click outside
     // closes it.
     openViewer(c) {
-      const md = mediaOf(c);
+      const md = mediaOf(c, this.data?.trail?.id);
       if (!md) return;
       this.closeViewer();
       this.stopMedia();

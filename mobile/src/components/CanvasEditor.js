@@ -157,9 +157,9 @@ export default function CanvasEditor({ snap, editor, onChanged, onOpenUrl }) {
       <CardPreview
         card={card}
         onClose={() => setCard(null)}
-        onOpenUrl={(url) => {
+        onOpenUrl={(url, spot) => {
           setCard(null);
-          onOpenUrl(url);
+          onOpenUrl(url, spot);
         }}
         extra={
           card ? (

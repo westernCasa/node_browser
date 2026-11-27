@@ -56,7 +56,7 @@ function travel(v) {
   const out = Array.isArray(v) ? [] : {};
   for (const [k, x] of Object.entries(v)) {
     if (typeof x === "string" && /^data:/i.test(x) && x.length > 512) continue;
-    if (k === "here" || k === "changed") continue; // B87: worked out on each device
+    if (k === "here" || k === "changed" || k === "live") continue; // B87, B134: worked out on each device
     out[k] = x && typeof x === "object" ? travel(x) : x;
   }
   return out;
