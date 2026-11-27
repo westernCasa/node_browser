@@ -890,7 +890,9 @@ function Browser({ services }) {
           tabs keep their pages (and media) while the trail is shown. */}
       {home ? (
         <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 50, elevation: 50, backgroundColor: colors.bg2, paddingBottom: barsHidden ? stripSpace : barSpace }}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg2 }} edges={["top"]}>
+          {/* No top inset here: the app's own SafeAreaView already keeps it
+              below the status bar (it was counted twice: a gap on iPhone). */}
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg2 }} edges={[]}>
             <TrailHome
               services={services}
               controller={controller}

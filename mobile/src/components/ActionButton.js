@@ -1,6 +1,6 @@
 // The trail screen's actions (Sven, 2026-11-27): a line icon over a small
-// label, 44 pt tall, in one row at the bottom: the canvas tools (Select, Link,
-// Group, Note, Question) and Browse, Open file, Trails.
+// label, 44 pt tall, in one row under the canvas: the tools (Select, Link,
+// Group, Note, Question).
 import { Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { colors } from "../theme";

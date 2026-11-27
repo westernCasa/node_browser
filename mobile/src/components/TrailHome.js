@@ -15,7 +15,6 @@ import Sheet from "./Sheet";
 import TrailTimeline from "./TrailTimeline";
 import TrailCanvas from "./TrailCanvas";
 import CanvasEditor from "./CanvasEditor";
-import ActionButton, { ActionRow } from "./ActionButton";
 import ReplayPanel from "./ReplayPanel";
 import CardPreview from "./CardPreview";
 import ShareTrailSheet, { shareTrailFile } from "./ShareTrailSheet";
@@ -122,11 +121,6 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
   };
 
   const keywords = !readonly && id === research.current.id ? research.threads() : [];
-  const actions = [
-    <ActionButton key="browse" icon="globe-outline" label={tabCount ? `Browse ${tabCount}` : "Browse"} a11yLabel={`Browse${tabCount ? `, ${tabCount} tabs` : ""}`} onPress={onBrowse} />,
-    <ActionButton key="file" icon="folder-open-outline" label="Open" a11yLabel="Open a trail file" onPress={openFile} />,
-    <ActionButton key="trails" icon="list-outline" label="Trails" onPress={() => setMenu(true)} />,
-  ];
   const tabs = readonly ? [["replay", "Replay"], ["canvas", "Canvas"]] : [["timeline", "Timeline"], ["canvas", "Canvas"]];
 
   return (
@@ -201,7 +195,7 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
           readonly ? (
             <TrailCanvas snap={snap} onCard={setCard} shown={shown?.cards ? shown : null} focus={replay?.steps[step]?.card || null} />
           ) : (
-            <CanvasEditor snap={snap} editor={editor} onChanged={bump} onOpenUrl={onOpenUrl} actions={actions} />
+            <CanvasEditor snap={snap} editor={editor} onChanged={bump} onOpenUrl={onOpenUrl} />
           )
         ) : tab === "replay" && readonly ? (
           <ReplayPanel
@@ -244,8 +238,9 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
           <Text style={ui.help}>{note}</Text>
         </Pressable>
       ) : null}
-      {/* On the canvas these sit after the tools, in the editor's row. */}
-      {tab === "canvas" && !readonly ? null : <ActionRow>{actions}</ActionRow>}
+      {/* No Browse / Open file / Trails row (Sven, 2026-11-27): the Tabs
+          button browses, the trail's name opens the trail list, and Open file
+          is in that list. */}
 
       <CardPreview
         card={card}
