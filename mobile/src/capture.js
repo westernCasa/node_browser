@@ -29,7 +29,11 @@ const captureInfoCall = (id) => `(function () {
     // B134: where on the page this is (scroll, a quote, screen size, video time).
     var spot = null;
     try { spot = ${spotScript()}; } catch (e) {}
-    post({ type: "capinfo", id: ${JSON.stringify(id)}, url: location.href, title: document.title || "", selection: sel.slice(0, 2000), metas: metas, links: links, text: text, spot: spot });
+    // The site's icons, best first: Apple's touch icon (large PNG), then the others.
+    var icons = [];
+    var ls = document.querySelectorAll('link[rel~="apple-touch-icon"], link[rel~="icon"], link[rel="shortcut icon"]');
+    for (var j = 0; j < ls.length && icons.length < 6; j++) if (ls[j].href) icons.push(ls[j].href);
+    post({ type: "capinfo", id: ${JSON.stringify(id)}, url: location.href, title: document.title || "", selection: sel.slice(0, 2000), metas: metas, links: links, text: text, spot: spot, icons: icons });
   } catch (e) { post({ type: "capinfo", id: ${JSON.stringify(id)}, error: String(e) }); }
   true;
 })();`;

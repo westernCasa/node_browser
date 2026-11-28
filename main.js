@@ -51,6 +51,7 @@ const { createSuggest } = require("./core/suggest");
 const { createPreview } = require("./core/preview");
 const { momentScript, extractionScript, autoplayScript, blockAutoplayScript, centerOnClickScript, pipScript, loopScript, readableTextScript, pauseForLimitScript, resumeScript, anyPlayingScript } = require("./core/page-scripts");
 const { spotScript, goToSpotScript, spotUrl, drawLive } = require("./core/spot");
+const { SiteIcons, iconHost, sniffImage, ICON_MAX } = require("./core/site-icons");
 const { PlaybackLimiter } = require("./core/playback");
 const { fsStorage } = require("./fs-storage");
 const { normalizeUrl, hostOf, SEARCH_URL, isSensitiveUrl } = require("./core/urls");
@@ -960,6 +961,65 @@ async function liveShot({ trailId, card, url, spot }) {
     if (!box.isDestroyed()) box.destroy();
   }
 }
+// ---- Site icons on cards and timeline rows (2026-11-27) ----
+// userData/icons/<host>: the icon itself; userData/site-icons.json: which
+// icon each site's pages named. Fetched logged out (an in-memory session with
+// no cookies), at most ICON_MAX bytes. A site with no icon is asked again on
+// the next start. Never synced or written to trail files.
+let siteIcons = null;
+const iconTried = new Map(); // host -> Promise of the file path, or null
+const iconsDir = () => path.join(app.getPath("userData"), "icons");
+const iconPath = (host) => path.join(iconsDir(), host);
+function icons() {
+  if (!siteIcons) siteIcons = new SiteIcons(fsStorage(app.getPath("userData")));
+  return siteIcons;
+}
+function fetchIcon(host, { again = false } = {}) {
+  if (!host) return Promise.resolve(null);
+  if (!again && iconTried.has(host)) return iconTried.get(host);
+  const job = (async () => {
+    const want = icons().iconFor(`https://${host}/`);
+    if (!want) return null;
+    const ses = session.fromPartition("node-icons");
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const res = await ses.fetch(want.url, { signal: ctl.signal, credentials: "omit", redirect: "follow" });
+      if (!res.ok || Number(res.headers.get("content-length") || 0) > ICON_MAX) return null;
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (!sniffImage(buf)) return null;
+      fs.mkdirSync(iconsDir(), { recursive: true });
+      fs.writeFileSync(iconPath(host), buf);
+      return iconPath(host);
+    } catch (_) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+  iconTried.set(host, job);
+  return job;
+}
+// A tab's page named its icons: keep the first for its site, and fetch it if
+// it is new or this computer doesn't have it yet.
+function pageIcons(tab, list) {
+  if (tab.private) return;
+  const url = tab.view.webContents.getURL();
+  const host = iconHost(url);
+  if (!host) return;
+  const changed = icons().remember(url, list);
+  if (changed || !fs.existsSync(iconPath(host))) fetchIcon(host, { again: Boolean(changed) });
+}
+// scoutlib://icon/<host>
+async function serveIcon(host) {
+  if (!/^[a-z0-9.-]+$/.test(host) || !host.includes(".") || host.includes("..")) return new Response("bad", { status: 400 });
+  const file = fs.existsSync(iconPath(host)) ? iconPath(host) : await fetchIcon(host);
+  if (!file || !fs.existsSync(file)) return new Response("missing", { status: 404 });
+  const buf = fs.readFileSync(file);
+  const type = sniffImage(buf);
+  if (!type) return new Response("missing", { status: 404 });
+  return new Response(buf, { headers: { "content-type": type, "cache-control": "max-age=86400" } });
+}
 // Open a screenshot's page at its spot, in a new tab.
 function openSpot(url, spot) {
   if (!/^https?:/i.test(url || "") || isSensitiveUrl(url)) return false;
@@ -1255,6 +1315,7 @@ function attachListeners(tab) {
   on("focus", () => {
     if (activeId !== tab.id && Date.now() - tab.lastGesture < 1500) activateTab(tab.id);
   });
+  on("page-favicon-updated", (_e, list) => pageIcons(tab, list));
   on("page-title-updated", (_e, title) => {
     if (!tab.private) historyStore.updateTitle(wc.getURL(), title);
     // B128: the first page's title names a new trail, once the title settles.
@@ -3393,6 +3454,7 @@ app.whenReady().then(() => {
       // scoutlib://item/<id> (older pages used scoutlib://<id>/file).
       const u = new URL(request.url);
       // B125: scoutlib://shot/<trail>/<file>, a page card's picture.
+      if (u.hostname === "icon") return serveIcon(u.pathname.replace(/^\/+/, "").toLowerCase());
       if (u.hostname === "shot") {
         const [trail, file] = u.pathname.replace(/^\/+/, "").split("/");
         if (!/^[a-z0-9-]+$/i.test(trail || "") || !/^shot-[a-z0-9-]+\.jpg$/.test(file || "") || !fs.existsSync(shotFile(trail, file))) return new Response("missing", { status: 404 });

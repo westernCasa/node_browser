@@ -5209,6 +5209,9 @@ function paintTimeline() {
       row.className = "sb-tl-row" + (it.timelineOnly ? " only" : "") + (isFound(it) ? " found" : "");
       const time = new Date(it.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
       row.innerHTML = `<span class="t"></span><span class="nm"></span><span class="k"></span>`;
+      const ico = it.url ? TrailCanvasHelpers.siteIcon(it.url, "site-icon sb-tl-icon") : null;
+      // Rows without a page (notes, questions) keep the same indent.
+      row.insertBefore(ico || Object.assign(document.createElement("span"), { className: "site-icon none" }), row.querySelector(".nm"));
       // Timeline-only pages: drag onto the canvas, or the + button, puts them on it (B104).
       if (it.timelineOnly && it.url) {
         row.draggable = true;

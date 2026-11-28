@@ -10,6 +10,8 @@ const AIPolicy = require("./aiPolicy");
 const { TrailStore, migrateSessions, sessionStorageOver } = require("../../core/trail");
 const appConfig = require("../app.json");
 const { createSync, CODE_KEY: SYNC_CODE_KEY } = require("./sync");
+const { SiteIcons } = require("../../core/site-icons");
+const SiteIconStore = require("./siteIconStore");
 
 const PREFIX = "scout:";
 const SECRET_KEYS = { brave: "scout.brave.key", grok: "scout.grok.key", unpaywallEmail: "node.unpaywall.email", openalex: "node.openalex.key" };
@@ -66,6 +68,10 @@ function defaultSettings() {
 
 export async function createServices() {
   const storage = await loadStorage();
+  // Site icons on cards and timeline rows: which icon each site named. The
+  // phone can't draw SVG, so those are skipped.
+  const siteIcons = new SiteIcons(storage, { svg: false });
+  SiteIconStore.set(siteIcons);
 
   // Settings: plain values in storage, API keys in the device keychain.
   const settings = defaultSettings();
@@ -144,6 +150,7 @@ export async function createServices() {
     storage,
     history,
     bookmarks,
+    siteIcons,
     ruleFor: (url) => core.resolve(rules, url),
     // Settings → Delete all NODE data: trails, history, settings, keys and
     // capture thumbnails on this phone. NODE keeps no copy anywhere else.

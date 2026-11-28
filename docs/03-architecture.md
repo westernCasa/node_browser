@@ -323,6 +323,13 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
 - **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
 
+## Site icons (B147)
+
+- **Core:** `core/site-icons.js` (no Electron or DOM imports). `SiteIcons(storage, { svg })` keeps, per site (`iconHost`: lower case, no `www.`, http(s) only, never sign-in pages), the first usable icon address its pages named, in `site-icons.json` (at most 2,000 sites, oldest dropped). `iconFor(url)` gives that address, else `<origin>/favicon.ico`. `sniffImage` accepts PNG, ICO, GIF, JPEG, WebP and SVG up to 200 KB; anything else (an error page) is not an icon. `iconLetter` is the fallback letter.
+- **Desktop:** a tab's `page-favicon-updated` calls `pageIcons` (not for private tabs): `remember`, then `fetchIcon` if the address is new or the file is missing. `fetchIcon` uses the in-memory `node-icons` session (no cookies, 8 s limit) and writes `userData/icons/<host>`. The `scoutlib://icon/<host>` protocol serves that file, or fetches it once per run first; 404 when there is none. The renderer's `TrailCanvasHelpers.siteIcon(url)` draws the `<img>` (16 px), or the site's first letter when it fails to load; canvas card heads and sidebar timeline rows (after the time) use it.
+- **Phone:** the capture info script that runs on every page load also posts the page's `apple-touch-icon` and `icon` links; `pageMessages` keeps http(s) addresses only; App.js passes them to `SiteIconStore.remember` (a `SiteIcons` with `svg: false`, set up in `services.js`). `SiteIcon.js` loads `iconFor(url)` with React Native's `Image` (its own cache, no WebView cookies) and falls back to the letter. Used in `TrailTimeline` (18 pt, after the time) and `TrailCanvas` card heads (20 pt).
+- **Never sent:** icons and `site-icons.json` are per device; they are not trail data, so neither sync nor trail files carry them.
+
 ## Live screenshots (B134)
 
 - **Spot:** `core/spot.js` (no Electron or DOM imports). `spotScript()` runs in the page when a screenshot is taken (`shotTab` on the desktop, the capture info call on the phone) and returns `{ y, pct, vw, vh, quote, t, a, b }`; `cleanSpot` keeps known fields in range. `goToSpotScript(spot)` scrolls to the quote, or to the same share of the page, sets the video's time or loop start, and returns `found`, `moved` or `none`. `spotUrl` puts the time in YouTube and Vimeo addresses. `drawLive(url)` is false for sign-in pages and sites that change all the time (maps, feeds, search).

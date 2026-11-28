@@ -44,6 +44,7 @@ function checkMessage(raw, { tabId, pendingFor = () => null }) {
         links: Array.isArray(m.links) ? m.links.map((x) => str(x, 500)).filter(Boolean).slice(0, 5) : [],
         error: str(m.error, 300),
         spot: cleanSpot(m.spot) || undefined, // B134
+        icons: Array.isArray(m.icons) ? m.icons.map((x) => str(x, 2000)).filter((x) => /^https?:\/\//i.test(x)).slice(0, 6) : [], // site icons
       };
     }
     case "loop": {
