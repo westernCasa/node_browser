@@ -1,6 +1,7 @@
 // CM1: the trail as a list, sessions newest first, with card previews.
 import { FlatList, Image, Pressable, Text, View } from "react-native";
 import { colors, ui } from "../theme";
+import SiteIcon from "./SiteIcon";
 
 const M = require("../trailModel");
 
@@ -34,21 +35,23 @@ export default function TrailTimeline({ snap, header, onItem, onPutOnCanvas }) {
             accessibilityHint={item.card ? "Opens the card's preview" : item.timelineOnly && onPutOnCanvas ? "Opens the page. Press and hold to put it on the canvas" : "Opens the page"}
             style={({ pressed }) => ({ flexDirection: "row", gap: 10, paddingVertical: 10, borderTopWidth: 1, borderColor: colors.line, opacity: pressed ? 0.6 : 1 })}
           >
-            <Text style={[ui.help, { width: 42 }]}>{item.time}</Text>
+            <Text style={[ui.help, { width: 46, fontSize: 13, lineHeight: 18 }]}>{item.time}</Text>
+            {/* The site's icon, so pages are easy to pick out (2026-11-27). */}
+            <SiteIcon url={item.url} size={18} style={{ marginTop: face ? 11 : 1 }} />
             <View style={{ flex: 1 }}>
               {face ? (
                 // A card preview: the same face as on the canvas.
                 <View style={{ flexDirection: "row", gap: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg3, borderRadius: 8, padding: 10 }}>
                   {item.card.shot && /^file:/.test(item.card.shot) ? <Image source={{ uri: item.card.shot }} style={{ width: 48, height: 64, borderRadius: 4 }} /> : null}
                   <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.accent, fontSize: 10, letterSpacing: 1, textTransform: "uppercase" }} numberOfLines={1}>
+                  <Text style={{ color: colors.accent, fontSize: 11, letterSpacing: 1, textTransform: "uppercase" }} numberOfLines={1}>
                     {face.kicker}
                   </Text>
-                  <Text style={{ color: colors.text, fontWeight: "600", marginTop: 3 }} numberOfLines={2}>
+                  <Text style={{ color: colors.text, fontSize: 16, lineHeight: 21, fontWeight: "600", marginTop: 3 }} numberOfLines={2}>
                     {face.title}
                   </Text>
                   {face.text ? (
-                    <Text style={[ui.help, { marginTop: 3 }]} numberOfLines={2}>
+                    <Text style={[ui.help, { fontSize: 13, lineHeight: 18, marginTop: 3 }]} numberOfLines={2}>
                       {face.text}
                     </Text>
                   ) : null}
@@ -56,10 +59,10 @@ export default function TrailTimeline({ snap, header, onItem, onPutOnCanvas }) {
                 </View>
               ) : (
                 <>
-                  <Text style={{ color: colors.text }} numberOfLines={2}>
+                  <Text style={{ color: colors.text, fontSize: 16, lineHeight: 21 }} numberOfLines={2}>
                     {item.title}
                   </Text>
-                  <Text style={ui.help} numberOfLines={1}>
+                  <Text style={[ui.help, { fontSize: 13, lineHeight: 18 }]} numberOfLines={1}>
                     {item.sub}
                   </Text>
                 </>

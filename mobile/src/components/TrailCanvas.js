@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, PanResponder, Pressable, Text, View } from "react-native";
 import { colors, ui } from "../theme";
 import Button from "./Button";
+import SiteIcon from "./SiteIcon";
 
 const M = require("../trailModel");
 
@@ -216,10 +217,13 @@ export default function TrailCanvas({ snap, onCard, shown = null, focus = null, 
                   accessibilityHint={editable ? "Press and hold, then drag, to move it" : undefined}
                   style={{ position: "absolute", left: c.x, top: c.y, width: c.w, height: c.h, borderRadius: 10, borderWidth: focus === c.id || start || picked || drag?.id === c.id ? 3 : 1, borderColor: focus === c.id || picked || drag?.id === c.id ? colors.accent : start ? colors.ok : colors.line, backgroundColor: colors.bg3, padding: 14, opacity: dim(c.id) ? 0.2 : 1, overflow: "hidden" }}
                 >
-                  <Text style={{ color: colors.accent, fontSize: 13, letterSpacing: 1, textTransform: "uppercase" }} numberOfLines={1}>
-                    {start ? "Start here · " : ""}
-                    {f.kicker}
-                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    {c.url ? <SiteIcon url={c.url} size={20} /> : null}
+                    <Text style={{ flex: 1, color: colors.accent, fontSize: 14, letterSpacing: 1, textTransform: "uppercase" }} numberOfLines={1}>
+                      {start ? "Start here · " : ""}
+                      {f.kicker}
+                    </Text>
+                  </View>
                   {M.cardShot(c) && !noShot.has(c.id) ? (
                     <Image
                       source={{ uri: M.cardShot(c) }}
@@ -229,12 +233,12 @@ export default function TrailCanvas({ snap, onCard, shown = null, focus = null, 
                       accessibilityLabel="Screenshot of the page"
                     />
                   ) : (
-                    <Text style={{ color: colors.text, fontSize: 20, fontWeight: "600", marginTop: 6 }} numberOfLines={3}>
+                    <Text style={{ color: colors.text, fontSize: 22, lineHeight: 27, fontWeight: "600", marginTop: 6 }} numberOfLines={3}>
                       {f.title}
                     </Text>
                   )}
                   {f.text && !(M.cardShot(c) && !noShot.has(c.id)) ? (
-                    <Text style={{ color: colors.mute, fontSize: 15, marginTop: 6, lineHeight: 20 }} numberOfLines={4}>
+                    <Text style={{ color: colors.mute, fontSize: 16, marginTop: 6, lineHeight: 21 }} numberOfLines={4}>
                       {f.text}
                     </Text>
                   ) : null}

@@ -94,6 +94,31 @@
     }
   }
 
+  // The site's icon, as a browser's tab shows it (2026-11-27): an <img> from
+  // scoutlib://icon/<host> (main fetches and keeps it), or the site's first
+  // letter when it has none. Needs a document; returns null without one.
+  function siteIcon(url, cls = "site-icon") {
+    if (typeof document === "undefined" || !/^https?:/i.test(url || "")) return null;
+    const host = hostOf(url).toLowerCase();
+    if (!/^[a-z0-9.-]+$/.test(host) || !host.includes(".")) return null;
+    const box = document.createElement("span");
+    box.className = cls;
+    box.setAttribute("aria-hidden", "true");
+    box.dataset.host = host;
+    const img = document.createElement("img");
+    img.alt = "";
+    img.decoding = "async";
+    img.draggable = false;
+    img.addEventListener("error", () => {
+      img.remove();
+      box.classList.add("letter");
+      box.textContent = (host.match(/[a-z0-9]/)?.[0] || "·").toUpperCase();
+    });
+    img.src = `scoutlib://icon/${encodeURIComponent(host)}`;
+    box.append(img);
+    return box;
+  }
+
   const TOOLS = [
     ["select", "Select", "V"],
     ["hand", "Hand", "H"],
@@ -161,7 +186,7 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   };
 
-  const helpers = { Z_MIN, Z_MAX, DOT_GAP, clampZ, zoomAt, worldBounds, fitView, centreOn, lineEnds, minimap, gridFor, hostOf };
+  const helpers = { Z_MIN, Z_MAX, DOT_GAP, clampZ, zoomAt, worldBounds, fitView, centreOn, lineEnds, minimap, gridFor, hostOf, siteIcon };
   if (typeof module === "object" && module.exports) {
     module.exports = helpers;
     return;
@@ -966,6 +991,8 @@
       if (pv) el.classList.add("open");
 
       const head = h("div", "cv-card-head");
+      const icon = c.url && ["page", "video", "moment", "media", "capture"].includes(c.kind) ? siteIcon(c.url, "site-icon cv-site-icon") : null;
+      if (icon) head.append(icon);
       const label = [c.kind === "media" ? MEDIA_LABEL[c.media] || "Media" : KIND_LABEL[c.kind] || "Card"];
       if (c.kind === "media" && c.url) label.push(hostOf(c.url));
       if (c.kind === "page" || c.kind === "video" || c.kind === "moment") label.push(hostOf(c.url));

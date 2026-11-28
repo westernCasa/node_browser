@@ -19,6 +19,7 @@ const Capture = require("./src/capture");
 const Loop = require("./src/loop");
 const { spotUrl, goToSpotScript } = require("../core/spot");
 const PageMessages = require("./src/pageMessages");
+const SiteIconStore = require("./src/siteIconStore");
 const { createEngagement } = require("./src/engagement");
 import { autoplayCall, CENTER_ON_TAP, extractCall, MUTE_ALL, PAUSE_FOR_LIMIT, readCall, RESUME, UNMUTE } from "./src/bridge";
 import { colors, ui, GLASS, MONO } from "./src/theme";
@@ -351,6 +352,8 @@ function Browser({ services }) {
         // M19: the page's DOI or PMID, found on the phone; nothing is sent.
         const ids = Capture.findIds(msg);
         updateTab(tabId, { doi: ids.doi || "", pmid: ids.pmid || "" });
+        // The site's icon for cards and the timeline (not for private tabs).
+        if (!tabById(tabId)?.private && msg.icons?.length) SiteIconStore.remember(msg.url, msg.icons);
         return;
       }
       if (msg.type === "capinfo") {
