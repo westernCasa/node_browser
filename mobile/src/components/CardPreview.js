@@ -2,6 +2,7 @@
 import { Image, Text, View } from "react-native";
 import { colors, ui } from "../theme";
 import Button from "./Button";
+import { liveUri } from "../liveShots";
 import Sheet from "./Sheet";
 
 const M = require("../trailModel");
@@ -17,6 +18,13 @@ export default function CardPreview({ card, onClose, onOpenUrl, extra = null }) 
     <Sheet visible blur onClose={onClose} title={f.title} kicker={f.kicker}>
       {card.shot && /^file:/.test(card.shot) ? (
         <Image source={{ uri: card.shot }} resizeMode="cover" style={{ width: "100%", aspectRatio: 3 / 4, maxHeight: 360, borderRadius: 8, marginBottom: 10, backgroundColor: colors.bg3 }} accessibilityLabel="Thumbnail of the page when it was captured" />
+      ) : liveUri(card) ? (
+        <>
+          <Image source={{ uri: liveUri(card) }} resizeMode="cover" style={{ width: "100%", aspectRatio: 3 / 4, maxHeight: 360, borderRadius: 8, backgroundColor: colors.bg3 }} accessibilityLabel="The page at this spot, drawn again on this phone" />
+          <Text style={[ui.help, { marginTop: 4, marginBottom: 10 }]}>{card.live?.state === "changed" ? "Page changed since capture" : "Drawn from the page"}</Text>
+        </>
+      ) : card.live?.state && card.live.state !== "live" ? (
+        <Text style={[ui.help, { marginBottom: 10 }]}>{{ gone: "Page gone", signin: "The page asks to sign in now", skipped: "This site changes all the time, so NODE doesn't draw it again", changed: "Page changed since capture" }[card.live.state] || ""}</Text>
       ) : null}
       {f.text ? <Text style={{ color: colors.text, fontSize: 15, lineHeight: 22 }}>{f.text}</Text> : null}
       {card.kind === "capture" && card.fromText ? <Text style={[ui.help, { marginTop: 6 }]}>{card.fromText}{card.tz ? ` (${card.tz})` : ""}</Text> : null}
