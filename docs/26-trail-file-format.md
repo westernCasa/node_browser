@@ -79,7 +79,7 @@ A page card can end with `Reached: <how>`, and a timeline-only item with `(timel
 | --- | --- | --- |
 | nav | grey line with arrow | opened from |
 | auto | grey dotted line | captured from, report on |
-| you | white line with end dots | drawn · user's label |
+| you | white line with end dots | drawn · user's label (supports, contradicts, answers, raises, samples, same source as; B94 added the last two) |
 
 Suggested lines are not saved. They are NODE's guesses, not the sender's work.
 

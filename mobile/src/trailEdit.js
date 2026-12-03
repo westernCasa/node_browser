@@ -15,6 +15,8 @@ const LABELS = [
   { id: "contradicts", label: "Contradicts" },
   { id: "answers", label: "Answers" },
   { id: "raises", label: "Raises" },
+  { id: "samples", label: "Samples" }, // B94
+  { id: "same source as", label: "Same source as" },
 ];
 
 function createEditor({ store, research, by = () => "" }) {
