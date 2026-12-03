@@ -72,7 +72,7 @@ const server = http.createServer((req, res) => {
       const t = el.textContent;
       const k = (/Screenshot (live|changed|gone|skipped)/.exec(t) || [])[1];
       if (!k) continue;
-      out[k] = { label: el.querySelector(".cv-live")?.textContent || "", img: el.querySelector("img")?.getAttribute("src") || "", text: t, open: !!el.querySelector(".cv-spot-open"), id: el.dataset.id };
+      out[k] = { label: el.querySelector(".cv-live")?.textContent || "", img: el.querySelector(".cv-media img")?.getAttribute("src") || "", text: t, open: !!el.querySelector(".cv-spot-open"), id: el.dataset.id };
     }
     return out;
   });
