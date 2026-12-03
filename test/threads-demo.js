@@ -32,6 +32,14 @@ store.reopenThread(t.id);
 assert.ok(t.status === "open" && t.conclusion === "Keep it above 24 °C.");
 ok("resolve with a conclusion; reopen keeps the conclusion");
 
+// B85: a search that found nothing.
+const nf = store.nothingFound(t.id, { by: "Sven", query: "  starter   dormant  ", where: "DuckDuckGo" });
+assert.ok(nf.kind === "nothing" && nf.query === "starter dormant" && nf.text === "Searched “starter dormant” on DuckDuckGo: nothing found", JSON.stringify(nf));
+assert.strictEqual(store.nothingFound(t.id, { query: "   " }), null);
+assert.strictEqual(store.nothingFound("nope", { query: "x" }), null);
+assert.strictEqual(store.nothingFound(t.id, { query: "rye", parentId: t.replies[0].id }).text, "Searched “rye”: nothing found");
+ok("Searched, nothing found: a reply that records the search");
+
 const sug = store.threadSuggestions().map((k) => k.term);
 assert.ok(!sug.includes("temperature"), JSON.stringify(sug));
 store.editThread(t.id, { tags: ["winter"] });

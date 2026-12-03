@@ -262,6 +262,22 @@ class ResearchStore {
     return r;
   }
 
+  // B85: "Searched, nothing found": a reply that records a search that found
+  // nothing, so nobody runs it again. query: what was searched; where: the
+  // site or search engine (optional).
+  nothingFound(threadId, { parentId = "", by = "", query = "", where = "" } = {}) {
+    const thread = this.findThread(threadId);
+    const q = clean(String(query || "").replace(/\s+/g, " "), 300);
+    if (!thread || !q) return null;
+    const parent = parentId ? this.findReply(thread, parentId) : thread;
+    if (!parent) return null;
+    const w = clean(String(where || "").replace(/\s+/g, " "), 80);
+    const r = { id: shortId("r"), by: clean(by, 60), at: Date.now(), kind: "nothing", query: q, ...(w ? { where: w } : {}), text: `Searched “${q}”${w ? ` on ${w}` : ""}: nothing found`, replies: [] };
+    (parent.replies = parent.replies || []).push(r);
+    this.saveSoon();
+    return r;
+  }
+
   resolveThread(id, conclusion = "") {
     const t = this.findThread(id);
     if (!t) return null;
