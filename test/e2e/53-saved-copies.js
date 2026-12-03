@@ -3,7 +3,7 @@
 // SHA-256, with its text, on this computer. The card says so and opens the
 // copy after checking its hash. "Keep copies" in a trail's … menu saves one
 // for each page that becomes a card. Sharing sends copies only when ticked,
-// in a folder beside the file; opening the file checks each one.
+// in one .trail.zip with the trail file (B135); opening it checks each one.
 const { _electron: electron } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 const path = require("path"), fs = require("fs"), os = require("os"), crypto = require("crypto");
 const OUT = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "node-e2e-"));
@@ -123,32 +123,36 @@ const sha = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest
   const kept = await cardOf(/n=kept/);
   check("with Keep copies on, a page that becomes a card gets a copy", kept?.copies?.length === 1, JSON.stringify(kept?.copies));
 
-  // Share: copies only when ticked, in a folder beside the file.
+  // Share: copies only when ticked, in one .trail.zip with the trail file (B135).
+  const { readZip, writeZip } = require("../../core/zip");
   const shareDir = fs.mkdtempSync(path.join(OUT, "share-"));
   const plain = path.join(shareDir, "Plain.trail.md");
   await app.evaluate((_e, f) => global.nodeTest.setTrailSavePath(f), plain);
   const r1 = await ui.evaluate(() => window.scout.trailShareSave({}));
-  check("without the choice: copies are listed, not sent", r1.ok && !r1.copies && /Copy: .* · SHA-256 [0-9a-f]{64}\n/.test(fs.readFileSync(plain, "utf8")) && !fs.existsSync(path.join(shareDir, "Plain copies")));
-  const withCopies = path.join(shareDir, "Bread notes.trail.md");
-  await app.evaluate((_e, f) => global.nodeTest.setTrailSavePath(f), withCopies);
+  check("without the choice: copies are listed, not sent", r1.ok && !r1.copies && /Copy: .* · SHA-256 [0-9a-f]{64}\n/.test(fs.readFileSync(plain, "utf8")) && fs.readdirSync(shareDir).length === 1);
+  await app.evaluate((_e, f) => global.nodeTest.setTrailSavePath(f), path.join(shareDir, "Bread notes.trail.md"));
   const r2 = await ui.evaluate(() => window.scout.trailShareSave({ copies: true }));
-  const dir = path.join(shareDir, "Bread notes copies");
-  const sent = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-  check("ticked: the copies go in “<name> copies” beside the file", r2.ok && r2.copies === sent.length && sent.length >= 3 && sent.every((f) => sha(path.join(dir, f)) === f.replace(".mhtml", "")), JSON.stringify({ r2, sent }));
-  check("and the file links to them", fs.readFileSync(withCopies, "utf8").includes(`[saved copy](Bread%20notes%20copies/${c1.sha256}.mhtml)`));
+  const pkg = path.join(shareDir, "Bread notes.trail.zip");
+  const entries = fs.existsSync(pkg) ? readZip(fs.readFileSync(pkg)) : [];
+  const sent = entries.filter((e) => e.name.startsWith("copies/"));
+  const shaOf = (buf) => require("crypto").createHash("sha256").update(buf).digest("hex");
+  check("ticked: one .trail.zip with the trail file and the copies", r2.ok && r2.package && r2.file === pkg && r2.copies === sent.length && sent.length >= 3 && sent.every((e) => shaOf(e.data) === e.name.slice(7, 71)) && entries.filter((e) => e.name.endsWith(".trail.md")).length === 1, JSON.stringify({ r2, names: entries.map((e) => e.name) }));
+  const md = entries.find((e) => e.name.endsWith(".trail.md"))?.data.toString() || "";
+  check("and the trail file links to them", md.includes(`[saved copy](copies/${c1.sha256}.mhtml)`));
 
   // Opening it: matching copies come in; a changed one is marked.
   fs.rmSync(file1);
-  const other = sent.find((f) => f !== `${c1.sha256}.mhtml`);
-  fs.appendFileSync(path.join(dir, other), "\nedited by someone");
-  await app.evaluate((_e, f) => global.nodeTest.openSharedTrail(f), withCopies);
+  const other = sent.find((e) => e.name !== `copies/${c1.sha256}.mhtml`).name.slice(7, 71);
+  const edited = entries.map((e) => (e.name === `copies/${other}.mhtml` ? { name: e.name, data: Buffer.concat([e.data, Buffer.from("\nedited by someone")]) } : e));
+  fs.writeFileSync(pkg, writeZip(edited));
+  await app.evaluate((_e, f) => global.nodeTest.openSharedTrail(f), pkg);
   await sleep(2500);
   const opened = await ui.evaluate(() => window.scout.trailGet());
-  check("the file opens read only", opened.trail.readonly === true);
+  check("the package opens read only", opened.trail.readonly === true);
   const oc = opened.cards.find((c) => /article\.html/.test(c.url || ""));
   check("a copy that matches its SHA-256 comes onto this computer", fs.existsSync(file1) && oc.copies[0].here === true && !oc.copies[0].changed);
   const changed = opened.cards.flatMap((c) => c.copies || []).filter((x) => x.changed);
-  check("a copy that doesn't match is marked changed", changed.length === 1 && `${changed[0].sha256}.mhtml` === other, JSON.stringify(changed));
+  check("a copy that doesn't match is marked changed", changed.length === 1 && changed[0].sha256 === other, JSON.stringify(changed));
   await menuItem("Tab 1").catch(() => {});
   await sleep(1200);
   const texts = await ui.evaluate(() => [...document.querySelectorAll("#canvas .cv-card-copy")].map((b) => b.textContent));

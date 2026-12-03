@@ -35,7 +35,7 @@ const Rules = require("./core/rules");
 const AI = require("./core/ai");
 const Chat = require("./core/chat");
 const { ResearchStore } = require("./core/research");
-const { REVIEW, reviewOf, TrailStore, migrateSessions, sessionStorageOver, mediaKindOf } = require("./core/trail");
+const { REVIEW, reviewOf, MARKS, TrailStore, migrateSessions, sessionStorageOver, mediaKindOf } = require("./core/trail");
 const Prov = require("./core/provenance");
 const { recall, recallIndex } = require("./core/recall");
 const ShareCheck = require("./core/share-check");
@@ -65,6 +65,7 @@ const { createUpdater, RELEASES } = require("./updater");
 const { runResearch } = require("./core/agent");
 const Talk = require("./core/talk");
 const TrailFile = require("./core/trail-file");
+const TrailPackage = require("./core/trail-package");
 const TrailApply = require("./core/trail-apply");
 const ShareLink = require("./core/share-link");
 let research = null; // current research session store (B17), created when the app is ready
@@ -897,14 +898,17 @@ function shotHere(c) {
   const item = readIndex().find((r) => r.id === lib);
   return Boolean(item && fs.existsSync(item.file));
 }
-const needsLive = (c) => !c.removed && c.spot && c.url && ((c.kind === "media" && c.media === "screenshot") || c.kind === "capture") && !shotHere(c);
+// B135: a file that came in a trail package, in the trail's own folder.
+const PACKED_RE = /^pack-[a-z0-9-]+\.(jpe?g|png|webp|gif|mp4|m4v|mov|webm|m4a|mp3|aac|ogg|opus|wav)$/i;
+const packedHere = (trailId, c) => Boolean(c.packed && PACKED_RE.test(c.packed) && fs.existsSync(shotFile(trailId, c.packed)));
+const needsLive = (c, trailId) => !c.removed && c.spot && c.url && ((c.kind === "media" && c.media === "screenshot") || c.kind === "capture") && !shotHere(c) && !packedHere(trailId, c);
 function liveDraw(trailId) {
   const d = trailStore.get(trailId);
   if (!d) return 0;
   let n = 0;
   for (const c of d.cards) {
     const key = `${trailId}/${c.id}`;
-    if (!needsLive(c) || liveDrawn.has(key)) continue;
+    if (!needsLive(c, trailId) || liveDrawn.has(key)) continue;
     liveDrawn.add(key);
     if (!drawLive(c.url)) {
       if (c.live?.state !== "skipped") trailStore.setLive(trailId, c.id, { state: "skipped" }) && sendUi("trail-changed", { trail: trailId });
@@ -1053,7 +1057,9 @@ function trailSnapshot(id) {
   // (A phone's capture keeps its own picture's address as a string; not here.)
   if (snap) snap.cards = snap.cards.map((c) => (c.shot ? { ...c, shot: c.kind === "page" && /^shot-[a-z0-9-]+\.jpg$/.test(c.shot?.file || "") && fs.existsSync(shotFile(snap.trail.id, c.shot.file)) ? c.shot : null } : c));
   // B134: whether a screenshot's own image is here, and its live drawing.
-  if (snap) snap.cards = snap.cards.map((c) => (c.spot ? { ...c, own: shotHere(c), live: c.live && (!c.live.file || fs.existsSync(shotFile(snap.trail.id, c.live.file))) ? c.live : null } : c));
+  if (snap) snap.cards = snap.cards.map((c) => (c.spot ? { ...c, own: shotHere(c) || packedHere(snap.trail.id, c), live: c.live && (!c.live.file || fs.existsSync(shotFile(snap.trail.id, c.live.file))) ? c.live : null } : c));
+  // B135: a packaged file shows only where it is.
+  if (snap) snap.cards = snap.cards.map((c) => (c.packed && !packedHere(snap.trail.id, c) ? { ...c, packed: null } : c));
   return snap;
 }
 
@@ -1691,6 +1697,7 @@ function syncApplied(res, before) {
     sendUi("session-reloaded");
   }
   if (res.trails.length || res.added.length || res.deleted.length || res.restored.length) sendUi("trail-changed", { trail: currentTrail(), remote: true });
+  if (res.trails.length || res.added.length) sendUi("phone-news"); // B111
 }
 function startSync() {
   trailStore.onChange = syncSoon;
@@ -3360,8 +3367,9 @@ function createWindow() {
 // the shared-trail preview; any other Markdown file opens in a tab to read.
 let uiReady = false;
 const outsideFiles = [];
-const looksLikeMd = (f) => /\.(md|markdown)$/i.test(f || "");
+const looksLikeMd = (f) => /\.(md|markdown)$/i.test(f || "") || /\.trail\.zip$/i.test(f || "");
 function isTrailPath(file) {
+  if (/\.trail\.zip$/i.test(file || "")) return fs.existsSync(file); // B135: checked when opened
   try {
     if (!looksLikeMd(file) || fs.statSync(file).size > SHARED_MAX) return false;
     const fd = fs.openSync(file, "r");
@@ -3419,7 +3427,7 @@ if (!app.commandLine.hasSwitch("user-data-dir")) {
 for (const arg of process.argv.slice(1)) if (looksLikeMd(arg) && path.isAbsolute(arg) && fs.existsSync(arg)) outsideFiles.push(arg);
 ipcMain.handle("trail:dropped", (_e, file) => {
   const f = String(file || "");
-  if (!path.isAbsolute(f) || !looksLikeMd(f)) return { ok: false, error: "Drop a .trail.md file to open a shared trail." };
+  if (!path.isAbsolute(f) || !looksLikeMd(f)) return { ok: false, error: "Drop a .trail.md or .trail.zip file to open a shared trail." };
   if (!isTrailPath(f)) return { ok: false, error: `${path.basename(f)} is not a NODE trail file.` };
   return openSharedTrail(f);
 });
@@ -3457,7 +3465,7 @@ app.whenReady().then(() => {
       if (u.hostname === "icon") return serveIcon(u.pathname.replace(/^\/+/, "").toLowerCase());
       if (u.hostname === "shot") {
         const [trail, file] = u.pathname.replace(/^\/+/, "").split("/");
-        if (!/^[a-z0-9-]+$/i.test(trail || "") || !/^shot-[a-z0-9-]+\.jpg$/.test(file || "") || !fs.existsSync(shotFile(trail, file))) return new Response("missing", { status: 404 });
+        if (!/^[a-z0-9-]+$/i.test(trail || "") || !(/^shot-[a-z0-9-]+\.jpg$/.test(file || "") || PACKED_RE.test(file || "")) || !fs.existsSync(shotFile(trail, file))) return new Response("missing", { status: 404 });
         return net.fetch(require("url").pathToFileURL(shotFile(trail, file)).toString());
       }
       const id = u.hostname === "item" ? u.pathname.replace(/^\/+/, "") : u.hostname;
@@ -3518,6 +3526,14 @@ app.whenReady().then(() => {
   claudeDesktopEntry, sleepIdleTabs,
   sendActiveCount: () => sendActiveCount({ inUse: true }), // B116
   setTrailSavePath: (p) => (trailSavePath = p),
+  closeIntoTrail: (id, mark) => closeIntoTrail(tabs.get(id), mark), // B90
+  // B111: an event as if it came from the phone by sync.
+  phoneEvent: (trailId, ev) => {
+    const ok = trailStore.addEvent(trailId || currentTrail(), { id: `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), device: "phone", actor: "me", ...ev });
+    sendUi("trail-changed", { trail: currentTrail(), remote: true });
+    sendUi("phone-news");
+    return ok;
+  },
   setCitationSavePath: (p) => (citationSavePath = p),
   openSharedTrail, openFromOutside, openShareLink,
   setPasswordAsk: (answer) => (passwordAsk = async (opts) => ((global.nodeTest.lastPasswordAsk = opts), answer)),
@@ -3931,6 +3947,56 @@ ipcMain.handle("overview:close", (_e, ids) => {
   emitList();
   return layout;
 });
+// ---- Reasons (B90) ----
+// Close a tab into its trail with a reason: the visit is recorded (it already
+// is, as the page loaded), the reason is set, and the tab closes.
+function closeIntoTrail(tab, mark) {
+  const url = tabState(tab).url;
+  const trail = tab.trail || currentTrail();
+  research.saveNow();
+  if (!trailStore.pageRows(trail).some((r) => r.url === url)) trailStore.visit(trail, url, { title: tabState(tab).title || url });
+  trailStore.setMark(trail, url, mark);
+  closeTab(tab.id);
+  sendUi("trail-changed", { trail: currentTrail() });
+  return true;
+}
+ipcMain.handle("trail:mark", (_e, url, mark) => {
+  research.saveNow();
+  const r = trailStore.setMark(currentTrail(), String(url || ""), mark ? String(mark) : null);
+  if (r) sendUi("trail-changed", { trail: currentTrail() });
+  return r;
+});
+// The menu on a timeline entry (B90): the page's reason, and Put on canvas
+// for pages that aren't on it.
+ipcMain.handle("trail:mark-menu", (_e, url, x, y, opts = {}) => {
+  const u = String(url || "");
+  if (!win || !/^https?:/i.test(u)) return null;
+  return new Promise((resolve) => {
+    const now = trailStore.marks(currentTrail())[u]?.mark || null;
+    const set = (m) => {
+      research.saveNow();
+      trailStore.setMark(currentTrail(), u, m);
+      sendUi("trail-changed", { trail: currentTrail() });
+      resolve(m);
+    };
+    const ro = Boolean(trailStore.get(currentTrail())?.trail.readonly);
+    const items = Object.entries(MARKS).map(([m, label]) => ({ label, type: "radio", checked: now === m, enabled: !ro, click: () => set(m) }));
+    items.push({ label: "No Reason", type: "radio", checked: !now, enabled: !ro, click: () => set(null) });
+    if (opts.timelineOnly && !ro)
+      items.push({ type: "separator" }, {
+        label: "Put on Canvas",
+        click: () => {
+          research.saveNow();
+          const row = trailStore.pageRows(currentTrail()).find((r) => r.url === u);
+          placeCard(currentTrail(), u, { title: row?.title || "", reason: "put" });
+          sendUi("trail-changed", { trail: currentTrail() });
+          resolve("put");
+        },
+      });
+    popupHold = true;
+    Menu.buildFromTemplate(items).popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => ((popupHold = false), resolve(undefined)) });
+  });
+});
 // Right-click on a tab in the tab strip: a native menu, so it draws over the pages.
 ipcMain.handle("tab:menu", (_e, id, x, y) => {
   const tab = tabs.get(String(id));
@@ -3954,7 +4020,17 @@ ipcMain.handle("tab:menu", (_e, id, x, y) => {
     });
   }
   items.push({ label: "Choose Tabs for Mosaic…", click: () => sendUi("overview") });
-  items.push({ type: "separator" }, { label: "Close Tab", click: () => closeTab(tab.id) });
+  items.push({ type: "separator" });
+  // B90: close the tab into its trail with a reason; the page stays in the
+  // timeline marked To read, Reference or Reminder.
+  const pageUrl = tabState(tab).url;
+  if (!tab.private && /^https?:/i.test(pageUrl) && !isSensitiveUrl(pageUrl) && !trailStore.get(tab.trail || currentTrail())?.trail.readonly) {
+    items.push({
+      label: "Close into Trail As",
+      submenu: Object.entries(MARKS).map(([mark, label]) => ({ label, click: () => closeIntoTrail(tab, mark) })),
+    });
+  }
+  items.push({ label: "Close Tab", click: () => closeTab(tab.id) });
   popupHold = true;
   Menu.buildFromTemplate(items).popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => (popupHold = false) });
 });
@@ -4666,6 +4742,26 @@ ipcMain.handle("trail:switch", (_e, id) => {
   changeTrail(() => research.switchTo(String(id)));
   return trailSnapshot();
 });
+// ---- Continue from phone (B111) ----
+// Trails the phone added to since this computer last continued them (phone
+// events arrive by sync, B50). Continue here switches to the trail, selects
+// the card the phone was last on, and marks it seen; Not now hides the
+// sidebar card until the phone does more.
+ipcMain.handle("trail:phone-news", () => {
+  research.saveNow();
+  return trailStore.phoneNewsAll();
+});
+ipcMain.handle("trail:phone-continue", (_e, id) => {
+  const tid = String(id || "");
+  const news = trailStore.phoneNews(tid);
+  if (!trailStore.has(tid)) return null;
+  if (tid !== currentTrail()) changeTrail(() => research.switchTo(tid));
+  trailStore.markPhone(tid, "seen");
+  if (news?.card) trailStore.setView(tid, { selected: news.card });
+  if (!canvasOn) showCanvas();
+  return { snap: trailSnapshot(tid), card: news?.card || null, since: news?.since || 0 };
+});
+ipcMain.handle("trail:phone-hide", (_e, id) => trailStore.markPhone(String(id || ""), "hidden"));
 // Replay (B110): the trail's steps, oldest first, built from its event log.
 ipcMain.handle("trail:replay", (_e, id) => {
   research.saveNow();
@@ -4783,6 +4879,7 @@ ipcMain.handle("research:dismiss", (_e, url) => research.dismiss(url));
 const authorName = () => loadSettings().displayName || "";
 ipcMain.handle("threads:add", (_e, d = {}) => research.addThread({ ...d, by: authorName() }) && researchView());
 ipcMain.handle("threads:reply", (_e, threadId, parentId, text) => research.reply(String(threadId), { parentId: String(parentId || ""), text, by: authorName() }) && researchView());
+ipcMain.handle("threads:nothing", (_e, threadId, d = {}) => research.nothingFound(String(threadId), { parentId: String(d.parentId || ""), query: d.query, where: d.where, by: authorName() }) && researchView());
 ipcMain.handle("threads:resolve", (_e, id, conclusion) => research.resolveThread(String(id), conclusion) && researchView());
 ipcMain.handle("threads:reopen", (_e, id) => research.reopenThread(String(id)) && researchView());
 ipcMain.handle("threads:edit", (_e, id, d = {}) => research.editThread(String(id), d) && researchView());
@@ -4846,6 +4943,7 @@ function shareFileInfo() {
     timelineOnly: items.filter((i) => i.timelineOnly).length,
     tabs: openTabCards(snap).length,
     copies: shareCopies(snap).length,
+    media: packableMedia(snap).length,
   };
 }
 // B86: contact details in what would be shared, so each can be left out.
@@ -4863,17 +4961,45 @@ function leaveOutOf(opts) {
   if (!want.size) return [];
   return shareFindings(opts).filter((f) => want.has(f.value));
 }
+// B135: what goes in a package. Ticking screenshots and recordings or saved
+// copies makes Save write one .trail.zip with them.
+const inPackage = (opts) => Boolean(opts.media || opts.copies);
 function shareFileText(opts = {}) {
   const leave = leaveOutOf({ ...opts, kind: "file" });
   const snap = ShareCheck.redact(shareSnapshot(), leave);
+  const packed = {};
+  if (opts.media) for (const m of packableMedia(snap)) (packed[m.card] = packed[m.card] || {})[m.what === "picture" ? "picture" : "file"] = m.path;
   return TrailFile.toTrailMd(snap, {
     by: loadSettings().displayName || "",
     note: ShareCheck.redact(String(opts.note || "").slice(0, 300), leave),
     startHere: opts.startHere || "",
     timeline: opts.timeline !== false,
     openTabs: opts.tabs ? openTabCards(snap) : [],
-    copies: opts.copiesFolder ? { folder: opts.copiesFolder, include: shareCopies(snap) } : null,
+    copies: opts.copies && inPackage(opts) ? { folder: "copies", include: shareCopies(snap) } : null,
+    packed,
   });
+}
+// B135: the files a package can carry for a trail's cards: screenshots,
+// images and recordings (Library files, or ones that came in a package) and
+// page pictures. Never for removed cards or sign-in and payment pages (B66).
+function packableMedia(snap = shareSnapshot()) {
+  const out = [];
+  const lib = new Map(readIndex().map((r) => [r.id, r]));
+  for (const c of snap.cards) {
+    if (c.removed || (c.url && isSensitiveUrl(c.url))) continue;
+    let src = "";
+    if (c.packed && packedHere(snap.trail.id, c)) src = shotFile(snap.trail.id, c.packed);
+    else if (c.kind === "media" && c.lib) src = lib.get(c.lib)?.file || "";
+    else if (c.kind === "capture" && c.captureKind === "shot" && c.libraryId) src = lib.get(c.libraryId)?.file || "";
+    if (src && fs.existsSync(src)) {
+      const p = TrailPackage.mediaPath(c.id, "file", src);
+      if (p) out.push({ card: c.id, what: "file", src, path: p });
+    }
+    if (c.kind === "page" && c.shot?.file && fs.existsSync(shotFile(snap.trail.id, c.shot.file))) {
+      out.push({ card: c.id, what: "picture", src: shotFile(snap.trail.id, c.shot.file), path: TrailPackage.mediaPath(c.id, "picture", c.shot.file) });
+    }
+  }
+  return out;
 }
 // B87: the saved copies a shared file can carry (on this computer, in cards
 // that go in the file).
@@ -4898,37 +5024,48 @@ function trailFileText(opts = {}) {
 const trailFileName = (name) => `${String(name || "Trail").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Trail"}.trail.md`;
 let trailSavePath = null; // tests set a path instead of the Save dialog
 ipcMain.handle("trail:share-save", async (_e, opts = {}) => {
+  const pack = inPackage(opts);
+  const name = pack ? TrailPackage.packageName(research.current.name) : trailFileName(research.current.name);
   let file = trailSavePath;
+  if (file && pack) file = file.replace(/(\.trail)?\.md$/i, "") + TrailPackage.SUFFIX;
   if (!file) {
     const r = await dialog.showSaveDialog(win, {
-      title: "Save Trail File",
-      defaultPath: path.join(app.getPath("downloads"), trailFileName(research.current.name)),
-      filters: [{ name: "NODE trail", extensions: ["md"] }],
+      title: pack ? "Save Trail with Media" : "Save Trail File",
+      defaultPath: path.join(app.getPath("downloads"), name),
+      filters: [pack ? { name: "NODE trail with media", extensions: ["zip"] } : { name: "NODE trail", extensions: ["md"] }],
       buttonLabel: "Save",
     });
     if (r.canceled || !r.filePath) return { ok: false, canceled: true };
-    file = r.filePath.endsWith(".md") ? r.filePath : `${r.filePath}.trail.md`;
+    file = r.filePath;
+    if (pack && !/\.zip$/i.test(file)) file = `${file.replace(/(\.trail)?\.md$/i, "")}${TrailPackage.SUFFIX}`;
+    if (!pack && !file.endsWith(".md")) file = `${file}.trail.md`;
   }
-  // B87: saved copies go in a folder beside the file, "<name> copies".
-  const folder = opts.copies ? `${path.basename(file).replace(/(\.trail)?\.md$/i, "")} copies` : "";
-  const text = shareFileText({ ...opts, copiesFolder: folder });
+  const text = shareFileText(opts);
   let copied = 0;
+  let media = 0;
   try {
-    fs.writeFileSync(file, text);
-    if (folder) {
-      const dir = path.join(path.dirname(file), folder);
-      fs.mkdirSync(dir, { recursive: true });
-      for (const sha of shareCopies()) {
-        fs.copyFileSync(copyFile(sha), path.join(dir, `${sha}.mhtml`));
-        copied++;
-      }
+    if (!pack) fs.writeFileSync(file, text);
+    else {
+      // B135: one compressed file with the trail file, the ticked media and
+      // saved copies. Screenshots and recordings only when ticked.
+      const items = opts.media ? packableMedia() : [];
+      const copies = opts.copies ? shareCopies() : [];
+      const buf = TrailPackage.packTrail({
+        name: research.current.name,
+        text,
+        media: items.map((m) => ({ path: m.path, data: fs.readFileSync(m.src) })),
+        copies: copies.map((sha) => ({ sha256: sha, data: fs.readFileSync(copyFile(sha)) })),
+      });
+      fs.writeFileSync(file, buf);
+      media = items.length;
+      copied = copies.length;
     }
   } catch (err) {
     return { ok: false, error: `The file could not be saved: ${err.message}` };
   }
   usage().count("trailsShared");
   const back = TrailFile.parseTrailMd(text);
-  return { ok: true, file, name: path.basename(file), cards: back.cards.length, links: back.lines.length, copies: copied, folder };
+  return { ok: true, file, name: path.basename(file), cards: back.cards.length, links: back.lines.length, copies: copied, media, package: pack };
 });
 // ---- Citations (B91) ----
 // A trail's page cards as a reference list: BibTeX (.bib, for Overleaf and
@@ -5006,6 +5143,7 @@ function openTrailFileV2(file, text) {
     return { ok: false, error: err.message };
   }
   takeCopies(file, data);
+  for (const c of data.cards || []) delete c.packFile, delete c.packPicture; // only a package carries them
   research.saveNow();
   let opened;
   changeTrail(() => {
@@ -5039,7 +5177,73 @@ function takeCopies(file, data) {
     }
   }
 }
+// B135: a trail package (.trail.zip): the trail file, its media and saved
+// copies. Media go in the trail's own folder (pack-<card>.<ext>, page
+// pictures shot-pk-<card>.jpg); copies into this computer's copies when
+// their SHA-256 matches.
+const PACKAGE_MAX = 1024 * 1024 * 1024;
+function openTrailPackage(file) {
+  let data;
+  let unpacked;
+  try {
+    if (fs.statSync(file).size > PACKAGE_MAX) throw new Error("The package is too large (over 1 GB).");
+    unpacked = TrailPackage.unpackTrail(fs.readFileSync(file));
+    if (!isV2Text(unpacked.text)) throw new Error("This package's trail file is from an older NODE.");
+    data = TrailFile.parseTrailMd(unpacked.text);
+  } catch (err) {
+    sendUi("shared-trail", { payload: { error: `${path.basename(file)}: ${err.message}` } });
+    return { ok: false, error: err.message };
+  }
+  const writes = [];
+  for (const c of data.cards || []) {
+    const id = String(c.id || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 60);
+    if (c.packFile && unpacked.media.has(c.packFile) && id) {
+      const name = `pack-${id}.${TrailPackage.extOf(c.packFile)}`;
+      if (PACKED_RE.test(name)) {
+        c.packed = name;
+        writes.push([name, unpacked.media.get(c.packFile)]);
+      }
+    }
+    if (c.kind === "page" && c.packPicture && unpacked.media.has(c.packPicture) && /\.jpe?g$/i.test(c.packPicture) && id) {
+      const name = `shot-pk-${id}.jpg`;
+      c.shot = { file: name };
+      writes.push([name, unpacked.media.get(c.packPicture)]);
+    }
+    delete c.packFile;
+    delete c.packPicture;
+    for (const x of c.copies || []) {
+      const sha = (String(x.file || "").match(/^copies\/([0-9a-f]{64})\.mhtml$/) || [])[1];
+      delete x.file;
+      if (!sha || sha !== x.sha256 || !unpacked.copies.has(sha)) continue;
+      const buf = unpacked.copies.get(sha);
+      if (sha256Of(buf) !== sha) {
+        x.changed = true;
+        continue;
+      }
+      try {
+        fs.mkdirSync(copiesDir(), { recursive: true });
+        if (!fs.existsSync(copyFile(sha))) fs.writeFileSync(copyFile(sha), buf);
+      } catch (_) {}
+    }
+  }
+  research.saveNow();
+  let opened;
+  changeTrail(() => {
+    opened = trailStore.importFile(data, { file, current: false });
+    return research.switchTo(opened.trail.id);
+  });
+  try {
+    for (const [name, buf] of writes) {
+      fs.mkdirSync(path.dirname(shotFile(opened.trail.id, name)), { recursive: true });
+      fs.writeFileSync(shotFile(opened.trail.id, name), buf);
+    }
+  } catch (_) {}
+  if (!canvasOn) showCanvas();
+  sendUi("trail-opened", { payload: trailSnapshot(opened.trail.id) });
+  return { ok: true, id: opened.trail.id, media: writes.length };
+}
 function openSharedTrail(file) {
+  if (TrailPackage.isPackagePath(file)) return openTrailPackage(file);
   let text = "";
   try {
     if (fs.statSync(file).size > SHARED_MAX) throw new Error("The file is too large for a trail (over 5 MB).");
@@ -5064,10 +5268,15 @@ ipcMain.handle("trail:save-as-new", () => {
     copy = trailStore.saveAsNew(id);
     return research.switchTo(copy.trail.id);
   });
+  // B135: the trail's own files (page pictures, packaged media) go with it.
+  try {
+    const from = path.dirname(shotFile(id, "x"));
+    if (fs.existsSync(from)) fs.cpSync(from, path.dirname(shotFile(copy.trail.id, "x")), { recursive: true });
+  } catch (_) {}
   return trailSnapshot(copy.trail.id);
 });
 async function chooseSharedTrail() {
-  const r = await dialog.showOpenDialog(win, { title: "Open Shared Trail", properties: ["openFile"], filters: [{ name: "NODE trail", extensions: ["md"] }] });
+  const r = await dialog.showOpenDialog(win, { title: "Open Shared Trail", properties: ["openFile"], filters: [{ name: "NODE trail", extensions: ["md", "zip"] }] });
   if (!r.canceled && r.filePaths[0]) openSharedTrail(r.filePaths[0]);
 }
 // Reports from a shared trail are saved in the Library like the agent's.
