@@ -323,6 +323,11 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
 - **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
 
+## Review states (B93)
+
+- `core/trail.js` `reviewOf(pages, cards)`: `draft` when a thread links no page, `verified` when a linked page's card has a saved copy (B87, any device), else `sourced`. Worked out each time, never stored. `snapshot()` puts `review` on question cards (an opened file's cards keep the state they were sent with). Main's `researchView()` adds it to each thread for the window (research:get and threads:*).
+- Shown as a badge in the thread (Trail panel) and in a question card's top line (Sourced, Verified). Trail files end the question's Status line with `· sourced` or `· verified` (doc 26).
+
 ## Site icons (B147)
 
 - **Core:** `core/site-icons.js` (no Electron or DOM imports). `SiteIcons(storage, { svg })` keeps, per site (`iconHost`: lower case, no `www.`, http(s) only, never sign-in pages), the first usable icon address its pages named, in `site-icons.json` (at most 2,000 sites, oldest dropped). `iconFor(url)` gives that address, else `<origin>/favicon.ico`. `sniffImage` accepts PNG, ICO, GIF, JPEG, WebP and SVG up to 200 KB; anything else (an error page) is not an icon. `iconLetter` is the fallback letter.

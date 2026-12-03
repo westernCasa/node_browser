@@ -35,7 +35,7 @@ const Rules = require("./core/rules");
 const AI = require("./core/ai");
 const Chat = require("./core/chat");
 const { ResearchStore } = require("./core/research");
-const { TrailStore, migrateSessions, sessionStorageOver, mediaKindOf } = require("./core/trail");
+const { REVIEW, reviewOf, TrailStore, migrateSessions, sessionStorageOver, mediaKindOf } = require("./core/trail");
 const Prov = require("./core/provenance");
 const { recall, recallIndex } = require("./core/recall");
 const ShareCheck = require("./core/share-check");
@@ -4722,7 +4722,15 @@ ipcMain.handle("trail:timeline", (_e, id) => {
   research.saveNow();
   return trailStore.timeline(id ? String(id) : research.current.id);
 });
-ipcMain.handle("research:get", () => research.snapshot());
+// B93: the session for the window, each thread with its review state
+// (draft, sourced, verified) worked out from the trail's cards.
+function researchView() {
+  const snap = research.snapshot();
+  const cards = trailStore.get(currentTrail())?.cards || [];
+  if (snap?.threadList) snap.threadList = snap.threadList.map((t) => ({ ...t, review: reviewOf(t.pages, cards) }));
+  return snap;
+}
+ipcMain.handle("research:get", () => researchView());
 ipcMain.handle("research:list", () => research.list().map((s) => ({ ...s, tabs: [...tabs.values()].filter((t) => t.trail === s.id && /^https?:/i.test(tabState(t).url)).length })));
 ipcMain.handle("research:new", (_e, name) => {
   changeTrail(() => research.create(name));
@@ -4773,12 +4781,12 @@ ipcMain.handle("research:dismiss", (_e, url) => research.dismiss(url));
 // Threads people write in the trail, and notes on pages (B82). The author is
 // the display name from Settings → Sharing; the renderer asks for one first.
 const authorName = () => loadSettings().displayName || "";
-ipcMain.handle("threads:add", (_e, d = {}) => research.addThread({ ...d, by: authorName() }) && research.snapshot());
-ipcMain.handle("threads:reply", (_e, threadId, parentId, text) => research.reply(String(threadId), { parentId: String(parentId || ""), text, by: authorName() }) && research.snapshot());
-ipcMain.handle("threads:resolve", (_e, id, conclusion) => research.resolveThread(String(id), conclusion) && research.snapshot());
-ipcMain.handle("threads:reopen", (_e, id) => research.reopenThread(String(id)) && research.snapshot());
-ipcMain.handle("threads:edit", (_e, id, d = {}) => research.editThread(String(id), d) && research.snapshot());
-ipcMain.handle("threads:remove", (_e, id) => research.removeThread(String(id)) && research.snapshot());
+ipcMain.handle("threads:add", (_e, d = {}) => research.addThread({ ...d, by: authorName() }) && researchView());
+ipcMain.handle("threads:reply", (_e, threadId, parentId, text) => research.reply(String(threadId), { parentId: String(parentId || ""), text, by: authorName() }) && researchView());
+ipcMain.handle("threads:resolve", (_e, id, conclusion) => research.resolveThread(String(id), conclusion) && researchView());
+ipcMain.handle("threads:reopen", (_e, id) => research.reopenThread(String(id)) && researchView());
+ipcMain.handle("threads:edit", (_e, id, d = {}) => research.editThread(String(id), d) && researchView());
+ipcMain.handle("threads:remove", (_e, id) => research.removeThread(String(id)) && researchView());
 ipcMain.handle("threads:suggestions", () => research.threadSuggestions());
 // ---- Sharing a trail as a file (B82 step 4, docs/19-trail-sharing.md) ----
 // Reports are read from the Library; a missing file is left out.

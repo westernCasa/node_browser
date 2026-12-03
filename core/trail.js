@@ -121,6 +121,16 @@ function blankTrail(name, at = Date.now()) {
     research: { pins: [], opened: [], dismissed: [], reports: [], captures: [], shareLog: [], agent: [], sharedId: "", extra: [], tags: [] },
   };
 }
+// B93: a thread's review state, worked out from its pages: draft (no page
+// linked), sourced (a linked page), verified (a linked page has a saved copy,
+// B87, on any device).
+const REVIEW = { draft: "Draft", sourced: "Sourced", verified: "Verified" };
+function reviewOf(pages, cards) {
+  const urls = (pages || []).filter((u) => /^https?:/i.test(u || ""));
+  if (!urls.length) return "draft";
+  const copied = new Set((cards || []).filter((c) => c.url && c.copies?.length).map((c) => c.url));
+  return urls.some((u) => copied.has(u)) ? "verified" : "sourced";
+}
 const blankView = () => ({ x: 0, y: 0, z: 1, openTabs: [], mosaic: [], selected: null });
 
 class TrailStore {
@@ -1062,7 +1072,9 @@ class TrailStore {
     const t = this.load(id);
     if (!t) return null;
     const { trail, cards, groups, lines } = t.data;
-    return { trail, cards: cards.filter((c) => !c.removed), groups, lines, timeline: this.timeline(id), view: t.view, removed: cards.filter((c) => c.removed).map((c) => c.id) };
+    // B93: questions carry their review state (an opened file's as sent).
+    const shown = cards.filter((c) => !c.removed).map((c) => (c.kind === "question" && !c.search ? { ...c, review: c.statusText ? c.review || null : reviewOf(c.pages, cards) } : c));
+    return { trail, cards: shown, groups, lines, timeline: this.timeline(id), view: t.view, removed: cards.filter((c) => c.removed).map((c) => c.id) };
   }
 
   // ---- the session view (for the research:* channels) ----
@@ -1399,4 +1411,4 @@ function sessionStorageOver(store) {
   };
 }
 
-module.exports = { trailNameFrom, TrailStore, migrateSessions, sessionStorageOver, monogram, hashId, mediaKindOf, SIZE, MEDIA_KINDS, MEDIA_SIZE, ENGAGED_MS, SESSION_GAP_MS, EVENT_TYPES, CARD_KINDS, LINE_KINDS };
+module.exports = { REVIEW, reviewOf, trailNameFrom, TrailStore, migrateSessions, sessionStorageOver, monogram, hashId, mediaKindOf, SIZE, MEDIA_KINDS, MEDIA_SIZE, ENGAGED_MS, SESSION_GAP_MS, EVENT_TYPES, CARD_KINDS, LINE_KINDS };

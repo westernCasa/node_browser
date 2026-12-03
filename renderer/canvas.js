@@ -997,6 +997,7 @@
       if (c.kind === "media" && c.url) label.push(hostOf(c.url));
       if (c.kind === "page" || c.kind === "video" || c.kind === "moment") label.push(hostOf(c.url));
       if (c.kind === "capture" && c.source) label.push(c.source);
+      if (c.kind === "question" && (c.review === "sourced" || c.review === "verified")) label.push(c.review === "verified" ? "Verified" : "Sourced"); // B93
       if (c.kind === "question") {
         const n = (c.replies || []).length;
         label.push(c.status === "resolved" ? "Resolved" : "Open", `${n} ${n === 1 ? "reply" : "replies"}`);
