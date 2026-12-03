@@ -620,6 +620,8 @@ function Browser({ services }) {
   switchRef.current = switchTo;
   const editingRef = useRef(false);
   editingRef.current = editing;
+  const addressRef = useRef(null);
+  const addressFocus = useRef({ at: 0, retried: false, leaving: false }); // when the address was tapped
   const addressPan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_e, g) => !editingRef.current && Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
@@ -981,6 +983,7 @@ function Browser({ services }) {
                   getText={services.net.getText}
                   lang={services.settings.providers.wikipedia?.lang}
                   onPick={(url) => {
+                    addressFocus.current.leaving = true;
                     setEditing(false);
                     Keyboard.dismiss();
                     navigate(url);
@@ -993,26 +996,49 @@ function Browser({ services }) {
                 {barButtons}
               </View>
             )}
-            <View style={landscape && !editing ? { flexDirection: "row", alignItems: "center", gap: 2 } : null}>
+            {/* The address field's containers keep the same native views while
+                you type (collapsable={false}, the swipe handlers always on: they
+                check editingRef). On iPhone the keyboard closed again as soon as
+                the address was tapped (Sven, 2026-11-28); a field whose native
+                parent changes while it is focused loses focus. */}
+            <View collapsable={false} style={landscape && !editing ? { flexDirection: "row", alignItems: "center", gap: 2 } : null}>
             {landscape && !editing ? barButtons.slice(0, 2) : null}
             {/* Swipe the address left or right: next or previous tab. */}
-            <View style={landscape && !editing ? { flex: 1, marginHorizontal: 6 } : null} {...(editing ? {} : addressPan.panHandlers)}>
+            <View collapsable={false} style={landscape && !editing ? { flex: 1, marginHorizontal: 6 } : null} {...addressPan.panHandlers}>
             <TextInput
+              ref={addressRef}
               style={[ui.input, { textAlign: editing ? "left" : "center", backgroundColor: GLASS.field, borderColor: GLASS.fieldLine, borderRadius: 2, fontFamily: MONO, fontSize: 14 }]}
               value={editing ? address : hostOf(active?.url) || active?.url || ""}
               accessibilityLabel="Address"
               onFocus={() => {
+                // Keep the bars (a page scrolling under the keyboard must not
+                // swap the bar for the strip) before React draws the change.
+                barsRef.current.keep = true;
+                editingRef.current = true;
+                addressFocus.current = { at: Date.now(), retried: addressFocus.current.retried, leaving: false };
                 setEditing(true);
                 setTyped(false);
                 setAddress(active?.url || "");
                 askKeyboard();
               }}
-              onBlur={() => setEditing(false)}
+              onBlur={() => {
+                // Closed by itself right after the tap (not by Go, a suggestion,
+                // or a tap elsewhere much later): focus once more.
+                const f = addressFocus.current;
+                if (!f.leaving && !f.retried && Date.now() - f.at < 700) {
+                  addressFocus.current = { ...f, retried: true };
+                  setTimeout(() => addressRef.current?.focus(), 60);
+                  return;
+                }
+                addressFocus.current = { at: 0, retried: false, leaving: false };
+                setEditing(false);
+              }}
               onChangeText={(v) => {
                 setAddress(v);
                 setTyped(true);
               }}
               onSubmitEditing={() => {
+                addressFocus.current.leaving = true;
                 setEditing(false);
                 navigate(normalizeUrl(address));
               }}
