@@ -422,7 +422,21 @@
           <div id="trail-list"></div>
         </div>
         <div id="sources-pane" class="menu-section" hidden>
-          <div class="rail-head">
+          <!-- B74: everything NODE sends, where, and a switch for each. -->
+          <div class="rail-head" id="privacy-head">
+            <div>
+              <p class="kicker">Privacy</p>
+              <h1>What NODE sends</h1>
+            </div>
+          </div>
+          <p class="help">NODE has no account. These are the things it sends on its own, where they go, and the switch for each. Changes apply at once.</p>
+          <div class="privacy-preset">
+            <button class="chip" id="privacy-private" type="button">Private research</button>
+            <span class="help">Local AI only, no pictures fetched from suggested pages, no site icons or live screenshots, Talk off, Google window off.</span>
+          </div>
+          <div class="privacy-list" id="privacy-list" role="list"></div>
+          <p class="help" id="privacy-msg" role="status"></p>
+          <div class="rail-head rules-head">
             <div>
               <p class="kicker">Search</p>
               <h1>Sources</h1>

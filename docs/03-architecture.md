@@ -323,6 +323,11 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
 - **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
 
+## What NODE sends (B74)
+
+- **Settings:** `privacy: { previews, talk, siteIcons, liveScreenshots }` (all on by default; `PRIVACY_KEYS`, `privacyOn(key)`), saved in `settings.json`. `suggest:preview` returns nothing with `previews` off; `talk:get` says "Talk is off in Settings → Privacy"; `fetchIcon` asks no site with `siteIcons` off (cached icons still show); `liveDraw` draws nothing with `liveScreenshots` off.
+- **Settings → What NODE sends** (top of Settings, `paintPrivacy`): a row per thing NODE sends, where it goes, and a switch that saves at once. Rows for update checks, the daily count, block lists and the Google window change those settings and their controls further down. The AI row says where page text goes; search sources, sync and share links are listed without a switch.
+- **Private research:** turns the four `privacy` switches off, sets AI to the local model and the Google window off. Search sources, updates and block lists stay as they are.
 ## Reasons (B90)
 
 - **Core:** `MARKS` (`read`, `reference`, `reminder`). `TrailStore.setMark(trail, url, mark | null)` keeps reasons by address in `data.research.marks` (`{ mark, at }`), so they sync as the `r:marks` item; pages only, never sign-in pages, not on read-only trails. `timeline()` puts `mark` on entries; `snapshot()` puts it on page and video cards (and returns `marks`).

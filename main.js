@@ -57,6 +57,12 @@ const { fsStorage } = require("./fs-storage");
 const { normalizeUrl, hostOf, SEARCH_URL, isSensitiveUrl } = require("./core/urls");
 const Ladder = require("./core/ladder");
 const { routesToGoogleWindow, MODES: GOOGLE_MODES } = require("./core/google");
+// B74: what NODE fetches on its own, each with a switch in Settings → Privacy.
+// previews: pictures of suggested pages; talk: Hacker News and Bluesky for the
+// Talk tab; siteIcons: site icons for cards and the timeline; liveScreenshots:
+// drawing other devices' screenshots again from their pages.
+const PRIVACY_KEYS = ["previews", "talk", "siteIcons", "liveScreenshots"];
+const privacyOn = (k) => loadSettings().privacy?.[k] !== false;
 const { createCompanion } = require("./companion");
 const { createAgentServer } = require("./agent-server");
 const { createAgents } = require("./agents");
@@ -904,7 +910,7 @@ const packedHere = (trailId, c) => Boolean(c.packed && PACKED_RE.test(c.packed) 
 const needsLive = (c, trailId) => !c.removed && c.spot && c.url && ((c.kind === "media" && c.media === "screenshot") || c.kind === "capture") && !shotHere(c) && !packedHere(trailId, c);
 function liveDraw(trailId) {
   const d = trailStore.get(trailId);
-  if (!d) return 0;
+  if (!d || !privacyOn("liveScreenshots")) return 0; // B74
   let n = 0;
   for (const c of d.cards) {
     const key = `${trailId}/${c.id}`;
@@ -979,7 +985,7 @@ function icons() {
   return siteIcons;
 }
 function fetchIcon(host, { again = false } = {}) {
-  if (!host) return Promise.resolve(null);
+  if (!host || !privacyOn("siteIcons")) return Promise.resolve(null); // B74
   if (!again && iconTried.has(host)) return iconTried.get(host);
   const job = (async () => {
     const want = icons().iconFor(`https://${host}/`);
@@ -2819,6 +2825,9 @@ function loadSettings() {
     port: Number(raw.agents?.port) || 47615,
     token: decryptSecret(raw.agents?.token),
   };
+  // B74: switches for what NODE fetches on its own (Settings → Privacy).
+  base.privacy = {};
+  for (const k of PRIVACY_KEYS) base.privacy[k] = raw.privacy?.[k] !== false;
   base.google = {
     mode: GOOGLE_MODES.includes(raw.google?.mode) ? raw.google.mode : "apps",
     browser: typeof raw.google?.browser === "string" ? raw.google.browser : "",
@@ -2860,6 +2869,7 @@ function saveSettings(next) {
       if (port >= 1024 && port <= 65535) current.agents.port = port;
     }
   }
+  if (next?.privacy) for (const k of PRIVACY_KEYS) if (k in next.privacy) current.privacy[k] = Boolean(next.privacy[k]);
   if (next?.google) {
     if (GOOGLE_MODES.includes(next.google.mode)) current.google.mode = next.google.mode;
     if (typeof next.google.browser === "string") current.google.browser = next.google.browser.trim();
@@ -2881,6 +2891,7 @@ function saveSettings(next) {
     adblock: current.adblock !== false,
     adblockCookies: current.adblockCookies === true,
     google: { ...current.google },
+    privacy: { ...current.privacy },
     restoreTabs: current.restoreTabs !== false,
     autoUpdate: current.autoUpdate !== false,
     activeCount: current.activeCount !== false,
@@ -2931,6 +2942,7 @@ function publicSettings() {
     adblockStats: adblock ? adblock.stats() : { status: "off", blocked: 0 },
     adblockCookies: s.adblockCookies === true,
     google: { ...s.google },
+    privacy: { ...s.privacy },
     restoreTabs: s.restoreTabs !== false,
     autoUpdate: s.autoUpdate !== false,
     activeCount: s.activeCount !== false,
@@ -4484,6 +4496,7 @@ ipcMain.handle("talk:get", async (_e, id) => {
   if (!tab) return { off: "No page open.", hn: [], bluesky: [], errors: {} };
   const raw = tab.view.webContents.getURL();
   if (isPlaceholder(raw)) return { off: "This page is open in the Google window.", hn: [], bluesky: [], errors: {} };
+  if (!privacyOn("talk")) return { off: "Talk is off in Settings → Privacy.", hn: [], bluesky: [], errors: {} };
   const getJson = async (url) => {
     const r = await getText(url, { headers: { Accept: "application/json" }, timeout: 8000 });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -4541,7 +4554,7 @@ ipcMain.handle("tab:agent-share", (_e, id, on) => shareTabWithAgents(id, on));
 ipcMain.handle("search:status", () => search.status());
 ipcMain.handle("search:test", (_e, id) => (PROVIDERS[id] ? search.test(id) : { ok: false, error: "Unknown source" }));
 ipcMain.handle("page:keywords", (_e, id, banned, opts) => pageKeywords(id, banned, opts));
-ipcMain.handle("suggest:preview", (_e, url, keywords) => preview(url, keywords));
+ipcMain.handle("suggest:preview", (_e, url, keywords) => (privacyOn("previews") ? preview(url, keywords) : null));
 
 function libraryRoot() {
   const root = path.join(app.getPath("userData"), "library");
