@@ -999,6 +999,7 @@
       if (c.kind === "media" && c.url) label.push(hostOf(c.url));
       if (c.kind === "page" || c.kind === "video" || c.kind === "moment") label.push(hostOf(c.url));
       if (c.kind === "capture" && c.source) label.push(c.source);
+      if (c.mark) label.push({ read: "To read", reference: "Reference", reminder: "Reminder" }[c.mark] || ""); // B90
       if (c.kind === "question") {
         const n = (c.replies || []).length;
         label.push(c.status === "resolved" ? "Resolved" : "Open", `${n} ${n === 1 ? "reply" : "replies"}`);

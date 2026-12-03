@@ -5227,9 +5227,34 @@ document.addEventListener("pointerdown", (e) => {
 })();
 
 // ---- Timeline: the trail's sessions, newest first ----
+// B90: each entry's reason (To read, Reference, Reminder), set from its …
+// menu or when closing a tab into the trail; the header filters by reason.
+const MARK_TEXT = { read: "To read", reference: "Reference", reminder: "Reminder" };
+let timelineMark = "";
+function paintMarkFilter() {
+  const box = document.getElementById("sb-tl-marks");
+  const used = new Set(sideTimeline.flatMap((x) => (x.items || []).map((i) => i.mark)).filter(Boolean));
+  if (timelineMark && !used.has(timelineMark)) timelineMark = "";
+  box.replaceChildren();
+  box.hidden = !used.size;
+  if (!used.size) return;
+  for (const [k, label] of [["", "All"], ...Object.entries(MARK_TEXT).filter(([m]) => used.has(m))]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sb-tl-mark-chip" + (timelineMark === k ? " on" : "");
+    b.textContent = label;
+    b.setAttribute("aria-pressed", String(timelineMark === k));
+    b.addEventListener("click", () => {
+      timelineMark = k;
+      paintTimeline();
+    });
+    box.append(b);
+  }
+}
 function paintTimeline() {
   const list = document.getElementById("sb-timeline-list");
   list.innerHTML = "";
+  paintMarkFilter();
   let n = 0;
   const found = timelineFound && timelineFound.until > Date.now() ? timelineFound : null;
   const isFound = (it) => found && it.url === found.url && it.at === found.at;
@@ -5255,7 +5280,12 @@ function paintTimeline() {
       head.append(all);
     }
     list.appendChild(head);
-    for (const it of (sess.items || []).filter((x, i) => i < 12 || isFound(x))) {
+    const items = (sess.items || []).filter((x) => !timelineMark || x.mark === timelineMark);
+    if (timelineMark && !items.length) {
+      head.remove();
+      continue;
+    }
+    for (const it of items.filter((x, i) => i < 12 || isFound(x))) {
       n++;
       const row = document.createElement("button");
       row.type = "button";
@@ -5277,13 +5307,37 @@ function paintTimeline() {
       row.querySelector(".nm").textContent = (it.moment ? `Moment ${clockText(it.moment.a)}–${clockText(it.moment.b)} · ` : "") + (it.title || it.url || "Page");
       const secs = typeof it.dwell === "number" ? Math.round(it.dwell / 1000) : null;
       // B122: timeline-only rows are dimmed with a + (and say so on hover); no label.
-      row.querySelector(".k").textContent = it.timelineOnly ? (secs !== null ? `${secs} s` : it.removedFromCanvas ? "Removed" : "") : "";
+      row.querySelector(".k").textContent = it.mark ? MARK_TEXT[it.mark] : it.timelineOnly ? (secs !== null ? `${secs} s` : it.removedFromCanvas ? "Removed" : "") : "";
+      if (it.mark) row.querySelector(".k").classList.add("mark");
       row.title = `${it.title || ""}\n${it.url || ""}${it.timelineOnly ? "\nTimeline only: not on the canvas" : ""}`;
       row.addEventListener("click", () => {
         const open = tabs.find((t) => t.url === it.url);
         if (open) api.activateTab(open.id);
         else if (it.url) api.createTab(it.url);
       });
+      // B90: the … menu: the page's reason, and Put on canvas.
+      const more = it.url ? document.createElement("button") : null;
+      if (more) {
+        more.type = "button";
+        more.className = "sb-tl-more";
+        more.textContent = "…";
+        more.title = "Reason: To read, Reference or Reminder";
+        more.setAttribute("aria-label", `Reason for ${it.title || it.url}`);
+        more.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const r = more.getBoundingClientRect();
+          await api.trailMarkMenu(it.url, r.left, r.bottom, { timelineOnly: Boolean(it.timelineOnly) });
+          refreshTimeline(true);
+          refreshCanvasData();
+        });
+      }
+      if (more && !(it.timelineOnly && it.url)) {
+        const wrap = document.createElement("div");
+        wrap.className = "sb-tl-wrap";
+        wrap.append(row, more);
+        list.appendChild(wrap);
+        continue;
+      }
       if (it.timelineOnly && it.url) {
         const wrap = document.createElement("div");
         wrap.className = "sb-tl-wrap";
@@ -5297,7 +5351,7 @@ function paintTimeline() {
           await api.trailPlace({ url: it.url });
           refreshCanvasData();
         });
-        wrap.append(row, put);
+        wrap.append(row, put, more);
         list.appendChild(wrap);
       } else list.appendChild(row);
     }

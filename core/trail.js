@@ -121,6 +121,8 @@ function blankTrail(name, at = Date.now()) {
     research: { pins: [], opened: [], dismissed: [], reports: [], captures: [], shareLog: [], agent: [], sharedId: "", extra: [], tags: [] },
   };
 }
+// B90: why a page is kept, set from the timeline or when closing its tab.
+const MARKS = { read: "To read", reference: "Reference", reminder: "Reminder" };
 const blankView = () => ({ x: 0, y: 0, z: 1, openTabs: [], mosaic: [], selected: null });
 
 class TrailStore {
@@ -996,6 +998,7 @@ class TrailStore {
     const cardsById = new Map(t.data.cards.map((c) => [c.id, c]));
     const pageCard = new Map(t.data.cards.filter((c) => c.url).map((c) => [c.url, c]));
     const shown = t.events.filter((e) => ["opened", "bounced", "captured", "asked", "reported", "noted"].includes(e.type));
+    const marks = t.data.research?.marks || {};
     const sessions = [];
     const open = new Map(); // device -> its latest session
     for (const e of shown) {
@@ -1019,6 +1022,7 @@ class TrailStore {
       const card = (e.card && cardsById.get(e.card)) || (url && pageCard.get(url)) || null;
       const item = { event: e.id, type: e.type, at: e.at, card: card && !card.removed ? card.id : null };
       if (url) item.url = url;
+      if (url && marks[url]) item.mark = marks[url].mark; // B90
       item.title = (card && (card.title || card.text || card.quote)) || e.data?.title || url || e.type;
       if (card?.kind === "moment") item.moment = { a: card.a, b: card.b }; // B88: shown as "Moment 41:12–42:30"
       if (e.type === "opened") {
@@ -1040,6 +1044,24 @@ class TrailStore {
       s.items.reverse();
     }
     return sessions.reverse();
+  }
+
+  // ---- Reasons (B90) ----
+  // A page's reason (To read, Reference, Reminder), by address, in the
+  // trail's research data (data.research.marks), so it syncs (B50). Pages
+  // only; never sign-in pages. mark null takes it off.
+  setMark(id, url, mark, { at = this.now() } = {}) {
+    const t = this.load(id);
+    if (!t || t.data.trail.readonly || !isReading(url) || (mark && !MARKS[mark])) return null;
+    const r = (t.data.research = t.data.research || {});
+    const marks = (r.marks = { ...(r.marks || {}) });
+    if (mark) marks[url] = { mark, at };
+    else delete marks[url];
+    this.save(id);
+    return mark ? marks[url] : { mark: null };
+  }
+  marks(id = this.index.current) {
+    return { ...(this.load(id)?.data.research?.marks || {}) };
   }
 
   // ---- Continue from phone (B111) ----
@@ -1106,7 +1128,9 @@ class TrailStore {
     const t = this.load(id);
     if (!t) return null;
     const { trail, cards, groups, lines } = t.data;
-    return { trail, cards: cards.filter((c) => !c.removed), groups, lines, timeline: this.timeline(id), view: t.view, removed: cards.filter((c) => c.removed).map((c) => c.id) };
+    const marks = t.data.research?.marks || {};
+    const shown = cards.filter((c) => !c.removed).map((c) => (c.url && marks[c.url] && ["page", "video"].includes(c.kind) ? { ...c, mark: marks[c.url].mark } : c));
+    return { trail, cards: shown, groups, lines, timeline: this.timeline(id), view: t.view, removed: cards.filter((c) => c.removed).map((c) => c.id), marks };
   }
 
   // ---- the session view (for the research:* channels) ----
@@ -1443,4 +1467,4 @@ function sessionStorageOver(store) {
   };
 }
 
-module.exports = { trailNameFrom, TrailStore, migrateSessions, sessionStorageOver, monogram, hashId, mediaKindOf, SIZE, MEDIA_KINDS, MEDIA_SIZE, ENGAGED_MS, SESSION_GAP_MS, EVENT_TYPES, CARD_KINDS, LINE_KINDS };
+module.exports = { MARKS, trailNameFrom, TrailStore, migrateSessions, sessionStorageOver, monogram, hashId, mediaKindOf, SIZE, MEDIA_KINDS, MEDIA_SIZE, ENGAGED_MS, SESSION_GAP_MS, EVENT_TYPES, CARD_KINDS, LINE_KINDS };

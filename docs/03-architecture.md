@@ -323,6 +323,11 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
 - **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
 
+## Reasons (B90)
+
+- **Core:** `MARKS` (`read`, `reference`, `reminder`). `TrailStore.setMark(trail, url, mark | null)` keeps reasons by address in `data.research.marks` (`{ mark, at }`), so they sync as the `r:marks` item; pages only, never sign-in pages, not on read-only trails. `timeline()` puts `mark` on entries; `snapshot()` puts it on page and video cards (and returns `marks`).
+- **Main:** the tab menu's Close into Trail As (`closeIntoTrail`: makes sure the page is in the trail, sets the reason, closes the tab); `trail:mark`; `trail:mark-menu` pops a native menu for a timeline entry (the three reasons, No Reason, and Put on Canvas for timeline-only pages). Test hook `nodeTest.closeIntoTrail`.
+- **Sidebar and canvas:** each timeline entry with a page has a … button (shown on hover or focus; always on touch screens). The reason replaces the time-on-page label. `#sb-tl-marks` filters the timeline by reason when any are set. A card's top line ends with its reason.
 ## Searched, nothing found (B85)
 
 - `ResearchStore.nothingFound(thread, { parentId, query, where, by })` adds a reply with `kind: "nothing"`, `query`, `where` (optional) and the text `Searched “<query>” on <where>: nothing found`. Main: `threads:nothing`. The thread's Nothing Found… fills in the query and the search engine from the current tab when it is a results page (`NodeProvenance.searchQuery`). The reply shows marked "Searched, nothing found". Trail files and sync carry it as a reply (its text says what it is).

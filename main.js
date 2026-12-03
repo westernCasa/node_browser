@@ -35,7 +35,7 @@ const Rules = require("./core/rules");
 const AI = require("./core/ai");
 const Chat = require("./core/chat");
 const { ResearchStore } = require("./core/research");
-const { TrailStore, migrateSessions, sessionStorageOver, mediaKindOf } = require("./core/trail");
+const { MARKS, TrailStore, migrateSessions, sessionStorageOver, mediaKindOf } = require("./core/trail");
 const Prov = require("./core/provenance");
 const { recall, recallIndex } = require("./core/recall");
 const ShareCheck = require("./core/share-check");
@@ -3526,6 +3526,7 @@ app.whenReady().then(() => {
   claudeDesktopEntry, sleepIdleTabs,
   sendActiveCount: () => sendActiveCount({ inUse: true }), // B116
   setTrailSavePath: (p) => (trailSavePath = p),
+  closeIntoTrail: (id, mark) => closeIntoTrail(tabs.get(id), mark), // B90
   // B111: an event as if it came from the phone by sync.
   phoneEvent: (trailId, ev) => {
     const ok = trailStore.addEvent(trailId || currentTrail(), { id: `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), device: "phone", actor: "me", ...ev });
@@ -3946,6 +3947,56 @@ ipcMain.handle("overview:close", (_e, ids) => {
   emitList();
   return layout;
 });
+// ---- Reasons (B90) ----
+// Close a tab into its trail with a reason: the visit is recorded (it already
+// is, as the page loaded), the reason is set, and the tab closes.
+function closeIntoTrail(tab, mark) {
+  const url = tabState(tab).url;
+  const trail = tab.trail || currentTrail();
+  research.saveNow();
+  if (!trailStore.pageRows(trail).some((r) => r.url === url)) trailStore.visit(trail, url, { title: tabState(tab).title || url });
+  trailStore.setMark(trail, url, mark);
+  closeTab(tab.id);
+  sendUi("trail-changed", { trail: currentTrail() });
+  return true;
+}
+ipcMain.handle("trail:mark", (_e, url, mark) => {
+  research.saveNow();
+  const r = trailStore.setMark(currentTrail(), String(url || ""), mark ? String(mark) : null);
+  if (r) sendUi("trail-changed", { trail: currentTrail() });
+  return r;
+});
+// The menu on a timeline entry (B90): the page's reason, and Put on canvas
+// for pages that aren't on it.
+ipcMain.handle("trail:mark-menu", (_e, url, x, y, opts = {}) => {
+  const u = String(url || "");
+  if (!win || !/^https?:/i.test(u)) return null;
+  return new Promise((resolve) => {
+    const now = trailStore.marks(currentTrail())[u]?.mark || null;
+    const set = (m) => {
+      research.saveNow();
+      trailStore.setMark(currentTrail(), u, m);
+      sendUi("trail-changed", { trail: currentTrail() });
+      resolve(m);
+    };
+    const ro = Boolean(trailStore.get(currentTrail())?.trail.readonly);
+    const items = Object.entries(MARKS).map(([m, label]) => ({ label, type: "radio", checked: now === m, enabled: !ro, click: () => set(m) }));
+    items.push({ label: "No Reason", type: "radio", checked: !now, enabled: !ro, click: () => set(null) });
+    if (opts.timelineOnly && !ro)
+      items.push({ type: "separator" }, {
+        label: "Put on Canvas",
+        click: () => {
+          research.saveNow();
+          const row = trailStore.pageRows(currentTrail()).find((r) => r.url === u);
+          placeCard(currentTrail(), u, { title: row?.title || "", reason: "put" });
+          sendUi("trail-changed", { trail: currentTrail() });
+          resolve("put");
+        },
+      });
+    popupHold = true;
+    Menu.buildFromTemplate(items).popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => ((popupHold = false), resolve(undefined)) });
+  });
+});
 // Right-click on a tab in the tab strip: a native menu, so it draws over the pages.
 ipcMain.handle("tab:menu", (_e, id, x, y) => {
   const tab = tabs.get(String(id));
@@ -3969,7 +4020,17 @@ ipcMain.handle("tab:menu", (_e, id, x, y) => {
     });
   }
   items.push({ label: "Choose Tabs for Mosaic…", click: () => sendUi("overview") });
-  items.push({ type: "separator" }, { label: "Close Tab", click: () => closeTab(tab.id) });
+  items.push({ type: "separator" });
+  // B90: close the tab into its trail with a reason; the page stays in the
+  // timeline marked To read, Reference or Reminder.
+  const pageUrl = tabState(tab).url;
+  if (!tab.private && /^https?:/i.test(pageUrl) && !isSensitiveUrl(pageUrl) && !trailStore.get(tab.trail || currentTrail())?.trail.readonly) {
+    items.push({
+      label: "Close into Trail As",
+      submenu: Object.entries(MARKS).map(([mark, label]) => ({ label, click: () => closeIntoTrail(tab, mark) })),
+    });
+  }
+  items.push({ label: "Close Tab", click: () => closeTab(tab.id) });
   popupHold = true;
   Menu.buildFromTemplate(items).popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => (popupHold = false) });
 });
