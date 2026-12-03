@@ -165,6 +165,8 @@
     return { media: "screenshot", src, live: st, spot: c.spot };
   }
   function mediaOf(c, trail = "") {
+    // B135: a file that came in a trail package, kept in the trail's folder.
+    if (c.packed && trail) return { media: c.kind === "capture" ? "screenshot" : c.media, src: `scoutlib://shot/${trail}/${c.packed}`, spot: c.spot };
     if (c.kind === "media" && c.media === "screenshot" && c.spot && c.own === false) return liveOf(c, trail);
     if (c.kind === "media") return { media: c.media, src: c.lib ? `scoutlib://item/${c.lib}` : c.src || "", spot: c.spot };
     if (c.kind === "capture" && c.spot && c.url && c.own === false) return liveOf(c, trail);

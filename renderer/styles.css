@@ -1377,6 +1377,17 @@ body.side #canvas { grid-column: 2; grid-row: 1; border: 1px solid var(--line); 
 .sb-tl-mark-chip.on { color: var(--ink); border-color: var(--accent); }
 .sb-tl-mark-chip:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
 @media (hover: none) { .sb-tl-more { opacity: 1; } }
+/* B85: a search that found nothing. */
+.reply.nothing > .reply-text { color: var(--ink-muted); }
+.reply-kind { margin-left: 6px; padding: 0 5px; border: 1px solid var(--line); border-radius: 2px; font: 10px/16px var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); }
+/* Continue from phone (B111): a card at the top of the sidebar's lists. */
+.sb-phone { margin: 6px 8px; padding: 8px 10px; border: 1px solid var(--line); border-left: 2px solid var(--accent); border-radius: 4px; background: var(--surface); }
+.sb-phone-head { display: flex; align-items: baseline; gap: 6px; }
+.sb-phone-head .sb-label { color: var(--accent); }
+.sb-phone-what { margin: 4px 0 6px; font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-phone-actions { display: flex; align-items: center; gap: 10px; }
+.sb-tl-session { display: flex; align-items: baseline; gap: 6px; }
+.sb-tl-putall { margin-left: auto; font: 11px/15px var(--sans); text-transform: none; }
 /* Site icons (2026-11-27): the site's own icon, or its first letter. */
 .site-icon { flex: none; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; overflow: hidden; }
 .site-icon img { width: 16px; height: 16px; object-fit: contain; display: block; }
