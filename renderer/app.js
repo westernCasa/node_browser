@@ -2795,10 +2795,15 @@ async function openShareSheet() {
   document.getElementById("share-tabs-label").textContent = `Open tabs: which cards are open in a tab (${f.tabs})`;
   document.getElementById("share-tabs").checked = false;
   document.getElementById("share-tabs").disabled = !f.tabs;
-  // B87: copies go only when ticked, as files in a folder beside the trail file.
-  document.getElementById("share-copies-label").textContent = `Saved copies of pages, in a folder beside the file (${f.copies || 0})`;
+  // B87, B135: copies, and screenshots and recordings, go only when ticked;
+  // either makes Save write one .trail.zip with them.
+  document.getElementById("share-copies-label").textContent = `Saved copies of pages (${f.copies || 0})`;
   document.getElementById("share-copies").checked = false;
   document.getElementById("share-copies").disabled = !f.copies;
+  document.getElementById("share-media-label").textContent = `Screenshots, images, recordings and page pictures (${f.media || 0})`;
+  document.getElementById("share-media").checked = false;
+  document.getElementById("share-media").disabled = !f.media;
+  paintPackChoice();
   document.getElementById("share-check-file").replaceChildren();
   await paintShareCheck("share-check-file");
   paintSharePreview();
@@ -2853,8 +2858,20 @@ document.getElementById("share-open").addEventListener("click", openShareSheet);
 document.getElementById("share-cancel").addEventListener("click", () => (document.getElementById("share-sheet").hidden = true));
 document.getElementById("share-all").addEventListener("click", () => (shareBoxes().forEach((b) => (b.checked = true)), paintShareCount()));
 document.getElementById("share-none").addEventListener("click", () => (shareBoxes().forEach((b) => (b.checked = false)), paintShareCount()));
+// B135: Save writes a package when media or copies are ticked.
+function paintPackChoice() {
+  const pack = document.getElementById("share-media").checked || document.getElementById("share-copies").checked;
+  document.getElementById("share-save").textContent = pack ? "Save with Media…" : "Save File…";
+}
+for (const id of ["share-media", "share-copies"]) {
+  document.getElementById(id).addEventListener("change", () => {
+    paintPackChoice();
+    paintSharePreview();
+  });
+}
 // The file's choices (B108).
 const fileChoices = () => ({
+  media: document.getElementById("share-media").checked,
   note: document.getElementById("share-note").value,
   startHere: document.getElementById("share-start").value,
   timeline: document.getElementById("share-timeline").checked,
@@ -2942,9 +2959,8 @@ document.getElementById("share-save").addEventListener("click", async () => {
   const r = await api.trailShareSave(fileChoices());
   if (r.canceled) return;
   if (!r.ok) return (msg.textContent = r.error);
-  msg.textContent = r.copies
-    ? `Saved: ${r.name} · ${plural(r.cards, "card", "cards")}, ${plural(r.links, "link", "links")}, and ${plural(r.copies, "saved copy", "saved copies")} in the folder “${r.folder}”. Send the file and the folder together. `
-    : `Saved: ${r.name} · ${plural(r.cards, "card", "cards")}, ${plural(r.links, "link", "links")}. Send it with any app: Messages, email, Telegram, Discord or AirDrop. `;
+  const extra = [r.media ? plural(r.media, "file", "files") : "", r.copies ? plural(r.copies, "saved copy", "saved copies") : ""].filter(Boolean).join(" and ");
+  msg.textContent = `Saved: ${r.name} · ${plural(r.cards, "card", "cards")}, ${plural(r.links, "link", "links")}${extra ? `, with ${extra}` : ""}. Send it with any app: Messages, email, Telegram, Discord or AirDrop. `;
   const show = el("button", "link-btn", "Show in Folder");
   show.addEventListener("click", () => api.trailShowFile(r.file));
   msg.appendChild(show);
