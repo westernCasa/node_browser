@@ -323,6 +323,12 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
 - **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
 
+## Watch a saved page (B95)
+
+- **Core:** `core/watch.js`: `lines`, `diffLines` (line LCS; set differences past 4 million cells), `summarize`, `sameText` (same words whatever the line breaks), `changesOnly` (two lines of context, `…` for gaps), `due` (once a day). `TrailStore.setWatch(trail, card, on)` (page cards with a saved copy) and `watchResult()` keep `card.watch = { on, at, state: same | changed | gone, added, removed, copy }`, which syncs; `addCopy` makes a new copy the baseline (`state: same`).
+- **Main:** `watchDue()` a minute after start and every 30 minutes queues watched page cards that are due and whose newest copy's text is on this computer; `watchCheck()` empties the `node-watch` session, loads the page hidden (muted, pop-ups denied, 20 s limit), reads its text (`readableTextScript`) and compares it with the copy's text, keeping the page's text in `userData/watch/<trail>-<card>.txt`. IPC `trail:watch`, `trail:watch-check`, `trail:watch-diff` (for Compare). Test hook `nodeTest.watchCheck`.
+- **Canvas:** Watch / Stop watching in the card's bar; a line on the card (Watching for changes, Unchanged · checked <day>, Changed since your copy · +n −n, Page not loading); Compare (`#watch-compare`) lists the changes with Save a New Copy.
+- **Page text:** `readableTextScript` now lays its copy of the page out off screen for a moment, so its text keeps line breaks (used for copies' text, Ask and the comparison).
 ## Reasons (B90)
 
 - **Core:** `MARKS` (`read`, `reference`, `reminder`). `TrailStore.setMark(trail, url, mark | null)` keeps reasons by address in `data.research.marks` (`{ mark, at }`), so they sync as the `r:marks` item; pages only, never sign-in pages, not on read-only trails. `timeline()` puts `mark` on entries; `snapshot()` puts it on page and video cards (and returns `marks`).
