@@ -3921,7 +3921,8 @@ api?.onCommand?.((msg) => {
   else if (msg.cmd === "trail-changed") {
     refreshCanvasData();
     if (msg.remote || msg.named) refreshSideTrails(true); // B50: from another device; B128: a new trail named
-  } else if (msg.cmd === "sync-status") paintSync(msg);
+  } else if (msg.cmd === "phone-news") refreshPhoneNews(true);
+  else if (msg.cmd === "sync-status") paintSync(msg);
   else if (msg.cmd === "session-reloaded") api.researchGet?.().then((s) => s && adoptSession(s));
 });
 
@@ -4927,8 +4928,10 @@ function openSwitchMenu() {
     await refreshSideTrails(true);
     refreshTimeline(true);
   }, { mono: "+" });
-  // Phone handoff needs sync (B111, B50).
-  item("Continue from phone", "Needs sync", () => {}, { disabled: true, title: "Comes with sync (B111)" });
+  // B111: Continue from phone, when the phone added to a trail (by sync, B50).
+  const news = phoneNews[0];
+  if (news) item("Continue from phone", `${news.count} new`, () => continueFromPhone(news), { title: `${news.name}: ${news.count} new from your phone` });
+  else item("Continue from phone", "Nothing new", () => {}, { disabled: true, title: "Pages you read on your phone show here once it syncs (Settings → Sync)" });
   item("Open trail file…", keyLabel("mod+O"), () => {
     closeSwitchMenu();
     api.sharedChoose?.();
@@ -5201,6 +5204,22 @@ function paintTimeline() {
     head.className = "sb-tl-session";
     const when = new Date(sess.start || sess.items?.[0]?.at || Date.now());
     head.textContent = `${when.toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${sess.device || "This computer"}`;
+    // B111: a phone session's pages that aren't on the canvas, all at once.
+    const notPlaced = (sess.items || []).filter((x) => x.timelineOnly && x.url);
+    if (sess.device === "phone" && notPlaced.length && !sideTrails.find((t) => t.current)?.readonly) {
+      const all = document.createElement("button");
+      all.type = "button";
+      all.className = "link-btn sb-tl-putall";
+      all.textContent = "Put all on canvas";
+      all.title = `Put the ${notPlaced.length} pages from this phone session on the canvas`;
+      all.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        for (const x of [...notPlaced].reverse()) await api.trailPlace({ url: x.url });
+        refreshCanvasData();
+        refreshTimeline(true);
+      });
+      head.append(all);
+    }
     list.appendChild(head);
     for (const it of (sess.items || []).filter((x, i) => i < 12 || isFound(x))) {
       n++;
@@ -5253,11 +5272,54 @@ function paintTimeline() {
   document.getElementById("sb-timeline").hidden = n === 0;
 }
 
+// ---- Continue from phone (B111) ----
+// Trails the phone added to since this computer last continued them, newest
+// first, from main (trail:phone-news). The sidebar card shows the newest one
+// not hidden with Not now; the switcher menu always offers the newest.
+let phoneNews = [];
+let phoneNewsAt = 0;
+async function refreshPhoneNews(force = false) {
+  if (!api?.trailPhoneNews || (!force && Date.now() - phoneNewsAt < 3000)) return;
+  phoneNewsAt = Date.now();
+  try {
+    phoneNews = (await api.trailPhoneNews()) || [];
+  } catch {}
+  paintPhoneNews();
+}
+function paintPhoneNews() {
+  const box = document.getElementById("sb-phone");
+  const n = phoneNews.find((x) => !x.hidden);
+  box.hidden = !n;
+  if (!n) return;
+  box.dataset.trail = n.trail;
+  document.getElementById("sb-phone-time").textContent = new Date(n.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  document.getElementById("sb-phone-what").textContent = `${n.name} · ${n.count} new`;
+}
+async function continueFromPhone(n) {
+  if (!n) return;
+  closeSwitchMenu();
+  const r = await api.trailPhoneContinue(n.trail);
+  if (!r) return;
+  if (api.researchGet) adoptSession(await api.researchGet());
+  await refreshSideTrails(true);
+  await refreshTimeline(true);
+  await refreshPhoneNews(true);
+  if (canvasEl.hidden) await api.canvasShow?.();
+  else openCanvas();
+  if (r.card) setTimeout(() => trailCanvas?.select?.(r.card, { reveal: true }), 400);
+}
+document.getElementById("sb-phone-go").addEventListener("click", () => continueFromPhone(phoneNews.find((x) => x.trail === document.getElementById("sb-phone").dataset.trail)));
+document.getElementById("sb-phone-hide").addEventListener("click", async () => {
+  await api.trailPhoneHide(document.getElementById("sb-phone").dataset.trail);
+  refreshPhoneNews(true);
+});
+
 function paintSide(fetch = true) {
   if (!sidebarReady) return;
   if (fetch) {
     refreshSideTrails();
     refreshTimeline();
+    refreshPhoneNews();
   }
   // Switcher: the current trail's name and monogram.
   const s = typeof session !== "undefined" ? session : null;

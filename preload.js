@@ -58,6 +58,9 @@ contextBridge.exposeInMainWorld("scout", {
   trailOpenSpot: (url, spot) => ipcRenderer.invoke("trail:open-spot", { url, spot }),
   trailList: () => ipcRenderer.invoke("trail:list"),
   trailSaveAsNew: () => ipcRenderer.invoke("trail:save-as-new"),
+  trailPhoneNews: () => ipcRenderer.invoke("trail:phone-news"),
+  trailPhoneContinue: (id) => ipcRenderer.invoke("trail:phone-continue", id),
+  trailPhoneHide: (id) => ipcRenderer.invoke("trail:phone-hide", id),
   // B115: rename and delete from the switcher.
   trailRenameId: (id, name) => ipcRenderer.invoke("trail:rename-id", id, name),
   trailDelete: (id) => ipcRenderer.invoke("trail:delete", id),
