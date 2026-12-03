@@ -17,6 +17,7 @@ import TrailCanvas from "./TrailCanvas";
 import CanvasEditor from "./CanvasEditor";
 import ReplayPanel from "./ReplayPanel";
 import CardPreview from "./CardPreview";
+import LiveDrawer from "./LiveDrawer";
 import ShareTrailSheet, { shareTrailFile } from "./ShareTrailSheet";
 
 const M = require("../trailModel");
@@ -242,6 +243,8 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
           button browses, the trail's name opens the trail list, and Open file
           is in that list. */}
 
+      {/* B134: screenshots from other devices, drawn again from their pages. */}
+      {snap ? <LiveDrawer store={store} trailId={id} version={version} onDrawn={bump} /> : null}
       <CardPreview
         card={card}
         onClose={() => setCard(null)}
