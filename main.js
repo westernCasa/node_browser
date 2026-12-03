@@ -1697,6 +1697,7 @@ function syncApplied(res, before) {
     sendUi("session-reloaded");
   }
   if (res.trails.length || res.added.length || res.deleted.length || res.restored.length) sendUi("trail-changed", { trail: currentTrail(), remote: true });
+  if (res.trails.length || res.added.length) sendUi("phone-news"); // B111
 }
 function startSync() {
   trailStore.onChange = syncSoon;
@@ -3525,6 +3526,13 @@ app.whenReady().then(() => {
   claudeDesktopEntry, sleepIdleTabs,
   sendActiveCount: () => sendActiveCount({ inUse: true }), // B116
   setTrailSavePath: (p) => (trailSavePath = p),
+  // B111: an event as if it came from the phone by sync.
+  phoneEvent: (trailId, ev) => {
+    const ok = trailStore.addEvent(trailId || currentTrail(), { id: `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), device: "phone", actor: "me", ...ev });
+    sendUi("trail-changed", { trail: currentTrail(), remote: true });
+    sendUi("phone-news");
+    return ok;
+  },
   setCitationSavePath: (p) => (citationSavePath = p),
   openSharedTrail, openFromOutside, openShareLink,
   setPasswordAsk: (answer) => (passwordAsk = async (opts) => ((global.nodeTest.lastPasswordAsk = opts), answer)),
@@ -4673,6 +4681,26 @@ ipcMain.handle("trail:switch", (_e, id) => {
   changeTrail(() => research.switchTo(String(id)));
   return trailSnapshot();
 });
+// ---- Continue from phone (B111) ----
+// Trails the phone added to since this computer last continued them (phone
+// events arrive by sync, B50). Continue here switches to the trail, selects
+// the card the phone was last on, and marks it seen; Not now hides the
+// sidebar card until the phone does more.
+ipcMain.handle("trail:phone-news", () => {
+  research.saveNow();
+  return trailStore.phoneNewsAll();
+});
+ipcMain.handle("trail:phone-continue", (_e, id) => {
+  const tid = String(id || "");
+  const news = trailStore.phoneNews(tid);
+  if (!trailStore.has(tid)) return null;
+  if (tid !== currentTrail()) changeTrail(() => research.switchTo(tid));
+  trailStore.markPhone(tid, "seen");
+  if (news?.card) trailStore.setView(tid, { selected: news.card });
+  if (!canvasOn) showCanvas();
+  return { snap: trailSnapshot(tid), card: news?.card || null, since: news?.since || 0 };
+});
+ipcMain.handle("trail:phone-hide", (_e, id) => trailStore.markPhone(String(id || ""), "hidden"));
 // Replay (B110): the trail's steps, oldest first, built from its event log.
 ipcMain.handle("trail:replay", (_e, id) => {
   research.saveNow();
