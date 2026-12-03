@@ -4135,6 +4135,7 @@ async function openCanvas({ focus = false, select = "" } = {}) {
     ask: (q) => askAboutTrail(q),
     // B87: saved copies.
     copySave: (id) => api.trailCopySave(id),
+    archiveEdit: (c) => openArchiveForm(c),
     copyOpen: (sha) => api.trailCopyOpen(sha),
     // B88: moment cards.
     momentPlay: (id) => api.trailMomentPlay(id),
@@ -5225,6 +5226,54 @@ document.addEventListener("pointerdown", (e) => {
     start = null;
   });
 })();
+
+// ---- Offline items: archive, box, folder, page (B96) ----
+function openArchiveForm(card) {
+  document.getElementById("archive-form")?.remove();
+  const f = document.createElement("form");
+  f.id = "archive-form";
+  f.className = "archive-form";
+  f.setAttribute("role", "dialog");
+  f.setAttribute("aria-label", "Archive details");
+  f.append(el("div", "af-title", "Archive details"), el("p", "help", `Where “${card.title || "this item"}” is kept, so you or others can find the original.`));
+  const a = card.archive || {};
+  const fields = [
+    ["archive", "Archive or library", "e.g. National Archives of Canada"],
+    ["box", "Box", ""],
+    ["folder", "Folder", ""],
+    ["page", "Page", ""],
+  ];
+  const inputs = {};
+  for (const [k, label, ph] of fields) {
+    const row = el("label", `af-row af-${k}`);
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = a[k] || "";
+    input.placeholder = ph;
+    input.maxLength = 160;
+    inputs[k] = input;
+    row.append(el("span", "", label), input);
+    f.append(row);
+  }
+  const acts = el("div", "af-actions");
+  const save = el("button", "chip", "Save");
+  save.type = "submit";
+  const cancel = el("button", "chip ghost", "Cancel");
+  cancel.type = "button";
+  cancel.addEventListener("click", () => f.remove());
+  acts.append(save, cancel);
+  f.append(acts);
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const out = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value]));
+    await api.trailArchive(card.id, out);
+    f.remove();
+    refreshCanvasData();
+  });
+  f.addEventListener("keydown", (e) => e.key === "Escape" && f.remove());
+  document.body.append(f);
+  inputs.archive.focus();
+}
 
 // ---- Timeline: the trail's sessions, newest first ----
 // B90: each entry's reason (To read, Reference, Reminder), set from its …

@@ -4671,6 +4671,16 @@ ipcMain.handle("trail:place", (_e, { url, card, x, y } = {}) => {
   }
   return c ? trailSnapshot(id) : null;
 });
+// B96: an offline item's archive, box, folder and page.
+ipcMain.handle("trail:archive", (_e, cardId, fields) => {
+  const trail = currentTrail();
+  research.saveNow();
+  const r = trailStore.setArchive(trail, String(cardId || ""), fields || {});
+  if (r === undefined) return { ok: false };
+  research.reload();
+  sendUi("trail-changed", { trail });
+  return { ok: true, archive: r };
+});
 ipcMain.handle("trail:remove", (_e, cardId) => {
   const id = currentTrail();
   research.saveNow();

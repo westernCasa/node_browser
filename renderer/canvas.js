@@ -391,7 +391,16 @@
         }
       });
       this.selCopy = cp;
-      this.selBar.append(this.selMeta, openB, cp, rm);
+      // B96: where a photo, scan or recording of a document is kept.
+      const ar = h("button", "cv-selbar-btn", "Archive details…");
+      ar.type = "button";
+      ar.title = "The archive, box, folder and page this item comes from";
+      ar.addEventListener("click", () => {
+        const c = this.selected && this.data?.cards.find((k) => k.id === this.selected);
+        if (c) this.hooks.archiveEdit?.(c);
+      });
+      this.selArchive = ar;
+      this.selBar.append(this.selMeta, openB, cp, ar, rm);
       // Opened trail files are read only (B109): trying to change one says so.
       this.roMsg = h("div", "cv-readonly-msg", "Read only. Save as new trail to change it.");
       this.roMsg.setAttribute("role", "status");
@@ -1065,6 +1074,11 @@
         });
         el.append(b);
       }
+      // B96: where an offline item is kept.
+      if (c.kind === "media" && c.archive) {
+        const a = c.archive;
+        el.append(h("div", "cv-card-archive", [a.archive, a.box && `Box ${a.box}`, a.folder && `Folder ${a.folder}`, a.page && `Page ${a.page}`].filter(Boolean).join(" · ")));
+      }
       const foot = this.cardFoot(c);
       if (foot) el.append(h("div", "cv-card-foot", foot));
       // B124: drag the corner to resize (not in opened files or Replay).
@@ -1405,7 +1419,7 @@
         box.replaceChildren(h("div", "cv-media-missing", text));
         box.classList.add("missing");
       };
-      if (!md.src) missing(md.live ? LIVE_TEXT[md.live] || LIVE_TEXT.waiting : md.media === "screenshot" ? "The screenshot stayed with the sender." : "The file stayed with the sender.");
+      if (!md.src) missing(md.live ? LIVE_TEXT[md.live] || LIVE_TEXT.waiting : md.media === "screenshot" ? "The screenshot stayed with the sender." : !this.readonly ? "The file is on the device that added it." : "The file stayed with the sender.");
       else if (md.media === "image" || md.media === "screenshot") {
         const img = h("img", "cv-media-img");
         img.alt = c.title || "";
@@ -1731,6 +1745,7 @@
       this.selMeta.textContent = c.url ? hostOf(c.url) : KIND_LABEL[c.kind] || "";
       this.selOpen.hidden = !c.url;
       this.selCopy.hidden = this.readonly || c.kind !== "page" || !this.hooks.copySave;
+      this.selArchive.hidden = this.readonly || c.kind !== "media" || !this.hooks.archiveEdit;
       const vp = this.vp.getBoundingClientRect(), el = this.el.getBoundingClientRect();
       const x = vp.left - el.left + this.v.x + c.x * this.v.z;
       const y = vp.top - el.top + this.v.y + c.y * this.v.z - 8;
