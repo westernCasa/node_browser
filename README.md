@@ -132,7 +132,7 @@ Trails always export to open formats you can read without NODE: a trail is a Mar
 
 NODE has no account. The only usage data it sends is one anonymous count a day (below), which you can turn off in Settings → Help. The usage summary in Help stays on your computer until you copy it. Diagnostics are only copied when you click Copy Diagnostics.
 
-What leaves your computer, and when:
+What leaves your computer, and when (Settings → What NODE sends has a switch for most of these, and a Private research setting that turns off everything optional at once):
 
 | What | Sent to | When |
 | --- | --- | --- |
