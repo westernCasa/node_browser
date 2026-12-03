@@ -323,6 +323,13 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
 - **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
 
+## Watch a saved page (B95)
+
+- **Core:** `core/watch.js`: `lines`, `diffLines` (line LCS; set differences past 4 million cells), `summarize`, `sameText` (same words whatever the line breaks), `changesOnly` (two lines of context, `…` for gaps), `due` (once a day). `TrailStore.setWatch(trail, card, on)` (page cards with a saved copy) and `watchResult()` keep `card.watch = { on, at, state: same | changed | gone, added, removed, copy }`, which syncs; `addCopy` makes a new copy the baseline (`state: same`).
+- **Main:** `watchDue()` a minute after start and every 30 minutes queues watched page cards that are due and whose newest copy's text is on this computer; `watchCheck()` empties the `node-watch` session, loads the page hidden (muted, pop-ups denied, 20 s limit), reads its text (`readableTextScript`) and compares it with the copy's text, keeping the page's text in `userData/watch/<trail>-<card>.txt`. IPC `trail:watch`, `trail:watch-check`, `trail:watch-diff` (for Compare). Test hook `nodeTest.watchCheck`.
+- **Canvas:** Watch / Stop watching in the card's bar; a line on the card (Watching for changes, Unchanged · checked <day>, Changed since your copy · +n −n, Page not loading); Compare (`#watch-compare`) lists the changes with Save a New Copy.
+- **Page text:** `readableTextScript` now lays its copy of the page out off screen for a moment, so its text keeps line breaks (used for copies' text, Ask and the comparison).
+
 ## Site icons (B147)
 
 - **Core:** `core/site-icons.js` (no Electron or DOM imports). `SiteIcons(storage, { svg })` keeps, per site (`iconHost`: lower case, no `www.`, http(s) only, never sign-in pages), the first usable icon address its pages named, in `site-icons.json` (at most 2,000 sites, oldest dropped). `iconFor(url)` gives that address, else `<origin>/favicon.ico`. `sniffImage` accepts PNG, ICO, GIF, JPEG, WebP and SVG up to 200 KB; anything else (an error page) is not an icon. `iconLetter` is the fallback letter.

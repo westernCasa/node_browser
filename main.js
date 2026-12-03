@@ -65,6 +65,7 @@ const { createUpdater, RELEASES } = require("./updater");
 const { runResearch } = require("./core/agent");
 const Talk = require("./core/talk");
 const TrailFile = require("./core/trail-file");
+const Watch = require("./core/watch");
 const TrailApply = require("./core/trail-apply");
 const ShareLink = require("./core/share-link");
 let research = null; // current research session store (B17), created when the app is ready
@@ -788,6 +789,114 @@ async function copyUrl(trail, url) {
     if (!w.isDestroyed()) w.destroy();
   }
 }
+// ---- Watch a saved page (B95) ----
+// Once a day while NODE is open, each watched page card (with a saved copy on
+// this computer) is loaded in a hidden window with no cookies and its text
+// compared with its newest copy's text. The card says Changed or Unchanged;
+// Compare shows the lines added and removed. The page's text from the check
+// is kept in userData/watch/ (this computer only).
+const watchDir = () => path.join(app.getPath("userData"), "watch");
+const watchFile = (trail, card) => path.join(watchDir(), `${trail}-${card}.txt`.replace(/[^a-z0-9.-]/gi, ""));
+const watchQueue = [];
+let watchBusy = false;
+function lastCopyText(c) {
+  const last = c?.copies?.at(-1);
+  if (!last) return null;
+  try {
+    return { sha256: last.sha256, text: fs.readFileSync(path.join(copiesDir(), `${last.sha256}.txt`), "utf8") };
+  } catch (_) {
+    return null;
+  }
+}
+function watchDue({ force = false } = {}) {
+  for (const id of trailStore.ids()) {
+    const d = trailStore.get(id);
+    if (!d || d.trail.readonly) continue;
+    for (const c of d.cards) {
+      if (c.removed || c.kind !== "page" || !c.watch?.on || isSensitiveUrl(c.url)) continue;
+      if (!force && !Watch.due(c.watch)) continue;
+      if (!lastCopyText(c) || watchQueue.some((q) => q.trail === id && q.card === c.id)) continue;
+      watchQueue.push({ trail: id, card: c.id });
+    }
+  }
+  watchNext();
+}
+async function watchNext() {
+  if (watchBusy || !watchQueue.length) return;
+  watchBusy = true;
+  const job = watchQueue.shift();
+  try {
+    await watchCheck(job.trail, job.card);
+  } catch (err) {
+    log().warn(`watch: ${err.message}`);
+  } finally {
+    watchBusy = false;
+    if (watchQueue.length) setTimeout(watchNext, 1000);
+  }
+}
+async function watchCheck(trail, cardId) {
+  const c = trailStore.card(trail, cardId);
+  const base = lastCopyText(c);
+  if (!c?.watch?.on || !base) return null;
+  // Logged out: the watch session is emptied before each check.
+  await session.fromPartition("node-watch").clearStorageData().catch(() => {});
+  const w = new BrowserWindow({ show: false, width: 1280, height: 900, webPreferences: { partition: "node-watch", sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  w.webContents.setAudioMuted(true);
+  w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  let status = 0;
+  w.webContents.on("did-navigate", (_e, _u, code) => (status = code || status));
+  let state = "gone", text = "";
+  try {
+    await Promise.race([w.loadURL(c.url), new Promise((_, no) => setTimeout(() => no(new Error("timed out")), 20000))]);
+    await new Promise((r) => setTimeout(r, 1500));
+    if (status < 400 && !isSensitiveUrl(w.webContents.getURL())) {
+      const page = await runInPage(w.webContents, readableTextScript(200000));
+      text = [page?.title, page?.text].filter(Boolean).join("\n\n");
+      if (text) state = "checked";
+    }
+  } catch (_) {
+    state = "gone";
+  } finally {
+    if (!w.isDestroyed()) w.destroy();
+  }
+  let result = { state: "gone", at: Date.now(), copy: base.sha256 };
+  if (state === "checked") {
+    const sum = Watch.sameText(base.text, text) ? { added: 0, removed: 0 } : Watch.summarize(Watch.diffLines(base.text, text));
+    result = { state: sum.added || sum.removed ? "changed" : "same", at: Date.now(), copy: base.sha256, ...sum };
+    try {
+      fs.mkdirSync(watchDir(), { recursive: true });
+      fs.writeFileSync(watchFile(trail, cardId), text);
+    } catch (_) {}
+  }
+  research.saveNow();
+  const out = trailStore.watchResult(trail, cardId, result);
+  research.reload();
+  sendUi("trail-changed", { trail });
+  return out;
+}
+ipcMain.handle("trail:watch", (_e, cardId, on) => {
+  const trail = currentTrail();
+  research.saveNow();
+  const w = trailStore.setWatch(trail, String(cardId), Boolean(on));
+  research.reload();
+  sendUi("trail-changed", { trail });
+  if (w?.on) watchDue({ force: false });
+  return w;
+});
+ipcMain.handle("trail:watch-check", async (_e, cardId) => watchCheck(currentTrail(), String(cardId)));
+// Compare: the lines added and removed since the newest copy.
+ipcMain.handle("trail:watch-diff", (_e, cardId) => {
+  const trail = currentTrail();
+  const c = trailStore.card(trail, String(cardId));
+  const base = lastCopyText(c);
+  let now = null;
+  try {
+    now = fs.readFileSync(watchFile(trail, String(cardId)), "utf8");
+  } catch (_) {}
+  if (!c || !base || now === null) return null;
+  const diff = Watch.diffLines(base.text, now);
+  return { url: c.url, title: c.title || c.url, copyAt: c.copies.at(-1).at, at: c.watch?.at || 0, ...Watch.summarize(diff), rows: Watch.changesOnly(diff).slice(0, 600) };
+});
 // Copy files no trail names any more go (after deleted trails are purged).
 function cleanCopies(keep) {
   try {
@@ -3448,6 +3557,10 @@ app.commandLine.appendSwitch("disable-features", "PreloadMediaEngagementData");
 app.whenReady().then(() => {
   usage().touch();
   startActiveCount();
+  // B95: watched pages, a minute after start and every half hour (each page
+  // at most once a day).
+  setTimeout(() => watchDue(), 60 * 1000).unref?.();
+  setInterval(() => watchDue(), 30 * 60 * 1000).unref?.();
   if (process.env.NODE_TEST_PLAIN_PASSWORDS === "1" && app.commandLine.hasSwitch("user-data-dir")) safeStorage.setUsePlainTextEncryption?.(true);
   protocol.handle("scoutlib", (request) => {
     try {
@@ -3518,6 +3631,7 @@ app.whenReady().then(() => {
   claudeDesktopEntry, sleepIdleTabs,
   sendActiveCount: () => sendActiveCount({ inUse: true }), // B116
   setTrailSavePath: (p) => (trailSavePath = p),
+  watchCheck: (trail, card) => watchCheck(trail || currentTrail(), card), // B95
   setCitationSavePath: (p) => (citationSavePath = p),
   openSharedTrail, openFromOutside, openShareLink,
   setPasswordAsk: (answer) => (passwordAsk = async (opts) => ((global.nodeTest.lastPasswordAsk = opts), answer)),
