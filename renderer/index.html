@@ -88,6 +88,12 @@
         <div class="sb-tabs-head" id="sb-tabs-head"><span class="sb-label">Tabs</span><span class="sb-meta" id="sb-tabs-count"></span><span class="sb-grow"></span><span class="sb-slot" data-slot="newtab"></span></div>
         <span class="sb-slot sb-tablist" data-slot="tabs"></span>
       </div>
+      <!-- B111: Continue from phone. Shown when the phone added to a trail. -->
+      <section class="sb-phone" id="sb-phone" aria-labelledby="sb-phone-title" hidden>
+        <div class="sb-phone-head"><span class="sb-label" id="sb-phone-title">From your phone</span><span class="sb-meta" id="sb-phone-time"></span></div>
+        <div class="sb-phone-what" id="sb-phone-what"></div>
+        <div class="sb-phone-actions"><button type="button" class="chip" id="sb-phone-go">Continue here</button><button type="button" class="link-btn" id="sb-phone-hide">Not now</button></div>
+      </section>
       <section class="sb-timeline" id="sb-timeline" aria-labelledby="sb-timeline-title">
         <div class="sb-tabs-head"><span class="sb-label" id="sb-timeline-title">Timeline</span><span class="sb-meta" id="sb-timeline-count"></span></div>
         <div class="sb-timeline-list" id="sb-timeline-list"></div>
@@ -358,8 +364,10 @@
             <p class="help" id="share-always"></p>
             <label class="toggle"><input type="checkbox" id="share-timeline" checked /> <span id="share-timeline-label">Timeline</span></label>
             <label class="toggle"><input type="checkbox" id="share-tabs" /> <span id="share-tabs-label">Open tabs</span></label>
+            <label class="toggle"><input type="checkbox" id="share-media" /> <span id="share-media-label">Screenshots and recordings</span></label>
             <label class="toggle"><input type="checkbox" id="share-copies" /> <span id="share-copies-label">Saved copies</span></label>
-            <p class="help">Never in the file: screenshots (they stay on this computer), sign-in, account and payment pages, private parts of addresses and tracking codes, private tabs and other trails.</p>
+            <p class="help" id="share-pack-help">Tick either one and NODE saves one compressed file (.trail.zip) with the trail and those files.</p>
+            <p class="help">Never in the file: sign-in, account and payment pages, private parts of addresses and tracking codes, private tabs and other trails. Screenshots and recordings only when ticked.</p>
             <div class="share-check" id="share-check-file" hidden></div>
             <details class="share-preview"><summary>Preview the file</summary><pre id="share-preview-text"></pre></details>
             <div class="actions-row">

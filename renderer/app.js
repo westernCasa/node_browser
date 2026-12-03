@@ -2813,10 +2813,15 @@ async function openShareSheet() {
   document.getElementById("share-tabs-label").textContent = `Open tabs: which cards are open in a tab (${f.tabs})`;
   document.getElementById("share-tabs").checked = false;
   document.getElementById("share-tabs").disabled = !f.tabs;
-  // B87: copies go only when ticked, as files in a folder beside the trail file.
-  document.getElementById("share-copies-label").textContent = `Saved copies of pages, in a folder beside the file (${f.copies || 0})`;
+  // B87, B135: copies, and screenshots and recordings, go only when ticked;
+  // either makes Save write one .trail.zip with them.
+  document.getElementById("share-copies-label").textContent = `Saved copies of pages (${f.copies || 0})`;
   document.getElementById("share-copies").checked = false;
   document.getElementById("share-copies").disabled = !f.copies;
+  document.getElementById("share-media-label").textContent = `Screenshots, images, recordings and page pictures (${f.media || 0})`;
+  document.getElementById("share-media").checked = false;
+  document.getElementById("share-media").disabled = !f.media;
+  paintPackChoice();
   document.getElementById("share-check-file").replaceChildren();
   await paintShareCheck("share-check-file");
   paintSharePreview();
@@ -2871,8 +2876,20 @@ document.getElementById("share-open").addEventListener("click", openShareSheet);
 document.getElementById("share-cancel").addEventListener("click", () => (document.getElementById("share-sheet").hidden = true));
 document.getElementById("share-all").addEventListener("click", () => (shareBoxes().forEach((b) => (b.checked = true)), paintShareCount()));
 document.getElementById("share-none").addEventListener("click", () => (shareBoxes().forEach((b) => (b.checked = false)), paintShareCount()));
+// B135: Save writes a package when media or copies are ticked.
+function paintPackChoice() {
+  const pack = document.getElementById("share-media").checked || document.getElementById("share-copies").checked;
+  document.getElementById("share-save").textContent = pack ? "Save with Media…" : "Save File…";
+}
+for (const id of ["share-media", "share-copies"]) {
+  document.getElementById(id).addEventListener("change", () => {
+    paintPackChoice();
+    paintSharePreview();
+  });
+}
 // The file's choices (B108).
 const fileChoices = () => ({
+  media: document.getElementById("share-media").checked,
   note: document.getElementById("share-note").value,
   startHere: document.getElementById("share-start").value,
   timeline: document.getElementById("share-timeline").checked,
@@ -2960,9 +2977,8 @@ document.getElementById("share-save").addEventListener("click", async () => {
   const r = await api.trailShareSave(fileChoices());
   if (r.canceled) return;
   if (!r.ok) return (msg.textContent = r.error);
-  msg.textContent = r.copies
-    ? `Saved: ${r.name} · ${plural(r.cards, "card", "cards")}, ${plural(r.links, "link", "links")}, and ${plural(r.copies, "saved copy", "saved copies")} in the folder “${r.folder}”. Send the file and the folder together. `
-    : `Saved: ${r.name} · ${plural(r.cards, "card", "cards")}, ${plural(r.links, "link", "links")}. Send it with any app: Messages, email, Telegram, Discord or AirDrop. `;
+  const extra = [r.media ? plural(r.media, "file", "files") : "", r.copies ? plural(r.copies, "saved copy", "saved copies") : ""].filter(Boolean).join(" and ");
+  msg.textContent = `Saved: ${r.name} · ${plural(r.cards, "card", "cards")}, ${plural(r.links, "link", "links")}${extra ? `, with ${extra}` : ""}. Send it with any app: Messages, email, Telegram, Discord or AirDrop. `;
   const show = el("button", "link-btn", "Show in Folder");
   show.addEventListener("click", () => api.trailShowFile(r.file));
   msg.appendChild(show);
@@ -3939,7 +3955,8 @@ api?.onCommand?.((msg) => {
   else if (msg.cmd === "trail-changed") {
     refreshCanvasData();
     if (msg.remote || msg.named) refreshSideTrails(true); // B50: from another device; B128: a new trail named
-  } else if (msg.cmd === "sync-status") paintSync(msg);
+  } else if (msg.cmd === "phone-news") refreshPhoneNews(true);
+  else if (msg.cmd === "sync-status") paintSync(msg);
   else if (msg.cmd === "session-reloaded") api.researchGet?.().then((s) => s && adoptSession(s));
 });
 
@@ -4945,8 +4962,10 @@ function openSwitchMenu() {
     await refreshSideTrails(true);
     refreshTimeline(true);
   }, { mono: "+" });
-  // Phone handoff needs sync (B111, B50).
-  item("Continue from phone", "Needs sync", () => {}, { disabled: true, title: "Comes with sync (B111)" });
+  // B111: Continue from phone, when the phone added to a trail (by sync, B50).
+  const news = phoneNews[0];
+  if (news) item("Continue from phone", `${news.count} new`, () => continueFromPhone(news), { title: `${news.name}: ${news.count} new from your phone` });
+  else item("Continue from phone", "Nothing new", () => {}, { disabled: true, title: "Pages you read on your phone show here once it syncs (Settings → Sync)" });
   item("Open trail file…", keyLabel("mod+O"), () => {
     closeSwitchMenu();
     api.sharedChoose?.();
@@ -5219,6 +5238,22 @@ function paintTimeline() {
     head.className = "sb-tl-session";
     const when = new Date(sess.start || sess.items?.[0]?.at || Date.now());
     head.textContent = `${when.toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${sess.device || "This computer"}`;
+    // B111: a phone session's pages that aren't on the canvas, all at once.
+    const notPlaced = (sess.items || []).filter((x) => x.timelineOnly && x.url);
+    if (sess.device === "phone" && notPlaced.length && !sideTrails.find((t) => t.current)?.readonly) {
+      const all = document.createElement("button");
+      all.type = "button";
+      all.className = "link-btn sb-tl-putall";
+      all.textContent = "Put all on canvas";
+      all.title = `Put the ${notPlaced.length} pages from this phone session on the canvas`;
+      all.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        for (const x of [...notPlaced].reverse()) await api.trailPlace({ url: x.url });
+        refreshCanvasData();
+        refreshTimeline(true);
+      });
+      head.append(all);
+    }
     list.appendChild(head);
     for (const it of (sess.items || []).filter((x, i) => i < 12 || isFound(x))) {
       n++;
@@ -5271,11 +5306,54 @@ function paintTimeline() {
   document.getElementById("sb-timeline").hidden = n === 0;
 }
 
+// ---- Continue from phone (B111) ----
+// Trails the phone added to since this computer last continued them, newest
+// first, from main (trail:phone-news). The sidebar card shows the newest one
+// not hidden with Not now; the switcher menu always offers the newest.
+let phoneNews = [];
+let phoneNewsAt = 0;
+async function refreshPhoneNews(force = false) {
+  if (!api?.trailPhoneNews || (!force && Date.now() - phoneNewsAt < 3000)) return;
+  phoneNewsAt = Date.now();
+  try {
+    phoneNews = (await api.trailPhoneNews()) || [];
+  } catch {}
+  paintPhoneNews();
+}
+function paintPhoneNews() {
+  const box = document.getElementById("sb-phone");
+  const n = phoneNews.find((x) => !x.hidden);
+  box.hidden = !n;
+  if (!n) return;
+  box.dataset.trail = n.trail;
+  document.getElementById("sb-phone-time").textContent = new Date(n.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  document.getElementById("sb-phone-what").textContent = `${n.name} · ${n.count} new`;
+}
+async function continueFromPhone(n) {
+  if (!n) return;
+  closeSwitchMenu();
+  const r = await api.trailPhoneContinue(n.trail);
+  if (!r) return;
+  if (api.researchGet) adoptSession(await api.researchGet());
+  await refreshSideTrails(true);
+  await refreshTimeline(true);
+  await refreshPhoneNews(true);
+  if (canvasEl.hidden) await api.canvasShow?.();
+  else openCanvas();
+  if (r.card) setTimeout(() => trailCanvas?.select?.(r.card, { reveal: true }), 400);
+}
+document.getElementById("sb-phone-go").addEventListener("click", () => continueFromPhone(phoneNews.find((x) => x.trail === document.getElementById("sb-phone").dataset.trail)));
+document.getElementById("sb-phone-hide").addEventListener("click", async () => {
+  await api.trailPhoneHide(document.getElementById("sb-phone").dataset.trail);
+  refreshPhoneNews(true);
+});
+
 function paintSide(fetch = true) {
   if (!sidebarReady) return;
   if (fetch) {
     refreshSideTrails();
     refreshTimeline();
+    refreshPhoneNews();
   }
   // Switcher: the current trail's name and monogram.
   const s = typeof session !== "undefined" ? session : null;
