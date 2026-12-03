@@ -618,8 +618,12 @@ function parseArchiveLine(line) {
   if (rest.length) out.archive = rest.join(" · ");
   return Object.keys(out).length ? out : null;
 }
-function cardBody(c) {
+// B135: a file packed with the trail (a package), "media/<name>".
+const PACK_RE = /^media\/[A-Za-z0-9._-]+$/;
+const packLink = (word, file) => (PACK_RE.test(file || "") ? `[${word}](${file})` : "");
+function cardBody(c, packed = {}) {
   const out = [];
+  const pk = packed[c.id] || {};
   switch (c.kind) {
     case "page": {
       if (c.excerpt) out.push(oneLine(c.excerpt));
@@ -629,6 +633,8 @@ function cardBody(c) {
       if (via) out.push(`Reached: ${via}`);
       // B91: citation details, "Cite: article-journal · by Smith, Jane · 2024 · …"
       if (c.cite) out.push(Cite.citeLine(c.cite));
+      // B135: the page's picture, in the package.
+      if (packLink("page picture", pk.picture)) out.push(`Picture: ${packLink("page picture", pk.picture)}`);
       break;
     }
     case "video":
@@ -639,6 +645,7 @@ function cardBody(c) {
       out.push(c.fromText || `Captured from ${c.source || "a page"}${c.time ? ` · ${c.device || "desktop"} ${hhmm(c.time)}` : ""}`);
       // B134: where on the page it was taken, so the reader's NODE can draw it again.
       if (c.spot && spotLine(c.spot)) out.push(spotLine(c.spot));
+      if (packLink("screenshot", pk.file)) out.push(`File: ${packLink("screenshot", pk.file)}`);
       break;
     case "report":
       if (c.excerpt) out.push(oneLine(c.excerpt));
@@ -667,7 +674,8 @@ function cardBody(c) {
       if (c.url) out.push(`From [${mdText(hostOf(c.url) || c.url)}](${c.url})`);
       if (archiveLine(c.archive)) out.push(archiveLine(c.archive));
       if (c.spot && c.url && spotLine(c.spot)) out.push(spotLine(c.spot));
-      if (!c.src) out.push(c.spot && c.url ? "The file stayed on the sender's computer; NODE draws it again from the page." : "The file stayed on the sender's computer.");
+      if (packLink(MEDIA_WORD[c.media] || "Image", pk.file)) out.push(`File: ${packLink((MEDIA_WORD[c.media] || "Image").toLowerCase(), pk.file)}`);
+      else if (!c.src) out.push(c.spot && c.url ? "The file stayed on the sender's computer; NODE draws it again from the page." : "The file stayed on the sender's computer.");
       break;
     case "moment":
       // The captions shown during the moment, when the site had them.
@@ -698,6 +706,7 @@ const forFile = (c) => {
   const o = c.url ? { ...c, url: cleanUrl(c.url) || undefined } : { ...c };
   delete o.localFile; // B96: a file in the phone app's own folder
   delete o.live; // B134: this device's drawing of a screenshot
+  delete o.packed; // B135: a file that came in a package, on this device
   if (o.kind === "media") {
     delete o.lib;
     if (o.src) o.src = cleanUrl(o.src) || undefined;
@@ -732,7 +741,8 @@ function timelineLine(sess, byId) {
 // openTabs: [card ids] (none by default) }
 // copies (B87): { folder, include: [sha256] } — saved copies sent beside the
 // file, in that folder. Copies not sent are still listed, as kept by the sender.
-function toTrailMd(snap, { by = "", at = Date.now(), note, startHere, timeline = true, openTabs = [], copies = null } = {}) {
+// packed (B135): { [card id]: { file, picture } }, files in the package.
+function toTrailMd(snap, { by = "", at = Date.now(), note, startHere, timeline = true, openTabs = [], copies = null, packed = {} } = {}) {
   const t = snap.trail || {};
   const cards = (snap.cards || []).filter(sendable).map(forFile);
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -748,7 +758,7 @@ function toTrailMd(snap, { by = "", at = Date.now(), note, startHere, timeline =
   const sent = new Set(copies?.include || []);
   const copyLines = (c) =>
     (c.copies || []).map((x) => `Copy: ${x.atText || copyTime(x.at)} · SHA-256 ${x.sha256}${copies?.folder && sent.has(x.sha256) ? ` · [saved copy](${encodeURI(`${copies.folder}/${x.sha256}.mhtml`)})` : ""}`);
-  const block = (c) => L.push(cardHeading(c), layoutComment(c), ...cardBody(c), ...(c.kind === "page" ? copyLines(c) : []), "");
+  const block = (c) => L.push(cardHeading(c), layoutComment(c), ...cardBody(c, packed || {}), ...(c.kind === "page" ? copyLines(c) : []), "");
   const placed = new Set();
   for (const g of groups) {
     L.push(`## ${oneLine(g.label) || "New group"}`, `<!-- group:${g.id} at:${Math.round(g.x)},${Math.round(g.y)} size:${Math.round(g.w)}x${Math.round(g.h)}${g.resolved ? " resolved" : ""} -->`, "");
@@ -925,6 +935,12 @@ function readCard(raw) {
     c.url = link[2];
   }
   if (c.url && !/^https?:\/\//i.test(c.url)) delete c.url;
+  // B135: files packed with the trail ("File: [screenshot](media/…)",
+  // "Picture: [page picture](media/…)"). Only a package's opener uses them.
+  const fileRow = b.find((l) => /^File: \[[^\]]*\]\(media\/[A-Za-z0-9._-]+\)$/.test(l));
+  const picRow = b.find((l) => /^Picture: \[page picture\]\(media\/[A-Za-z0-9._-]+\)$/.test(l));
+  if (fileRow && (kind === "media" || kind === "capture")) c.packFile = fileRow.match(/\((media\/[^)]+)\)$/)[1];
+  if (picRow && kind === "page") c.packPicture = picRow.match(/\((media\/[^)]+)\)$/)[1];
   switch (kind) {
     case "page": {
       const kw = b.find((l) => /^Keywords:/.test(l));
@@ -939,7 +955,7 @@ function readCard(raw) {
         if (!m) continue;
         (c.copies = c.copies || []).push({ atText: m[1], sha256: m[2], ...(m[3] ? { file: decodeURI(m[3]) } : {}) });
       }
-      const ex = b.filter((l) => l !== kw && l !== reached && l !== citeRow && !copyRows.includes(l));
+      const ex = b.filter((l) => l !== kw && l !== reached && l !== citeRow && l !== picRow && !copyRows.includes(l));
       if (ex.length) c.excerpt = ex.join(" ");
       c.keywords = kw ? kw.replace(/^Keywords:\s*/, "").split(/,\s*/).filter(Boolean) : [];
       if (reached) {
