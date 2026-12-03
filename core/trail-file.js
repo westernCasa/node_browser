@@ -599,6 +599,25 @@ function lastReply(list) {
   return last;
 }
 
+// B96: "Archive: National Archives · Box 3 · Folder 12 · Page 4".
+function archiveLine(a) {
+  if (!a) return "";
+  const parts = [a.archive, a.box && `Box ${a.box}`, a.folder && `Folder ${a.folder}`, a.page && `Page ${a.page}`].filter(Boolean).map(oneLine);
+  return parts.length ? `Archive: ${parts.join(" · ")}` : "";
+}
+function parseArchiveLine(line) {
+  const m = /^Archive:\s*(.+)$/.exec(String(line || "").trim());
+  if (!m) return null;
+  const out = {};
+  const rest = [];
+  for (const p of m[1].split(" · ").map((x) => x.trim()).filter(Boolean)) {
+    const k = /^(Box|Folder|Page)\s+(.+)$/.exec(p);
+    if (k) out[k[1].toLowerCase()] = k[2];
+    else rest.push(p);
+  }
+  if (rest.length) out.archive = rest.join(" · ");
+  return Object.keys(out).length ? out : null;
+}
 function cardBody(c) {
   const out = [];
   switch (c.kind) {
@@ -646,6 +665,7 @@ function cardBody(c) {
       break;
     case "media":
       if (c.url) out.push(`From [${mdText(hostOf(c.url) || c.url)}](${c.url})`);
+      if (archiveLine(c.archive)) out.push(archiveLine(c.archive));
       if (c.spot && c.url && spotLine(c.spot)) out.push(spotLine(c.spot));
       if (!c.src) out.push(c.spot && c.url ? "The file stayed on the sender's computer; NODE draws it again from the page." : "The file stayed on the sender's computer.");
       break;
@@ -676,6 +696,7 @@ const sendable = (c) => !c.removed && !(c.url && isSensitiveUrl(c.url)) && !(["p
 // media card's file and Library id stay behind.
 const forFile = (c) => {
   const o = c.url ? { ...c, url: cleanUrl(c.url) || undefined } : { ...c };
+  delete o.localFile; // B96: a file in the phone app's own folder
   delete o.live; // B134: this device's drawing of a screenshot
   if (o.kind === "media") {
     delete o.lib;
@@ -1000,6 +1021,8 @@ function readCard(raw) {
       if (fu && /^https?:\/\//i.test(fu[1])) c.url = fu[1];
       const sp = parseSpotLine(b.find((l) => /^Spot: /.test(l)));
       if (sp && c.media === "screenshot" && c.url) c.spot = sp;
+      const ar = parseArchiveLine(b.find((l) => /^Archive: /.test(l)));
+      if (ar) c.archive = ar;
       break;
     }
   }

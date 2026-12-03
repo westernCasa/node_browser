@@ -1,13 +1,24 @@
 // A card's full preview (from the canvas, the timeline or Replay).
-import { Image, Text, View } from "react-native";
+import { useState } from "react";
+import { Image, Text, TextInput, View } from "react-native";
 import { colors, ui } from "../theme";
 import Button from "./Button";
 import Sheet from "./Sheet";
 
 const M = require("../trailModel");
 
+const ARCHIVE_FIELDS = [
+  ["archive", "Archive or library"],
+  ["box", "Box"],
+  ["folder", "Folder"],
+  ["page", "Page"],
+];
+const archiveText = (a) => (a ? [a.archive, a.box && `Box ${a.box}`, a.folder && `Folder ${a.folder}`, a.page && `Page ${a.page}`].filter(Boolean).join(" · ") : "");
+
 // extra: more content at the end (the canvas actions when editing).
-export default function CardPreview({ card, onClose, onOpenUrl, extra = null }) {
+// onArchive(card, fields) (B96): saves an offline item's archive details.
+export default function CardPreview({ card, onClose, onOpenUrl, extra = null, onArchive = null }) {
+  const [editing, setEditing] = useState(null);
   if (!card) return null;
   const f = M.cardFace(card);
   const replies = [];
@@ -18,7 +29,31 @@ export default function CardPreview({ card, onClose, onOpenUrl, extra = null }) 
       {card.shot && /^file:/.test(card.shot) ? (
         <Image source={{ uri: card.shot }} resizeMode="cover" style={{ width: "100%", aspectRatio: 3 / 4, maxHeight: 360, borderRadius: 8, marginBottom: 10, backgroundColor: colors.bg3 }} accessibilityLabel="Thumbnail of the page when it was captured" />
       ) : null}
+      {card.kind === "media" && card.media === "image" && /^file:/.test(card.localFile || "") ? (
+        <Image source={{ uri: card.localFile }} resizeMode="contain" style={{ width: "100%", height: 360, borderRadius: 8, marginBottom: 10, backgroundColor: colors.bg3 }} accessibilityLabel={card.title || "Photo or scan"} />
+      ) : null}
       {f.text ? <Text style={{ color: colors.text, fontSize: 15, lineHeight: 22 }}>{f.text}</Text> : null}
+      {/* B96: where an offline item's original is kept. */}
+      {card.kind === "media" && !editing ? (
+        <>
+          {card.archive ? <Text style={[ui.help, { marginTop: 6 }]}>{archiveText(card.archive)}</Text> : null}
+          {onArchive ? <Button label="Archive details" small onPress={() => setEditing({ ...(card.archive || {}) })} style={{ marginTop: 8, alignSelf: "flex-start" }} /> : null}
+        </>
+      ) : null}
+      {card.kind === "media" && editing ? (
+        <View style={{ marginTop: 6 }}>
+          {ARCHIVE_FIELDS.map(([k, label]) => (
+            <View key={k}>
+              <Text style={ui.kicker}>{label}</Text>
+              <TextInput style={ui.input} value={editing[k] || ""} onChangeText={(v) => setEditing((e) => ({ ...e, [k]: v }))} accessibilityLabel={label} maxLength={160} />
+            </View>
+          ))}
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+            <Button label="Save" onPress={() => (onArchive(card, editing), setEditing(null))} />
+            <Button label="Cancel" onPress={() => setEditing(null)} />
+          </View>
+        </View>
+      ) : null}
       {card.kind === "capture" && card.fromText ? <Text style={[ui.help, { marginTop: 6 }]}>{card.fromText}{card.tz ? ` (${card.tz})` : ""}</Text> : null}
       {card.kind === "report" && card.text && card.text !== f.text ? <Text style={{ color: colors.text, marginTop: 8, lineHeight: 21 }}>{card.text}</Text> : null}
       {card.keywords?.length ? (

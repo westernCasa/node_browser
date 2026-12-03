@@ -17,6 +17,7 @@ import TrailCanvas from "./TrailCanvas";
 import CanvasEditor from "./CanvasEditor";
 import ReplayPanel from "./ReplayPanel";
 import CardPreview from "./CardPreview";
+import OfflineItemSheet from "./OfflineItemSheet";
 import ShareTrailSheet, { shareTrailFile } from "./ShareTrailSheet";
 
 const M = require("../trailModel");
@@ -31,6 +32,7 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
   const [card, setCard] = useState(null);
   const [menu, setMenu] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [offline, setOffline] = useState(false); // B96
   const [step, setStep] = useState(0);
   const [query, setQuery] = useState("");
   const [displayName, setDisplayName] = useState(() => readProfile(services.storage).displayName || "");
@@ -156,6 +158,8 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
             </Text>
           </View>
         </Pressable>
+        {/* B96: a photo, scan or recording from an archive or library. */}
+        {!readonly ? <Button label="Add item" a11yLabel="Add a photo, scan or recording to this trail" small onPress={() => setOffline(true)} /> : null}
         <Button label="Share" a11yLabel={readonly ? "Share this file" : "Share this trail as a file"} small onPress={() => (readonly ? openOnDesktop() : setSharing(true))} />
       </View>
 
@@ -242,8 +246,27 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
           button browses, the trail's name opens the trail list, and Open file
           is in that list. */}
 
+      <OfflineItemSheet
+        visible={offline}
+        onClose={() => setOffline(false)}
+        onSave={(item) => {
+          const out = editor.addOffline(item);
+          setNote(out ? `“${item.title}” is in the trail.` : "Couldn't add this item.");
+          bump();
+          return Boolean(out);
+        }}
+      />
       <CardPreview
         card={card}
+        onArchive={
+          readonly
+            ? null
+            : (c, fields) => {
+                editor.setArchive(c.id, fields);
+                bump();
+                setCard({ ...c, archive: fields });
+              }
+        }
         onClose={() => setCard(null)}
         onOpenUrl={(url, spot) => {
           setCard(null);

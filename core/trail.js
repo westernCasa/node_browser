@@ -121,6 +121,19 @@ function blankTrail(name, at = Date.now()) {
     research: { pins: [], opened: [], dismissed: [], reports: [], captures: [], shareLog: [], agent: [], sharedId: "", extra: [], tags: [] },
   };
 }
+// B96: where an offline item (a photo, scan or recording of a document) is
+// kept: the archive or library, box, folder and page. Short strings; empty
+// ones are left out. null when nothing is given.
+const ARCHIVE_FIELDS = ["archive", "box", "folder", "page"];
+function cleanArchive(a) {
+  if (!a || typeof a !== "object") return null;
+  const out = {};
+  for (const k of ARCHIVE_FIELDS) {
+    const v = typeof a[k] === "string" || typeof a[k] === "number" ? String(a[k]).replace(/\s+/g, " ").trim().slice(0, 160) : "";
+    if (v) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
 const blankView = () => ({ x: 0, y: 0, z: 1, openTabs: [], mosaic: [], selected: null });
 
 class TrailStore {
@@ -632,13 +645,16 @@ class TrailStore {
   // shared file links to it). url: the page it was saved from: the card goes
   // next to that page's card, with a "captured from" line. The same Library
   // item is one card; putting it on again brings it back.
-  mediaCard(id, { lib = "", media, title = "", src = "", url = "", spot, near, x, y, at = this.now() } = {}) {
+  // localFile (B96): a file in the phone app's own folder (file://…), for
+  // photos, scans and recordings added on the phone. archive: cleanArchive.
+  mediaCard(id, { lib = "", media, title = "", src = "", url = "", spot, near, x, y, at = this.now(), localFile = "", archive } = {}) {
     const d = this.get(id);
     if (!d || d.trail.readonly || !MEDIA_KINDS.has(media)) return null;
     if (url && isSensitiveUrl(url)) url = "";
     if (src && (isSensitiveUrl(src) || !/^https?:/i.test(src))) src = "";
-    if (!lib && !src) return null;
-    const have = d.cards.find((c) => c.kind === "media" && ((lib && c.lib === lib) || (!lib && src && c.src === src)));
+    if (localFile && !/^file:\/\/\S+$/.test(localFile)) localFile = "";
+    if (!lib && !src && !localFile) return null;
+    const have = d.cards.find((c) => c.kind === "media" && ((lib && c.lib === lib) || (!lib && src && c.src === src) || (!lib && !src && localFile && c.localFile === localFile)));
     if (have && !have.removed) return have;
     if (have) return this.restoreCard(id, have.id, { at, x, y });
     const [w, h] = MEDIA_SIZE[media];
@@ -657,9 +673,23 @@ class TrailStore {
     // B134: a screenshot's spot (where on the page it was taken) travels with
     // the card, so another device can draw it again from the page.
     const where = media === "screenshot" && url ? cleanSpot(spot) : null;
-    const card = this.addCard(id, { kind: "media", media, title: name, lib: lib || undefined, src: src || undefined, url: url || undefined, ...(where ? { spot: where } : {}), placedAt: at, w, h, x: pos.x, y: pos.y }, { at, event: "captured", data: { media, url, src } });
+    const place = cleanArchive(archive);
+    const card = this.addCard(id, { kind: "media", media, title: name, lib: lib || undefined, src: src || undefined, url: url || undefined, localFile: localFile || undefined, ...(where ? { spot: where } : {}), ...(place ? { archive: place } : {}), placedAt: at, w, h, x: pos.x, y: pos.y }, { at, event: "captured", data: { media, url, src } });
     if (card && source && !source.removed) this.link(id, source.id, card.id, { kind: "auto", label: "captured from", at });
     return card;
+  }
+  // B96: an offline item's archive, box, folder and page, on a media card.
+  // Not an event (like a title edit). Returns the card's archive (null when
+  // cleared), or undefined when it can't be set.
+  setArchive(id, cardId, fields) {
+    const d = this.get(id);
+    const c = d?.cards.find((x) => x.id === cardId);
+    if (!c || d.trail.readonly || c.kind !== "media") return undefined;
+    const a = cleanArchive(fields);
+    if (a) c.archive = a;
+    else delete c.archive;
+    this.save(id);
+    return a;
   }
   // ---- saved copies (B87) ----
   // A copy of a page card's page, saved on this computer (main.js keeps the
@@ -1399,4 +1429,4 @@ function sessionStorageOver(store) {
   };
 }
 
-module.exports = { trailNameFrom, TrailStore, migrateSessions, sessionStorageOver, monogram, hashId, mediaKindOf, SIZE, MEDIA_KINDS, MEDIA_SIZE, ENGAGED_MS, SESSION_GAP_MS, EVENT_TYPES, CARD_KINDS, LINE_KINDS };
+module.exports = { cleanArchive, ARCHIVE_FIELDS, trailNameFrom, TrailStore, migrateSessions, sessionStorageOver, monogram, hashId, mediaKindOf, SIZE, MEDIA_KINDS, MEDIA_SIZE, ENGAGED_MS, SESSION_GAP_MS, EVENT_TYPES, CARD_KINDS, LINE_KINDS };
