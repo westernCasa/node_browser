@@ -323,6 +323,9 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
 - **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
 
+## Searched, nothing found (B85)
+
+- `ResearchStore.nothingFound(thread, { parentId, query, where, by })` adds a reply with `kind: "nothing"`, `query`, `where` (optional) and the text `Searched “<query>” on <where>: nothing found`. Main: `threads:nothing`. The thread's Nothing Found… fills in the query and the search engine from the current tab when it is a results page (`NodeProvenance.searchQuery`). The reply shows marked "Searched, nothing found". Trail files and sync carry it as a reply (its text says what it is).
 ## Continue from phone (B111)
 
 - **Core:** `TrailStore.phoneNews(id)` counts phone events (`device: "phone"`, synced by B50) since this computer last continued the trail: pages opened (each address once), captures, questions, notes and reports, never sign-in pages. It returns the trail, its name, the count, the last time, and the card the phone was last on. `phoneNewsAll()` lists trails with news, newest first. `markPhone(id, "seen" | "hidden")` keeps `phoneSeen` / `phoneHidden` in `view.json` (per computer, not synced). Before the first look only the last 24 hours count, so pairing doesn't flood the card with old history. Read-only trails have none.

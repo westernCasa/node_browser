@@ -88,6 +88,16 @@ const threadsNow = (ui) => ui.evaluate(async () => (await window.scout.researchG
   await sleep(600);
   check("reopen", (await threadsNow(ui))[0].status === "open");
 
+  // B85: Searched, nothing found.
+  await ui.locator(".thread-actions .chip", { hasText: "Nothing Found…" }).click();
+  await ui.locator(".thread-actions .inline-form input").fill("starter dormant below 20C");
+  await ui.keyboard.press("Enter");
+  await sleep(600);
+  list = await threadsNow(ui);
+  const nothing = list[0].replies.at(-1);
+  check("Nothing Found records the search as a reply of its own kind", nothing?.kind === "nothing" && nothing.query === "starter dormant below 20C" && nothing.text === "Searched “starter dormant below 20C”: nothing found" && nothing.by === "Sven", JSON.stringify(nothing));
+  check("it shows marked Searched, nothing found", /Searched, nothing found/i.test(await ui.locator(".thread .reply.nothing .reply-head").first().textContent()));
+
   // A keyword shared by two pages is offered as a thread.
   const offer = ui.locator("#thread-suggest .link-btn", { hasText: "hydration" });
   check("a recurring keyword is offered as a thread", (await offer.count()) === 1);

@@ -2600,10 +2600,12 @@ function inlineForm({ placeholder, button, multiline = true, value = "", onSubmi
 }
 
 function replyNode(thread, r, depth) {
-  const li = el("li", "reply");
+  const li = el("li", r.kind === "nothing" ? "reply nothing" : "reply");
   li.dataset.id = r.id;
   const head = el("div", "reply-head");
   head.append(el("b", "", r.by || "Someone"), el("span", "when", ` · ${whenShort(r.at)}`));
+  // B85: a search that found nothing, marked so nobody runs it again.
+  if (r.kind === "nothing") head.append(el("span", "reply-kind", "Searched, nothing found"));
   const body = el("div", "reply-text", r.text);
   const actions = el("div", "reply-actions");
   if (depth < 8) {
@@ -2677,6 +2679,22 @@ function threadNode(t) {
     actions.appendChild(form);
   };
   add("Reply", () => formHere(inlineForm({ placeholder: "Write a reply", button: "Post", onSubmit: (text) => text && withName(async () => threadsChanged(await api.threadReply(t.id, "", text))) })));
+  // B85: record a search that found nothing. The current tab's search (if it
+  // is a results page) fills it in.
+  add("Nothing Found…", () => {
+    const url = currentTabUrl();
+    const q = (window.NodeProvenance && NodeProvenance.searchQuery(url)) || "";
+    const engine = q ? (NodeProvenance.hostOf(url) || "").replace(/^(search|www)\./, "") : "";
+    formHere(
+      inlineForm({
+        placeholder: "What you searched",
+        button: "Record",
+        multiline: false,
+        value: q,
+        onSubmit: (text) => text && withName(async () => threadsChanged(await api.threadNothing(t.id, { query: text, where: text === q ? engine : "" }))),
+      }),
+    );
+  }, "Record a search that found nothing, so nobody runs it again");
   const here = currentTabUrl();
   if (here && /^https?:/i.test(here) && !(t.pages || []).includes(here)) add("Add This Page", async () => threadsChanged(await api.threadEdit(t.id, { pages: [...(t.pages || []), here] })), "Link the page in the current tab to this thread");
   if (t.status === "open")

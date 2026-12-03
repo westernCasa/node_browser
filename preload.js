@@ -92,6 +92,7 @@ contextBridge.exposeInMainWorld("scout", {
   surveyCardAnswer: (act) => ipcRenderer.invoke("survey:card-answer", act),
   threadAdd: (d) => ipcRenderer.invoke("threads:add", d),
   threadReply: (threadId, parentId, text) => ipcRenderer.invoke("threads:reply", threadId, parentId, text),
+  threadNothing: (threadId, d) => ipcRenderer.invoke("threads:nothing", threadId, d),
   threadResolve: (id, conclusion) => ipcRenderer.invoke("threads:resolve", id, conclusion),
   threadReopen: (id) => ipcRenderer.invoke("threads:reopen", id),
   threadEdit: (id, d) => ipcRenderer.invoke("threads:edit", id, d),

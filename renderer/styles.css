@@ -1366,6 +1366,9 @@ body.side #canvas { grid-column: 2; grid-row: 1; border: 1px solid var(--line); 
 #canvas .cv-card:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 #canvas .cv-card-head { display: flex; align-items: center; gap: 8px; min-height: 16px; flex: none; }
 #canvas .cv-card-kind { flex: 1; min-width: 0; font: 11.5px/16px var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* B85: a search that found nothing. */
+.reply.nothing > .reply-text { color: var(--ink-muted); }
+.reply-kind { margin-left: 6px; padding: 0 5px; border: 1px solid var(--line); border-radius: 2px; font: 10px/16px var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); }
 /* Continue from phone (B111): a card at the top of the sidebar's lists. */
 .sb-phone { margin: 6px 8px; padding: 8px 10px; border: 1px solid var(--line); border-left: 2px solid var(--accent); border-radius: 4px; background: var(--surface); }
 .sb-phone-head { display: flex; align-items: baseline; gap: 6px; }
