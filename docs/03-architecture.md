@@ -323,6 +323,10 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
 - **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
 
+## Searched, nothing found (B85)
+
+- `ResearchStore.nothingFound(thread, { parentId, query, where, by })` adds a reply with `kind: "nothing"`, `query`, `where` (optional) and the text `Searched “<query>” on <where>: nothing found`. Main: `threads:nothing`. The thread's Nothing Found… fills in the query and the search engine from the current tab when it is a results page (`NodeProvenance.searchQuery`). The reply shows marked "Searched, nothing found". Trail files and sync carry it as a reply (its text says what it is).
+
 ## Site icons (B147)
 
 - **Core:** `core/site-icons.js` (no Electron or DOM imports). `SiteIcons(storage, { svg })` keeps, per site (`iconHost`: lower case, no `www.`, http(s) only, never sign-in pages), the first usable icon address its pages named, in `site-icons.json` (at most 2,000 sites, oldest dropped). `iconFor(url)` gives that address, else `<origin>/favicon.ico`. `sniffImage` accepts PNG, ICO, GIF, JPEG, WebP and SVG up to 200 KB; anything else (an error page) is not an icon. `iconLetter` is the fallback letter.

@@ -4775,6 +4775,7 @@ ipcMain.handle("research:dismiss", (_e, url) => research.dismiss(url));
 const authorName = () => loadSettings().displayName || "";
 ipcMain.handle("threads:add", (_e, d = {}) => research.addThread({ ...d, by: authorName() }) && research.snapshot());
 ipcMain.handle("threads:reply", (_e, threadId, parentId, text) => research.reply(String(threadId), { parentId: String(parentId || ""), text, by: authorName() }) && research.snapshot());
+ipcMain.handle("threads:nothing", (_e, threadId, d = {}) => research.nothingFound(String(threadId), { parentId: String(d.parentId || ""), query: d.query, where: d.where, by: authorName() }) && research.snapshot());
 ipcMain.handle("threads:resolve", (_e, id, conclusion) => research.resolveThread(String(id), conclusion) && research.snapshot());
 ipcMain.handle("threads:reopen", (_e, id) => research.reopenThread(String(id)) && research.snapshot());
 ipcMain.handle("threads:edit", (_e, id, d = {}) => research.editThread(String(id), d) && research.snapshot());
