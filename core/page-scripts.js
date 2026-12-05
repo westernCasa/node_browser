@@ -359,8 +359,20 @@ function readableTextScript(maxChars = 20000) {
   return `(() => {
     const root = document.querySelector("article") || document.querySelector("main, [role=main]") || document.body;
     const copy = root ? root.cloneNode(true) : document.createElement("div");
-    copy.querySelectorAll("nav, footer, aside, header nav, script, style, noscript, form, iframe, svg, [role=navigation], [aria-hidden=true], .navbox, .reflist, .mw-editsection").forEach((n) => n.remove());
-    const text = (copy.innerText || copy.textContent || "").replace(/\\n{3,}/g, "\\n\\n").trim().slice(0, ${Number(maxChars) || 20000});
+    copy.querySelectorAll("nav, footer, aside, header nav, script, style, noscript, form, iframe, svg, img, picture, video, audio, [role=navigation], [aria-hidden=true], .navbox, .reflist, .mw-editsection").forEach((n) => n.remove());
+    // innerText keeps line breaks only for laid-out elements, so the copy is
+    // laid out off screen for a moment (B95: line-by-line comparison).
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;left:-100000px;top:0;width:1000px;opacity:0;pointer-events:none;contain:strict;height:1px;overflow:hidden";
+    box.append(copy);
+    (document.body || document.documentElement).append(box);
+    let raw = "";
+    try {
+      raw = copy.innerText || copy.textContent || "";
+    } finally {
+      box.remove();
+    }
+    const text = raw.replace(/\\n{3,}/g, "\\n\\n").trim().slice(0, ${Number(maxChars) || 20000});
     return { url: location.href, title: document.title || "", text, selection: String(window.getSelection ? window.getSelection() : "").slice(0, 1500) };
   })()`;
 }

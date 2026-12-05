@@ -4141,6 +4141,11 @@ async function openCanvas({ focus = false, select = "" } = {}) {
     ask: (q) => askAboutTrail(q),
     // B87: saved copies.
     copySave: (id) => api.trailCopySave(id),
+    watch: async (id, on) => {
+      await api.trailWatch(id, on);
+      refreshCanvasData();
+    },
+    watchCompare: (id) => openWatchCompare(id),
     copyOpen: (sha) => api.trailCopyOpen(sha),
     // B88: moment cards.
     momentPlay: (id) => api.trailMomentPlay(id),
@@ -5231,6 +5236,44 @@ document.addEventListener("pointerdown", (e) => {
     start = null;
   });
 })();
+
+// ---- Compare a watched page with its saved copy (B95) ----
+async function openWatchCompare(cardId) {
+  const d = await api.trailWatchDiff(cardId);
+  document.getElementById("watch-compare")?.remove();
+  const box = document.createElement("div");
+  box.id = "watch-compare";
+  box.className = "watch-compare";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-label", "Compare with your saved copy");
+  const close = () => box.remove();
+  const head = el("div", "wc-head");
+  const day = (t) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  head.append(el("div", "wc-title", d ? d.title : "Nothing to compare"), el("div", "wc-meta", d ? `Your copy of ${day(d.copyAt)} → the page on ${day(d.at)} · ${d.added} added, ${d.removed} removed` : "Check the page again, then compare."));
+  const rows = el("div", "wc-rows");
+  for (const r of d?.rows || []) {
+    const row = el("div", `wc-row ${r.op === "+" ? "add" : r.op === "-" ? "del" : r.op === "…" ? "gap" : "same"}`);
+    row.append(el("span", "wc-op", r.op === "=" ? "" : r.op), el("span", "wc-text", r.text));
+    rows.append(row);
+  }
+  const acts = el("div", "wc-actions");
+  const save = el("button", "chip", "Save a New Copy");
+  save.title = "Keep the page as it is now; later checks compare with this copy";
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    await api.trailCopySave(cardId);
+    refreshCanvasData();
+    close();
+  });
+  const shut = el("button", "chip ghost", "Close");
+  shut.addEventListener("click", close);
+  if (d) acts.append(save);
+  acts.append(shut);
+  box.append(head, rows, acts);
+  box.addEventListener("keydown", (e) => e.key === "Escape" && close());
+  document.body.append(box);
+  shut.focus();
+}
 
 // ---- Timeline: the trail's sessions, newest first ----
 // B90: each entry's reason (To read, Reference, Reminder), set from its …

@@ -687,6 +687,8 @@ class TrailStore {
     if (have) return have; // the page has not changed since that copy
     const copy = { at, sha256, bytes: Math.max(0, Math.round(Number(bytes) || 0)) };
     c.copies.push(copy);
+    // B95: a watched page compares with its newest copy from now on.
+    if (c.watch?.on) c.watch = { on: true, at, state: "same", added: 0, removed: 0, copy: sha256 };
     this.event(id, { type: "copied", card: c.id, at, data: { url, sha256 } });
     this.save(id);
     return copy;
@@ -704,6 +706,27 @@ class TrailStore {
     d.trail.keepCopies = Boolean(on);
     this.save(id);
     return d.trail.keepCopies;
+  }
+  // ---- watching a saved page (B95) ----
+  // card.watch: { on, at (last check), state: "same" | "changed" | "gone",
+  // added, removed, copy (the SHA-256 it was compared with) }. On page cards
+  // with a saved copy. Synced (B50); the page's text from the check stays on
+  // the computer that checked. Not events: NODE did the checking.
+  setWatch(id, cardId, on) {
+    const d = this.get(id);
+    const c = d?.cards.find((x) => x.id === cardId);
+    if (!c || d.trail.readonly || c.kind !== "page" || !c.copies?.length) return null;
+    c.watch = on ? { ...(c.watch || {}), on: true } : { on: false };
+    this.save(id);
+    return c.watch;
+  }
+  watchResult(id, cardId, result = {}) {
+    const d = this.get(id);
+    const c = d?.cards.find((x) => x.id === cardId);
+    if (!c?.watch?.on || !["same", "changed", "gone"].includes(result.state)) return null;
+    c.watch = { on: true, at: Number(result.at) || this.now(), state: result.state, added: result.added | 0, removed: result.removed | 0, copy: String(result.copy || "") };
+    this.save(id);
+    return c.watch;
   }
   // ---- citation details (B91) ----
   // What a page card's page says about itself (core/citations.js fromMeta):

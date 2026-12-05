@@ -4,6 +4,7 @@ Newest first. Commit hashes refer to the git history inside the delivered zip fi
 
 | Date | Commit | Change |
 | --- | --- | --- |
+| 2026-12-03 | (PR #134) | **Watch a saved page (B95).** A page card with a saved copy has Watch. Once a day while NODE is open, NODE loads the page again (logged out) and compares its text with your copy. The card says "Unchanged · checked 3 Dec" or "Changed since your copy · +3 −1"; click it to Compare, which lists the lines added and removed, with Save a New Copy. Page text NODE reads now keeps its line breaks. Tests: `watch-demo` (4), `67-watch` |
 | 2026-12-03 | (PR #133) | **Review states on threads (B93).** Each thread shows how well it is backed: Draft (no page linked), Sourced (a page is linked) or Verified (a linked page has a saved copy). NODE works it out from the thread's pages, so there is nothing to set. It shows in the Trail panel and on the question's card, and goes in trail files. Tests: `threads-demo`, `37-threads`, `53-saved-copies` |
 | 2026-12-03 | (PR #132) | **Two more link labels (B94).** A link you draw on the canvas can now also be labelled Samples (one page is an example of the other) or Same source as (both come from the same place), on the desktop and the phone. They go in trail files like the others. Tests: `trail-demo`, `43-canvas-tools` |
 | 2026-12-03 | (PR #131) | **Backlog: B84 closed.** A trail's history (who added what, and when) is covered by Replay; no separate list (Sven). Docs only |
