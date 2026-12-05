@@ -456,4 +456,19 @@ const session = (id, extra) => ({
   assert.strictEqual(store.events(id).filter((e) => e.type === "renamed").length, 4, "one renamed event per real rename");
   ok("a rename sticks; an older session view can't put an old name back");
 }
+{
+  // B94: two more link labels, through the trail file and back.
+  const TF = require("../core/trail-file");
+  const store = new TrailStore(memoryStorage(), { now: () => Date.parse("2026-12-03T10:00:00Z") });
+  const id = store.current().trail.id;
+  const a = store.placePage(id, "https://example.com/a", { title: "A" });
+  const b = store.placePage(id, "https://example.com/b", { title: "B" });
+  const c = store.placePage(id, "https://example.com/c", { title: "C" });
+  const l1 = store.link(id, a.id, b.id, { kind: "you", label: "samples" });
+  const l2 = store.link(id, a.id, c.id, { kind: "you", label: "same source as" });
+  assert.ok(l1.label === "samples" && l2.label === "same source as");
+  const back = TF.parseTrailMd(TF.toTrailMd(store.get(id), { by: "Ada" }));
+  assert.deepStrictEqual(back.lines.filter((l) => l.kind === "you").map((l) => l.label).sort(), ["same source as", "samples"]);
+  ok("links can be labelled samples and same source as, and keep it in trail files");
+}
 console.log(`\n${n} checks passed (ENGAGED_MS ${ENGAGED_MS})`);

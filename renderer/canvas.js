@@ -132,9 +132,11 @@
     ["contradicts", "Contradicts"],
     ["answers", "Answers"],
     ["raises", "Raises"],
+    ["samples", "Samples"], // B94
+    ["same source as", "Same source as"],
     ["", "No label"],
   ];
-  const LABEL_TEXT = { supports: "Supports", contradicts: "Contradicts", answers: "Answers", raises: "Raises" };
+  const LABEL_TEXT = { supports: "Supports", contradicts: "Contradicts", answers: "Answers", raises: "Raises", samples: "Samples", "same source as": "Same source as" };
   const looksLikeAddress = (q) => /^[a-z][a-z0-9+.-]*:\/\//i.test(q) || /^(localhost|[\w-]+(\.[\w-]+)+)(:\d+)?(\/\S*)?$/i.test(q);
   // "41:12" and back, for moments (B88).
   const clockText = (t) => {
@@ -1294,7 +1296,7 @@
       m.remove();
       return true;
     }
-    // The label menu on a drawn line: supports, contradicts, answers, raises,
+    // The label menu on a drawn line: supports, contradicts, answers, raises, samples, same source as,
     // No label, Remove link.
     openLabelMenu(lineId) {
       this.closeMenu();
