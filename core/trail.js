@@ -29,7 +29,9 @@ const ENGAGED_MS = 20 * 1000; // the 20-second rule (doc 23); a starting guess
 const EVENT_TYPES = new Set(["opened", "bounced", "captured", "asked", "reported", "noted", "placed", "removed", "linked", "unlinked", "grouped", "renamed", "resolved", "moved", "edited", "copied"]);
 const CARD_KINDS = new Set(["page", "video", "capture", "report", "question", "note", "voice", "search", "media", "moment"]);
 const LINE_KINDS = new Set(["nav", "auto", "you", "suggested"]);
-const LINE_LABELS = new Set(["", "supports", "contradicts", "answers", "raises"]);
+// B94: "samples" (one page is a sample or example of the other) and
+// "same source as" (both come from the same source).
+const LINE_LABELS = new Set(["", "supports", "contradicts", "answers", "raises", "samples", "same source as"]);
 // Card sizes at 100% zoom, by kind (handoff: cards 240-260 px wide).
 const SIZE = {
   page: [260, 200],
