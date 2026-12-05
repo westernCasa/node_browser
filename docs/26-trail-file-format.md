@@ -38,7 +38,7 @@ Status: draft, Nov 5 2026 (media cards added the same day, B114). Replaces the v
 | video | `### [Title](url) · video` | `Saved at 4:12 of 12:04` |
 | capture | `### > quoted line` | `Captured from <source> · <device time>` |
 | report | `### Report: title` | summary, then `AI-assisted · N sources` |
-| question | `### ? Question` | `Status: open · N replies`, then the latest reply |
+| question | `### ? Question` | `Status: open · N replies`, ending `· sourced` or `· verified` when it has those (B93), then the latest reply |
 | note | `### Note` | text, then `— author · date` |
 | voice | `### Voice note · 0:22` | transcript |
 | media, image from the web | `### ![Title](image address)` | `From [site](page address)` |
@@ -81,7 +81,7 @@ A page card can end with `Reached: <how>`, and a timeline-only item with `(timel
 | --- | --- | --- |
 | nav | grey line with arrow | opened from |
 | auto | grey dotted line | captured from, report on |
-| you | white line with end dots | drawn · user's label |
+| you | white line with end dots | drawn · user's label (supports, contradicts, answers, raises, samples, same source as; B94 added the last two) |
 
 Suggested lines are not saved. They are NODE's guesses, not the sender's work.
 

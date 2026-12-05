@@ -132,9 +132,11 @@
     ["contradicts", "Contradicts"],
     ["answers", "Answers"],
     ["raises", "Raises"],
+    ["samples", "Samples"], // B94
+    ["same source as", "Same source as"],
     ["", "No label"],
   ];
-  const LABEL_TEXT = { supports: "Supports", contradicts: "Contradicts", answers: "Answers", raises: "Raises" };
+  const LABEL_TEXT = { supports: "Supports", contradicts: "Contradicts", answers: "Answers", raises: "Raises", samples: "Samples", "same source as": "Same source as" };
   const looksLikeAddress = (q) => /^[a-z][a-z0-9+.-]*:\/\//i.test(q) || /^(localhost|[\w-]+(\.[\w-]+)+)(:\d+)?(\/\S*)?$/i.test(q);
   // "41:12" and back, for moments (B88).
   const clockText = (t) => {
@@ -1008,6 +1010,7 @@
       if (c.kind === "media" && c.url) label.push(hostOf(c.url));
       if (c.kind === "page" || c.kind === "video" || c.kind === "moment") label.push(hostOf(c.url));
       if (c.kind === "capture" && c.source) label.push(c.source);
+      if (c.kind === "question" && (c.review === "sourced" || c.review === "verified")) label.push(c.review === "verified" ? "Verified" : "Sourced"); // B93
       if (c.mark) label.push({ read: "To read", reference: "Reference", reminder: "Reminder" }[c.mark] || ""); // B90
       if (c.kind === "question") {
         const n = (c.replies || []).length;
@@ -1318,7 +1321,7 @@
       m.remove();
       return true;
     }
-    // The label menu on a drawn line: supports, contradicts, answers, raises,
+    // The label menu on a drawn line: supports, contradicts, answers, raises, samples, same source as,
     // No label, Remove link.
     openLabelMenu(lineId) {
       this.closeMenu();

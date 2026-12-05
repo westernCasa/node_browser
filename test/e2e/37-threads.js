@@ -67,9 +67,11 @@ const threadsNow = (ui) => ui.evaluate(async () => (await window.scout.researchG
   check("the thread line counts every reply", /2 replies/.test(await ui.locator(".thread .thread-meta").first().textContent()));
 
   // The page in the current tab, tags, resolve and reopen.
+  check("a thread with no page is a Draft (B93)", (await ui.locator(".thread .thread-review").first().textContent()) === "Draft" && list[0].review === "draft");
   await ui.locator(".thread-actions .chip", { hasText: "Add This Page" }).click();
   await sleep(600);
   list = await threadsNow(ui);
+  check("linking a page makes it Sourced", list[0].review === "sourced" && (await ui.locator(".thread .thread-review").first().textContent()) === "Sourced", list[0].review);
   check("Add This Page links the current tab's page", list[0].pages.some((u) => /other\.html\?n=page/.test(u)), JSON.stringify(list[0].pages));
   await ui.locator(".thread-actions .chip", { hasText: "Tags…" }).click();
   await ui.locator(".thread-actions .inline-form input").fill("temperature, #methods");
