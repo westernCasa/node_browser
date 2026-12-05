@@ -39,6 +39,25 @@ assert.strictEqual(store.nothingFound(t.id, { query: "   " }), null);
 assert.strictEqual(store.nothingFound("nope", { query: "x" }), null);
 assert.strictEqual(store.nothingFound(t.id, { query: "rye", parentId: t.replies[0].id }).text, "Searched “rye”: nothing found");
 ok("Searched, nothing found: a reply that records the search");
+// B93: review states from a thread's pages.
+{
+  const { reviewOf } = require("../core/trail");
+  const cards = [{ url: "https://example.com/a" }, { url: "https://example.com/b", copies: [{ sha256: "x".repeat(64) }] }];
+  assert.strictEqual(reviewOf([], cards), "draft");
+  assert.strictEqual(reviewOf(["https://example.com/a"], cards), "sourced");
+  assert.strictEqual(reviewOf(["https://example.com/a", "https://example.com/b"], cards), "verified");
+  assert.strictEqual(reviewOf(["https://example.com/new"], cards), "sourced", "a page with no card yet still sources it");
+  const { TrailStore } = require("../core/trail");
+  const TF = require("../core/trail-file");
+  const st = new TrailStore(require("../core/storage").memoryStorage());
+  const tid = st.current().trail.id;
+  st.placePage(tid, "https://example.com/a", { title: "A" });
+  st.questionCard(tid, { id: "t1", title: "Why?", pages: ["https://example.com/a"], replies: [] });
+  const md = TF.toTrailMd(st.snapshot(tid), { by: "Ada" });
+  assert.ok(md.includes("Status: open · sourced"), md);
+  assert.strictEqual(TF.parseTrailMd(md).cards.find((c) => c.id === "t1").review, "sourced");
+  ok("review states: draft, sourced (a linked page), verified (a saved copy); trail files carry them");
+}
 
 const sug = store.threadSuggestions().map((k) => k.term);
 assert.ok(!sug.includes("temperature"), JSON.stringify(sug));

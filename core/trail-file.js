@@ -634,7 +634,8 @@ function cardBody(c, packed = {}) {
       break;
     case "question": {
       const n = countReplies(c.replies);
-      out.push(c.statusText || `Status: ${c.status === "resolved" ? "resolved" : "open"}${c.status !== "resolved" && (n || c.replyCount) ? ` · ${n || c.replyCount} ${(n || c.replyCount) === 1 ? "reply" : "replies"}` : ""}`);
+      // B93: "· sourced" or "· verified" at the end (a draft says nothing).
+      out.push(c.statusText || `Status: ${c.status === "resolved" ? "resolved" : "open"}${c.status !== "resolved" && (n || c.replyCount) ? ` · ${n || c.replyCount} ${(n || c.replyCount) === 1 ? "reply" : "replies"}` : ""}${c.review === "sourced" || c.review === "verified" ? ` · ${c.review}` : ""}`);
       if (c.latestText) out.push(`- ${c.latestText}`);
       else if (c.status === "resolved" && c.conclusion) out.push(`- Conclusion: ${oneLine(c.conclusion)}`);
       else {
@@ -977,6 +978,7 @@ function readCard(raw) {
       const st = b.find((l) => /^Status:/.test(l)) || "Status: open";
       c.statusText = st;
       c.status = /resolved/i.test(st) ? "resolved" : "open";
+      c.review = (st.match(/ · (sourced|verified)$/) || [])[1] || "draft";
       const latest = b.find((l) => /^- /.test(l));
       if (latest) {
         c.latestText = latest.slice(2);

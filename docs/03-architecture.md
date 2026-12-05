@@ -323,6 +323,10 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
 - **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
 
+## Review states (B93)
+
+- `core/trail.js` `reviewOf(pages, cards)`: `draft` when a thread links no page, `verified` when a linked page's card has a saved copy (B87, any device), else `sourced`. Worked out each time, never stored. `snapshot()` puts `review` on question cards (an opened file's cards keep the state they were sent with). Main's `researchView()` adds it to each thread for the window (research:get and threads:*).
+- Shown as a badge in the thread (Trail panel) and in a question card's top line (Sourced, Verified). Trail files end the question's Status line with `· sourced` or `· verified` (doc 26).
 ## Reasons (B90)
 
 - **Core:** `MARKS` (`read`, `reference`, `reminder`). `TrailStore.setMark(trail, url, mark | null)` keeps reasons by address in `data.research.marks` (`{ mark, at }`), so they sync as the `r:marks` item; pages only, never sign-in pages, not on read-only trails. `timeline()` puts `mark` on entries; `snapshot()` puts it on page and video cards (and returns `marks`).
