@@ -4,6 +4,7 @@ Newest first. Commit hashes refer to the git history inside the delivered zip fi
 
 | Date | Commit | Change |
 | --- | --- | --- |
+| 2026-12-03 | (PR #133) | **Review states on threads (B93).** Each thread shows how well it is backed: Draft (no page linked), Sourced (a page is linked) or Verified (a linked page has a saved copy). NODE works it out from the thread's pages, so there is nothing to set. It shows in the Trail panel and on the question's card, and goes in trail files. Tests: `threads-demo`, `37-threads`, `53-saved-copies` |
 | 2026-12-03 | (PR #132) | **Two more link labels (B94).** A link you draw on the canvas can now also be labelled Samples (one page is an example of the other) or Same source as (both come from the same place), on the desktop and the phone. They go in trail files like the others. Tests: `trail-demo`, `43-canvas-tools` |
 | 2026-12-03 | (PR #131) | **Backlog: B84 closed.** A trail's history (who added what, and when) is covered by Replay; no separate list (Sven). Docs only |
 | 2026-12-03 | (PR #130) | **Close tabs into a trail with a reason (B90).** Right-click a tab: Close into Trail As To read, Reference or Reminder. The tab closes and the page stays in the trail's timeline with that reason. Every timeline entry has a … menu to set or change its reason, or to put the page on the canvas. The reason shows on the entry and on the page's card, and the timeline can show only one reason at a time. Tests: `marks-demo` (4), `66-reasons` |

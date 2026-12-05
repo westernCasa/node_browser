@@ -2637,7 +2637,13 @@ function threadNode(t) {
   const head = el("button", "thread-head");
   head.setAttribute("aria-expanded", String(open));
   const n = countReplies(t.replies);
+  // B93: the review state, from the thread's pages: Draft (none), Sourced (a
+  // linked page), Verified (a linked page has a saved copy).
+  const review = { draft: "Draft", sourced: "Sourced", verified: "Verified" }[t.review] || "";
+  const badge = review ? el("span", `thread-review r-${t.review}`, review) : null;
+  if (badge) badge.title = { draft: "Draft: no page linked yet. Add This Page links one.", sourced: "Sourced: a page is linked. Save a copy of it to verify.", verified: "Verified: a linked page has a saved copy." }[t.review];
   head.append(el("span", "thread-title", t.title), el("span", "thread-meta", `${t.status === "resolved" ? "Resolved" : "Open"} · ${n} ${n === 1 ? "reply" : "replies"}${t.by ? ` · ${t.by}` : ""}`));
+  if (badge) head.append(badge);
   head.addEventListener("click", () => {
     if (threadOpen.has(t.id)) threadOpen.delete(t.id);
     else threadOpen.add(t.id);
