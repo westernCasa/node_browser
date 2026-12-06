@@ -323,6 +323,13 @@ Built in parts: the logic in `core/` (PR #84), the relay (PR #85), the desktop (
 - **Shown:** `trailSnapshot` drops `shot` when the file isn't on this computer (a synced card). The canvas shows the live picture of an open tab, else `scoutlib://shot/<trail>/<file>`, served by the `scoutlib` protocol only for those names.
 - **Never sent:** files/ stay on the computer; `toTrailMd` writes no `shot`.
 
+## Offline items (B96)
+
+- **Core:** `cleanArchive` (archive, box, folder, page; trimmed, at most 160 characters each) and `TrailStore.setArchive(trail, card, fields)` keep `card.archive` on media cards. `mediaCard({ …, localFile, archive })` also takes a `file://` path in the phone app's own folder (`localFile`) for photos, scans and recordings added on the phone.
+- **Phone-only file:** `localFile` is left out of sync (`travel`) and trail files (`forFile`). `putItem` keeps this device's `live`, `packed` and `localFile` when another device's version of the card replaces it, so an edit made elsewhere doesn't lose the phone's file.
+- **Trail file:** `Archive: … · Box … · Folder … · Page …` on media cards (doc 26).
+- **Desktop:** Archive details… in a media card's bar opens `#archive-form`; `trail:archive`. The card shows the details under its picture. A synced media card whose file is on another device says "The file is on the device that added it."
+- **Phone:** Add item on the trail screen opens `OfflineItemSheet`: Take photo (expo-camera) or Choose a file (images and audio), then the title and archive details. The file is copied to `documents/offline/`, and `trailEdit.addOffline` makes the card. CardPreview shows the photo, the archive details and Archive details to edit them (`trailEdit.setArchive`).
 ## Watch a saved page (B95)
 
 - **Core:** `core/watch.js`: `lines`, `diffLines` (line LCS; set differences past 4 million cells), `summarize`, `sameText` (same words whatever the line breaks), `changesOnly` (two lines of context, `…` for gaps), `due` (once a day). `TrailStore.setWatch(trail, card, on)` (page cards with a saved copy) and `watchResult()` keep `card.watch = { on, at, state: same | changed | gone, added, removed, copy }`, which syncs; `addCopy` makes a new copy the baseline (`state: same`).

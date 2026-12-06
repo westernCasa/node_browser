@@ -56,7 +56,7 @@ function travel(v) {
   const out = Array.isArray(v) ? [] : {};
   for (const [k, x] of Object.entries(v)) {
     if (typeof x === "string" && /^data:/i.test(x) && x.length > 512) continue;
-    if (k === "here" || k === "changed" || k === "live" || k === "packed") continue; // B87, B134, B135: worked out on each device
+    if (k === "here" || k === "changed" || k === "live" || k === "packed" || k === "localFile") continue; // B87, B134, B135, B96: worked out on each device
     out[k] = x && typeof x === "object" ? travel(x) : x;
   }
   return out;
@@ -100,7 +100,13 @@ function putItem(data, key, value) {
   const at = data[list].findIndex((x) => x.id === id);
   if (value === null) {
     if (at >= 0) data[list].splice(at, 1);
-  } else if (at >= 0) data[list][at] = { ...value, id };
+  } else if (at >= 0) {
+    // Fields that never travel stay as this device has them (B96: a phone's
+    // own photo file must survive an edit made on another device).
+    const keep = {};
+    for (const k of ["live", "packed", "localFile"]) if (data[list][at][k] !== undefined && value[k] === undefined) keep[k] = data[list][at][k];
+    data[list][at] = { ...value, ...keep, id };
+  }
   else data[list].push({ ...value, id });
 }
 const safeEvent = (e) => e && typeof e.id === "string" && typeof e.at === "number" && typeof e.type === "string" && !(e.data?.url && isSensitiveUrl(e.data.url));

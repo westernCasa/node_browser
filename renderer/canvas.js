@@ -393,6 +393,15 @@
         }
       });
       this.selCopy = cp;
+      // B96: where a photo, scan or recording of a document is kept.
+      const ar = h("button", "cv-selbar-btn", "Archive details…");
+      ar.type = "button";
+      ar.title = "The archive, box, folder and page this item comes from";
+      ar.addEventListener("click", () => {
+        const c = this.selected && this.data?.cards.find((k) => k.id === this.selected);
+        if (c) this.hooks.archiveEdit?.(c);
+      });
+      this.selArchive = ar;
       // B95: watch the page for changes against its newest copy.
       const wt = h("button", "cv-selbar-btn", "Watch");
       wt.type = "button";
@@ -402,7 +411,7 @@
         if (c) await this.hooks.watch?.(c.id, !c.watch?.on);
       });
       this.selWatch = wt;
-      this.selBar.append(this.selMeta, openB, cp, wt, rm);
+      this.selBar.append(this.selMeta, openB, cp, wt, ar, rm);
       // Opened trail files are read only (B109): trying to change one says so.
       this.roMsg = h("div", "cv-readonly-msg", "Read only. Save as new trail to change it.");
       this.roMsg.setAttribute("role", "status");
@@ -1077,6 +1086,11 @@
         });
         el.append(b);
       }
+      // B96: where an offline item is kept.
+      if (c.kind === "media" && c.archive) {
+        const a = c.archive;
+        el.append(h("div", "cv-card-archive", [a.archive, a.box && `Box ${a.box}`, a.folder && `Folder ${a.folder}`, a.page && `Page ${a.page}`].filter(Boolean).join(" · ")));
+      }
       // B95: a watched page: checked once a day against its newest copy.
       if (c.kind === "page" && c.watch?.on) {
         const day = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -1433,7 +1447,7 @@
         box.replaceChildren(h("div", "cv-media-missing", text));
         box.classList.add("missing");
       };
-      if (!md.src) missing(md.live ? LIVE_TEXT[md.live] || LIVE_TEXT.waiting : md.media === "screenshot" ? "The screenshot stayed with the sender." : "The file stayed with the sender.");
+      if (!md.src) missing(md.live ? LIVE_TEXT[md.live] || LIVE_TEXT.waiting : md.media === "screenshot" ? "The screenshot stayed with the sender." : !this.readonly ? "The file is on the device that added it." : "The file stayed with the sender.");
       else if (md.media === "image" || md.media === "screenshot") {
         const img = h("img", "cv-media-img");
         img.alt = c.title || "";
@@ -1759,6 +1773,7 @@
       this.selMeta.textContent = c.url ? hostOf(c.url) : KIND_LABEL[c.kind] || "";
       this.selOpen.hidden = !c.url;
       this.selCopy.hidden = this.readonly || c.kind !== "page" || !this.hooks.copySave;
+      this.selArchive.hidden = this.readonly || c.kind !== "media" || !this.hooks.archiveEdit;
       const copyHere = c.kind === "page" && c.copies?.length && c.copies.at(-1).here !== false;
       this.selWatch.hidden = this.readonly || !copyHere || !this.hooks.watch;
       this.selWatch.textContent = c.watch?.on ? "Stop watching" : "Watch";

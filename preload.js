@@ -73,6 +73,7 @@ contextBridge.exposeInMainWorld("scout", {
   trailTimeline: (id) => ipcRenderer.invoke("trail:timeline", id),
   trailPreviews: () => ipcRenderer.invoke("trail:previews"),
   trailPlace: (opts) => ipcRenderer.invoke("trail:place", opts),
+  trailArchive: (cardId, fields) => ipcRenderer.invoke("trail:archive", cardId, fields),
   trailWatch: (cardId, on) => ipcRenderer.invoke("trail:watch", cardId, on),
   trailWatchCheck: (cardId) => ipcRenderer.invoke("trail:watch-check", cardId),
   trailWatchDiff: (cardId) => ipcRenderer.invoke("trail:watch-diff", cardId),
