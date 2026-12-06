@@ -29,7 +29,9 @@ const ENGAGED_MS = 20 * 1000; // the 20-second rule (doc 23); a starting guess
 const EVENT_TYPES = new Set(["opened", "bounced", "captured", "asked", "reported", "noted", "placed", "removed", "linked", "unlinked", "grouped", "renamed", "resolved", "moved", "edited", "copied"]);
 const CARD_KINDS = new Set(["page", "video", "capture", "report", "question", "note", "voice", "search", "media", "moment"]);
 const LINE_KINDS = new Set(["nav", "auto", "you", "suggested"]);
-const LINE_LABELS = new Set(["", "supports", "contradicts", "answers", "raises"]);
+// B94: "samples" (one page is a sample or example of the other) and
+// "same source as" (both come from the same source).
+const LINE_LABELS = new Set(["", "supports", "contradicts", "answers", "raises", "samples", "same source as"]);
 // Card sizes at 100% zoom, by kind (handoff: cards 240-260 px wide).
 const SIZE = {
   page: [260, 200],
@@ -133,6 +135,16 @@ function cleanArchive(a) {
     if (v) out[k] = v;
   }
   return Object.keys(out).length ? out : null;
+}
+// B93: a thread's review state, worked out from its pages: draft (no page
+// linked), sourced (a linked page), verified (a linked page has a saved copy,
+// B87, on any device).
+const REVIEW = { draft: "Draft", sourced: "Sourced", verified: "Verified" };
+function reviewOf(pages, cards) {
+  const urls = (pages || []).filter((u) => /^https?:/i.test(u || ""));
+  if (!urls.length) return "draft";
+  const copied = new Set((cards || []).filter((c) => c.url && c.copies?.length).map((c) => c.url));
+  return urls.some((u) => copied.has(u)) ? "verified" : "sourced";
 }
 // B90: why a page is kept, set from the timeline or when closing its tab.
 const MARKS = { read: "To read", reference: "Reference", reminder: "Reminder" };
@@ -705,6 +717,8 @@ class TrailStore {
     if (have) return have; // the page has not changed since that copy
     const copy = { at, sha256, bytes: Math.max(0, Math.round(Number(bytes) || 0)) };
     c.copies.push(copy);
+    // B95: a watched page compares with its newest copy from now on.
+    if (c.watch?.on) c.watch = { on: true, at, state: "same", added: 0, removed: 0, copy: sha256 };
     this.event(id, { type: "copied", card: c.id, at, data: { url, sha256 } });
     this.save(id);
     return copy;
@@ -722,6 +736,27 @@ class TrailStore {
     d.trail.keepCopies = Boolean(on);
     this.save(id);
     return d.trail.keepCopies;
+  }
+  // ---- watching a saved page (B95) ----
+  // card.watch: { on, at (last check), state: "same" | "changed" | "gone",
+  // added, removed, copy (the SHA-256 it was compared with) }. On page cards
+  // with a saved copy. Synced (B50); the page's text from the check stays on
+  // the computer that checked. Not events: NODE did the checking.
+  setWatch(id, cardId, on) {
+    const d = this.get(id);
+    const c = d?.cards.find((x) => x.id === cardId);
+    if (!c || d.trail.readonly || c.kind !== "page" || !c.copies?.length) return null;
+    c.watch = on ? { ...(c.watch || {}), on: true } : { on: false };
+    this.save(id);
+    return c.watch;
+  }
+  watchResult(id, cardId, result = {}) {
+    const d = this.get(id);
+    const c = d?.cards.find((x) => x.id === cardId);
+    if (!c?.watch?.on || !["same", "changed", "gone"].includes(result.state)) return null;
+    c.watch = { on: true, at: Number(result.at) || this.now(), state: result.state, added: result.added | 0, removed: result.removed | 0, copy: String(result.copy || "") };
+    this.save(id);
+    return c.watch;
   }
   // ---- citation details (B91) ----
   // What a page card's page says about itself (core/citations.js fromMeta):
@@ -1158,8 +1193,13 @@ class TrailStore {
     const t = this.load(id);
     if (!t) return null;
     const { trail, cards, groups, lines } = t.data;
+    // B90: a page card shows its reason; B93: questions carry their review
+    // state (an opened file's as sent).
     const marks = t.data.research?.marks || {};
-    const shown = cards.filter((c) => !c.removed).map((c) => (c.url && marks[c.url] && ["page", "video"].includes(c.kind) ? { ...c, mark: marks[c.url].mark } : c));
+    const shown = cards
+      .filter((c) => !c.removed)
+      .map((c) => (c.url && marks[c.url] && ["page", "video"].includes(c.kind) ? { ...c, mark: marks[c.url].mark } : c))
+      .map((c) => (c.kind === "question" && !c.search ? { ...c, review: c.statusText ? c.review || null : reviewOf(c.pages, cards) } : c));
     return { trail, cards: shown, groups, lines, timeline: this.timeline(id), view: t.view, removed: cards.filter((c) => c.removed).map((c) => c.id), marks };
   }
 
@@ -1497,4 +1537,4 @@ function sessionStorageOver(store) {
   };
 }
 
-module.exports = { cleanArchive, ARCHIVE_FIELDS, MARKS, trailNameFrom, TrailStore, migrateSessions, sessionStorageOver, monogram, hashId, mediaKindOf, SIZE, MEDIA_KINDS, MEDIA_SIZE, ENGAGED_MS, SESSION_GAP_MS, EVENT_TYPES, CARD_KINDS, LINE_KINDS };
+module.exports = { cleanArchive, ARCHIVE_FIELDS, REVIEW, reviewOf, MARKS, trailNameFrom, TrailStore, migrateSessions, sessionStorageOver, monogram, hashId, mediaKindOf, SIZE, MEDIA_KINDS, MEDIA_SIZE, ENGAGED_MS, SESSION_GAP_MS, EVENT_TYPES, CARD_KINDS, LINE_KINDS };

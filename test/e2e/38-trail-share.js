@@ -73,7 +73,7 @@ const saved = path.join(OUT, "Sourdough.trail.md");
   const back = T.parseTrailMd(text);
   check("the file is node-trail v2 with the name, sender, note and Start here", /^node-trail: 2$/m.test(text) && back.trail.name === "Sourdough" && back.trail.by === "Sven" && /Winter is solved/.test(back.trail.note) && back.cards.find((c) => c.id === back.trail.startHere)?.kind === "question");
   check("tracking codes and private tokens are removed", !text.includes("utm_source") && !text.includes("SECRET123") && back.cards.some((c) => c.url === "https://example.com/private?id=4"));
-  check("the question goes in with its latest reply", /^### \? Why do starters fail in winter\?$/m.test(text) && /^Status: open · 2 replies$/m.test(text) && /^- Sven: Rye flour helps\.$/m.test(text), text.match(/Status:.*\n.*/)?.[0]);
+  check("the question goes in with its latest reply", /^### \? Why do starters fail in winter\?$/m.test(text) && /^Status: open · 2 replies · sourced$/m.test(text) && /^- Sven: Rye flour helps\.$/m.test(text), text.match(/Status:.*\n.*/)?.[0]);
   check("the timeline lists the pages, the ones not on the canvas marked", /^## Timeline$/m.test(text) && /Rye and enzymes \(timeline only\)/.test(text));
   check("open tabs are left out unless ticked", !/^## Open tabs$/m.test(text));
   await ui.check("#share-tabs");

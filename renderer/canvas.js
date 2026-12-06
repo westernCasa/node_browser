@@ -132,9 +132,11 @@
     ["contradicts", "Contradicts"],
     ["answers", "Answers"],
     ["raises", "Raises"],
+    ["samples", "Samples"], // B94
+    ["same source as", "Same source as"],
     ["", "No label"],
   ];
-  const LABEL_TEXT = { supports: "Supports", contradicts: "Contradicts", answers: "Answers", raises: "Raises" };
+  const LABEL_TEXT = { supports: "Supports", contradicts: "Contradicts", answers: "Answers", raises: "Raises", samples: "Samples", "same source as": "Same source as" };
   const looksLikeAddress = (q) => /^[a-z][a-z0-9+.-]*:\/\//i.test(q) || /^(localhost|[\w-]+(\.[\w-]+)+)(:\d+)?(\/\S*)?$/i.test(q);
   // "41:12" and back, for moments (B88).
   const clockText = (t) => {
@@ -400,7 +402,16 @@
         if (c) this.hooks.archiveEdit?.(c);
       });
       this.selArchive = ar;
-      this.selBar.append(this.selMeta, openB, cp, ar, rm);
+      // B95: watch the page for changes against its newest copy.
+      const wt = h("button", "cv-selbar-btn", "Watch");
+      wt.type = "button";
+      wt.title = "Check this page once a day against its saved copy";
+      wt.addEventListener("click", async () => {
+        const c = this.selected && this.data?.cards.find((k) => k.id === this.selected);
+        if (c) await this.hooks.watch?.(c.id, !c.watch?.on);
+      });
+      this.selWatch = wt;
+      this.selBar.append(this.selMeta, openB, cp, wt, ar, rm);
       // Opened trail files are read only (B109): trying to change one says so.
       this.roMsg = h("div", "cv-readonly-msg", "Read only. Save as new trail to change it.");
       this.roMsg.setAttribute("role", "status");
@@ -1008,6 +1019,7 @@
       if (c.kind === "media" && c.url) label.push(hostOf(c.url));
       if (c.kind === "page" || c.kind === "video" || c.kind === "moment") label.push(hostOf(c.url));
       if (c.kind === "capture" && c.source) label.push(c.source);
+      if (c.kind === "question" && (c.review === "sourced" || c.review === "verified")) label.push(c.review === "verified" ? "Verified" : "Sourced"); // B93
       if (c.mark) label.push({ read: "To read", reference: "Reference", reminder: "Reminder" }[c.mark] || ""); // B90
       if (c.kind === "question") {
         const n = (c.replies || []).length;
@@ -1078,6 +1090,22 @@
       if (c.kind === "media" && c.archive) {
         const a = c.archive;
         el.append(h("div", "cv-card-archive", [a.archive, a.box && `Box ${a.box}`, a.folder && `Folder ${a.folder}`, a.page && `Page ${a.page}`].filter(Boolean).join(" · ")));
+      }
+      // B95: a watched page: checked once a day against its newest copy.
+      if (c.kind === "page" && c.watch?.on) {
+        const day = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+        const w = c.watch;
+        const text = !w.at ? "Watching for changes" : w.state === "changed" ? `Changed since your copy · +${w.added || 0} −${w.removed || 0}` : w.state === "gone" ? `Page not loading · checked ${day(w.at)}` : `Unchanged · checked ${day(w.at)}`;
+        const line = h(w.state === "changed" ? "button" : "div", `cv-card-watch cv-media-ctl${w.state === "changed" ? " changed" : ""}`, text);
+        if (w.state === "changed") {
+          line.type = "button";
+          line.title = "Compare with your saved copy";
+          line.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.hooks.watchCompare?.(c.id);
+          });
+        }
+        el.append(line);
       }
       const foot = this.cardFoot(c);
       if (foot) el.append(h("div", "cv-card-foot", foot));
@@ -1307,7 +1335,7 @@
       m.remove();
       return true;
     }
-    // The label menu on a drawn line: supports, contradicts, answers, raises,
+    // The label menu on a drawn line: supports, contradicts, answers, raises, samples, same source as,
     // No label, Remove link.
     openLabelMenu(lineId) {
       this.closeMenu();
@@ -1746,6 +1774,9 @@
       this.selOpen.hidden = !c.url;
       this.selCopy.hidden = this.readonly || c.kind !== "page" || !this.hooks.copySave;
       this.selArchive.hidden = this.readonly || c.kind !== "media" || !this.hooks.archiveEdit;
+      const copyHere = c.kind === "page" && c.copies?.length && c.copies.at(-1).here !== false;
+      this.selWatch.hidden = this.readonly || !copyHere || !this.hooks.watch;
+      this.selWatch.textContent = c.watch?.on ? "Stop watching" : "Watch";
       const vp = this.vp.getBoundingClientRect(), el = this.el.getBoundingClientRect();
       const x = vp.left - el.left + this.v.x + c.x * this.v.z;
       const y = vp.top - el.top + this.v.y + c.y * this.v.z - 8;

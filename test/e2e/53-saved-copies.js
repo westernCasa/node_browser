@@ -44,6 +44,9 @@ const sha = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest
   const file1 = c1 && path.join(copies, `${c1.sha256}.mhtml`);
   check("the copy is an MHTML file named by its SHA-256", file1 && fs.existsSync(file1) && sha(file1) === c1.sha256 && /^From: <Saved by Blink>|MIME-Version/m.test(fs.readFileSync(file1, "utf8").slice(0, 2000)));
   check("with the page's text beside it, for search", c1 && /starter/i.test(fs.readFileSync(path.join(copies, `${c1.sha256}.txt`), "utf8")));
+  // B93: a thread whose page has a saved copy is Verified.
+  const th = await ui.evaluate((u) => window.scout.threadAdd({ title: "Why do starters fail?", pages: [u] }), `${BASE}/article.html`);
+  check("a thread linked to a page with a saved copy is Verified (B93)", th?.threadList?.find((t) => t.title === "Why do starters fail?")?.review === "verified", JSON.stringify(th?.threadList?.map((t) => t.review)));
   await menuItem("Save a Copy of This Page");
   await sleep(2000);
   art = await cardOf(/article\.html/);

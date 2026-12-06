@@ -35,7 +35,7 @@ const Rules = require("./core/rules");
 const AI = require("./core/ai");
 const Chat = require("./core/chat");
 const { ResearchStore } = require("./core/research");
-const { MARKS, TrailStore, migrateSessions, sessionStorageOver, mediaKindOf } = require("./core/trail");
+const { REVIEW, reviewOf, MARKS, TrailStore, migrateSessions, sessionStorageOver, mediaKindOf } = require("./core/trail");
 const Prov = require("./core/provenance");
 const { recall, recallIndex } = require("./core/recall");
 const ShareCheck = require("./core/share-check");
@@ -65,6 +65,7 @@ const { createUpdater, RELEASES } = require("./updater");
 const { runResearch } = require("./core/agent");
 const Talk = require("./core/talk");
 const TrailFile = require("./core/trail-file");
+const Watch = require("./core/watch");
 const TrailPackage = require("./core/trail-package");
 const TrailApply = require("./core/trail-apply");
 const ShareLink = require("./core/share-link");
@@ -789,6 +790,114 @@ async function copyUrl(trail, url) {
     if (!w.isDestroyed()) w.destroy();
   }
 }
+// ---- Watch a saved page (B95) ----
+// Once a day while NODE is open, each watched page card (with a saved copy on
+// this computer) is loaded in a hidden window with no cookies and its text
+// compared with its newest copy's text. The card says Changed or Unchanged;
+// Compare shows the lines added and removed. The page's text from the check
+// is kept in userData/watch/ (this computer only).
+const watchDir = () => path.join(app.getPath("userData"), "watch");
+const watchFile = (trail, card) => path.join(watchDir(), `${trail}-${card}.txt`.replace(/[^a-z0-9.-]/gi, ""));
+const watchQueue = [];
+let watchBusy = false;
+function lastCopyText(c) {
+  const last = c?.copies?.at(-1);
+  if (!last) return null;
+  try {
+    return { sha256: last.sha256, text: fs.readFileSync(path.join(copiesDir(), `${last.sha256}.txt`), "utf8") };
+  } catch (_) {
+    return null;
+  }
+}
+function watchDue({ force = false } = {}) {
+  for (const id of trailStore.ids()) {
+    const d = trailStore.get(id);
+    if (!d || d.trail.readonly) continue;
+    for (const c of d.cards) {
+      if (c.removed || c.kind !== "page" || !c.watch?.on || isSensitiveUrl(c.url)) continue;
+      if (!force && !Watch.due(c.watch)) continue;
+      if (!lastCopyText(c) || watchQueue.some((q) => q.trail === id && q.card === c.id)) continue;
+      watchQueue.push({ trail: id, card: c.id });
+    }
+  }
+  watchNext();
+}
+async function watchNext() {
+  if (watchBusy || !watchQueue.length) return;
+  watchBusy = true;
+  const job = watchQueue.shift();
+  try {
+    await watchCheck(job.trail, job.card);
+  } catch (err) {
+    log().warn(`watch: ${err.message}`);
+  } finally {
+    watchBusy = false;
+    if (watchQueue.length) setTimeout(watchNext, 1000);
+  }
+}
+async function watchCheck(trail, cardId) {
+  const c = trailStore.card(trail, cardId);
+  const base = lastCopyText(c);
+  if (!c?.watch?.on || !base) return null;
+  // Logged out: the watch session is emptied before each check.
+  await session.fromPartition("node-watch").clearStorageData().catch(() => {});
+  const w = new BrowserWindow({ show: false, width: 1280, height: 900, webPreferences: { partition: "node-watch", sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  w.webContents.setAudioMuted(true);
+  w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  let status = 0;
+  w.webContents.on("did-navigate", (_e, _u, code) => (status = code || status));
+  let state = "gone", text = "";
+  try {
+    await Promise.race([w.loadURL(c.url), new Promise((_, no) => setTimeout(() => no(new Error("timed out")), 20000))]);
+    await new Promise((r) => setTimeout(r, 1500));
+    if (status < 400 && !isSensitiveUrl(w.webContents.getURL())) {
+      const page = await runInPage(w.webContents, readableTextScript(200000));
+      text = [page?.title, page?.text].filter(Boolean).join("\n\n");
+      if (text) state = "checked";
+    }
+  } catch (_) {
+    state = "gone";
+  } finally {
+    if (!w.isDestroyed()) w.destroy();
+  }
+  let result = { state: "gone", at: Date.now(), copy: base.sha256 };
+  if (state === "checked") {
+    const sum = Watch.sameText(base.text, text) ? { added: 0, removed: 0 } : Watch.summarize(Watch.diffLines(base.text, text));
+    result = { state: sum.added || sum.removed ? "changed" : "same", at: Date.now(), copy: base.sha256, ...sum };
+    try {
+      fs.mkdirSync(watchDir(), { recursive: true });
+      fs.writeFileSync(watchFile(trail, cardId), text);
+    } catch (_) {}
+  }
+  research.saveNow();
+  const out = trailStore.watchResult(trail, cardId, result);
+  research.reload();
+  sendUi("trail-changed", { trail });
+  return out;
+}
+ipcMain.handle("trail:watch", (_e, cardId, on) => {
+  const trail = currentTrail();
+  research.saveNow();
+  const w = trailStore.setWatch(trail, String(cardId), Boolean(on));
+  research.reload();
+  sendUi("trail-changed", { trail });
+  if (w?.on) watchDue({ force: false });
+  return w;
+});
+ipcMain.handle("trail:watch-check", async (_e, cardId) => watchCheck(currentTrail(), String(cardId)));
+// Compare: the lines added and removed since the newest copy.
+ipcMain.handle("trail:watch-diff", (_e, cardId) => {
+  const trail = currentTrail();
+  const c = trailStore.card(trail, String(cardId));
+  const base = lastCopyText(c);
+  let now = null;
+  try {
+    now = fs.readFileSync(watchFile(trail, String(cardId)), "utf8");
+  } catch (_) {}
+  if (!c || !base || now === null) return null;
+  const diff = Watch.diffLines(base.text, now);
+  return { url: c.url, title: c.title || c.url, copyAt: c.copies.at(-1).at, at: c.watch?.at || 0, ...Watch.summarize(diff), rows: Watch.changesOnly(diff).slice(0, 600) };
+});
 // Copy files no trail names any more go (after deleted trails are purged).
 function cleanCopies(keep) {
   try {
@@ -3456,6 +3565,10 @@ app.commandLine.appendSwitch("disable-features", "PreloadMediaEngagementData");
 app.whenReady().then(() => {
   usage().touch();
   startActiveCount();
+  // B95: watched pages, a minute after start and every half hour (each page
+  // at most once a day).
+  setTimeout(() => watchDue(), 60 * 1000).unref?.();
+  setInterval(() => watchDue(), 30 * 60 * 1000).unref?.();
   if (process.env.NODE_TEST_PLAIN_PASSWORDS === "1" && app.commandLine.hasSwitch("user-data-dir")) safeStorage.setUsePlainTextEncryption?.(true);
   protocol.handle("scoutlib", (request) => {
     try {
@@ -3526,6 +3639,7 @@ app.whenReady().then(() => {
   claudeDesktopEntry, sleepIdleTabs,
   sendActiveCount: () => sendActiveCount({ inUse: true }), // B116
   setTrailSavePath: (p) => (trailSavePath = p),
+  watchCheck: (trail, card) => watchCheck(trail || currentTrail(), card), // B95
   closeIntoTrail: (id, mark) => closeIntoTrail(tabs.get(id), mark), // B90
   // B111: an event as if it came from the phone by sync.
   phoneEvent: (trailId, ev) => {
@@ -4828,7 +4942,15 @@ ipcMain.handle("trail:timeline", (_e, id) => {
   research.saveNow();
   return trailStore.timeline(id ? String(id) : research.current.id);
 });
-ipcMain.handle("research:get", () => research.snapshot());
+// B93: the session for the window, each thread with its review state
+// (draft, sourced, verified) worked out from the trail's cards.
+function researchView() {
+  const snap = research.snapshot();
+  const cards = trailStore.get(currentTrail())?.cards || [];
+  if (snap?.threadList) snap.threadList = snap.threadList.map((t) => ({ ...t, review: reviewOf(t.pages, cards) }));
+  return snap;
+}
+ipcMain.handle("research:get", () => researchView());
 ipcMain.handle("research:list", () => research.list().map((s) => ({ ...s, tabs: [...tabs.values()].filter((t) => t.trail === s.id && /^https?:/i.test(tabState(t).url)).length })));
 ipcMain.handle("research:new", (_e, name) => {
   changeTrail(() => research.create(name));
@@ -4879,13 +5001,13 @@ ipcMain.handle("research:dismiss", (_e, url) => research.dismiss(url));
 // Threads people write in the trail, and notes on pages (B82). The author is
 // the display name from Settings → Sharing; the renderer asks for one first.
 const authorName = () => loadSettings().displayName || "";
-ipcMain.handle("threads:add", (_e, d = {}) => research.addThread({ ...d, by: authorName() }) && research.snapshot());
-ipcMain.handle("threads:reply", (_e, threadId, parentId, text) => research.reply(String(threadId), { parentId: String(parentId || ""), text, by: authorName() }) && research.snapshot());
-ipcMain.handle("threads:nothing", (_e, threadId, d = {}) => research.nothingFound(String(threadId), { parentId: String(d.parentId || ""), query: d.query, where: d.where, by: authorName() }) && research.snapshot());
-ipcMain.handle("threads:resolve", (_e, id, conclusion) => research.resolveThread(String(id), conclusion) && research.snapshot());
-ipcMain.handle("threads:reopen", (_e, id) => research.reopenThread(String(id)) && research.snapshot());
-ipcMain.handle("threads:edit", (_e, id, d = {}) => research.editThread(String(id), d) && research.snapshot());
-ipcMain.handle("threads:remove", (_e, id) => research.removeThread(String(id)) && research.snapshot());
+ipcMain.handle("threads:add", (_e, d = {}) => research.addThread({ ...d, by: authorName() }) && researchView());
+ipcMain.handle("threads:reply", (_e, threadId, parentId, text) => research.reply(String(threadId), { parentId: String(parentId || ""), text, by: authorName() }) && researchView());
+ipcMain.handle("threads:nothing", (_e, threadId, d = {}) => research.nothingFound(String(threadId), { parentId: String(d.parentId || ""), query: d.query, where: d.where, by: authorName() }) && researchView());
+ipcMain.handle("threads:resolve", (_e, id, conclusion) => research.resolveThread(String(id), conclusion) && researchView());
+ipcMain.handle("threads:reopen", (_e, id) => research.reopenThread(String(id)) && researchView());
+ipcMain.handle("threads:edit", (_e, id, d = {}) => research.editThread(String(id), d) && researchView());
+ipcMain.handle("threads:remove", (_e, id) => research.removeThread(String(id)) && researchView());
 ipcMain.handle("threads:suggestions", () => research.threadSuggestions());
 // ---- Sharing a trail as a file (B82 step 4, docs/19-trail-sharing.md) ----
 // Reports are read from the Library; a missing file is left out.
