@@ -1376,6 +1376,40 @@ body.side #canvas { grid-column: 2; grid-row: 1; border: 1px solid var(--line); 
 .privacy-note { font-size: 12px; color: var(--ink-muted); }
 .privacy-toggle { flex: none; min-width: 52px; display: flex; align-items: center; gap: 6px; }
 .privacy-preset .chip { flex: none; white-space: nowrap; }
+/* B96: offline items. */
+.cv-card-archive { margin-top: 4px; font: 11px/16px var(--mono); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archive-form { position: fixed; z-index: 90; left: 50%; top: 18%; width: min(420px, 90vw); transform: translateX(-50%); padding: 16px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+.af-title { font-size: 15px; font-weight: 600; color: var(--ink); }
+.af-row { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.af-row input { min-width: 0; padding: 6px 8px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: 2px; color: var(--ink); font: inherit; }
+.af-row input:focus-visible { outline: 2px solid var(--signal); outline-offset: -1px; }
+.af-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+/* B95: a watched page, and Compare. */
+.cv-card-watch { display: block; margin-top: 4px; font: 11px/16px var(--mono); color: var(--ink-muted); text-align: left; }
+button.cv-card-watch { all: unset; display: block; margin-top: 4px; font: 11px/16px var(--mono); color: var(--alert); cursor: pointer; }
+button.cv-card-watch:hover { text-decoration: underline; }
+button.cv-card-watch:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
+.watch-compare { position: fixed; z-index: 90; inset: 8% 12%; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+.wc-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.wc-title { font-size: 15px; font-weight: 600; color: var(--ink); }
+.wc-meta { margin-top: 2px; font: 11px/16px var(--mono); color: var(--ink-muted); }
+.wc-rows { flex: 1; overflow: auto; padding: 8px 0; font: 12px/18px var(--mono); }
+.wc-row { display: flex; gap: 8px; padding: 1px 16px; }
+.wc-row .wc-op { flex: none; width: 10px; color: var(--ink-muted); }
+.wc-row .wc-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.wc-row.same { color: var(--ink-muted); }
+.wc-row.add { color: var(--ink); background: color-mix(in srgb, var(--live) 14%, transparent); }
+.wc-row.add .wc-op { color: var(--live); }
+.wc-row.del { color: var(--ink-muted); text-decoration: line-through; background: color-mix(in srgb, var(--alert) 12%, transparent); }
+.wc-row.del .wc-op { color: var(--alert); }
+.wc-row.gap { color: var(--ink-muted); }
+.wc-row.gap .wc-op { display: none; }
+.wc-row.gap .wc-text::before { content: "…"; }
+.wc-actions { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 16px; border-top: 1px solid var(--line); }
+/* B93: a thread's review state. */
+.thread-review { align-self: flex-start; margin-top: 2px; padding: 0 5px; border: 1px solid var(--line); border-radius: 2px; font: 10px/16px var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); }
+.thread-review.r-sourced { color: var(--ink); }
+.thread-review.r-verified { color: var(--accent); border-color: var(--accent); }
 /* B90: reasons on timeline entries. */
 .sb-tl-more { all: unset; flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: var(--radius-sm); color: var(--ink-muted); cursor: pointer; font: 13px/1 var(--sans); opacity: 0; }
 .sb-tl-wrap:hover .sb-tl-more, .sb-tl-more:focus-visible, .sb-tl-wrap:focus-within .sb-tl-more { opacity: 1; }

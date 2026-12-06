@@ -2708,7 +2708,13 @@ function threadNode(t) {
   const head = el("button", "thread-head");
   head.setAttribute("aria-expanded", String(open));
   const n = countReplies(t.replies);
+  // B93: the review state, from the thread's pages: Draft (none), Sourced (a
+  // linked page), Verified (a linked page has a saved copy).
+  const review = { draft: "Draft", sourced: "Sourced", verified: "Verified" }[t.review] || "";
+  const badge = review ? el("span", `thread-review r-${t.review}`, review) : null;
+  if (badge) badge.title = { draft: "Draft: no page linked yet. Add This Page links one.", sourced: "Sourced: a page is linked. Save a copy of it to verify.", verified: "Verified: a linked page has a saved copy." }[t.review];
   head.append(el("span", "thread-title", t.title), el("span", "thread-meta", `${t.status === "resolved" ? "Resolved" : "Open"} · ${n} ${n === 1 ? "reply" : "replies"}${t.by ? ` · ${t.by}` : ""}`));
+  if (badge) head.append(badge);
   head.addEventListener("click", () => {
     if (threadOpen.has(t.id)) threadOpen.delete(t.id);
     else threadOpen.add(t.id);
@@ -4206,6 +4212,12 @@ async function openCanvas({ focus = false, select = "" } = {}) {
     ask: (q) => askAboutTrail(q),
     // B87: saved copies.
     copySave: (id) => api.trailCopySave(id),
+    archiveEdit: (c) => openArchiveForm(c),
+    watch: async (id, on) => {
+      await api.trailWatch(id, on);
+      refreshCanvasData();
+    },
+    watchCompare: (id) => openWatchCompare(id),
     copyOpen: (sha) => api.trailCopyOpen(sha),
     // B88: moment cards.
     momentPlay: (id) => api.trailMomentPlay(id),
@@ -5296,6 +5308,92 @@ document.addEventListener("pointerdown", (e) => {
     start = null;
   });
 })();
+
+// ---- Offline items: archive, box, folder, page (B96) ----
+function openArchiveForm(card) {
+  document.getElementById("archive-form")?.remove();
+  const f = document.createElement("form");
+  f.id = "archive-form";
+  f.className = "archive-form";
+  f.setAttribute("role", "dialog");
+  f.setAttribute("aria-label", "Archive details");
+  f.append(el("div", "af-title", "Archive details"), el("p", "help", `Where “${card.title || "this item"}” is kept, so you or others can find the original.`));
+  const a = card.archive || {};
+  const fields = [
+    ["archive", "Archive or library", "e.g. National Archives of Canada"],
+    ["box", "Box", ""],
+    ["folder", "Folder", ""],
+    ["page", "Page", ""],
+  ];
+  const inputs = {};
+  for (const [k, label, ph] of fields) {
+    const row = el("label", `af-row af-${k}`);
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = a[k] || "";
+    input.placeholder = ph;
+    input.maxLength = 160;
+    inputs[k] = input;
+    row.append(el("span", "", label), input);
+    f.append(row);
+  }
+  const acts = el("div", "af-actions");
+  const save = el("button", "chip", "Save");
+  save.type = "submit";
+  const cancel = el("button", "chip ghost", "Cancel");
+  cancel.type = "button";
+  cancel.addEventListener("click", () => f.remove());
+  acts.append(save, cancel);
+  f.append(acts);
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const out = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value]));
+    await api.trailArchive(card.id, out);
+    f.remove();
+    refreshCanvasData();
+  });
+  f.addEventListener("keydown", (e) => e.key === "Escape" && f.remove());
+  document.body.append(f);
+  inputs.archive.focus();
+}
+
+// ---- Compare a watched page with its saved copy (B95) ----
+async function openWatchCompare(cardId) {
+  const d = await api.trailWatchDiff(cardId);
+  document.getElementById("watch-compare")?.remove();
+  const box = document.createElement("div");
+  box.id = "watch-compare";
+  box.className = "watch-compare";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-label", "Compare with your saved copy");
+  const close = () => box.remove();
+  const head = el("div", "wc-head");
+  const day = (t) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  head.append(el("div", "wc-title", d ? d.title : "Nothing to compare"), el("div", "wc-meta", d ? `Your copy of ${day(d.copyAt)} → the page on ${day(d.at)} · ${d.added} added, ${d.removed} removed` : "Check the page again, then compare."));
+  const rows = el("div", "wc-rows");
+  for (const r of d?.rows || []) {
+    const row = el("div", `wc-row ${r.op === "+" ? "add" : r.op === "-" ? "del" : r.op === "…" ? "gap" : "same"}`);
+    row.append(el("span", "wc-op", r.op === "=" ? "" : r.op), el("span", "wc-text", r.text));
+    rows.append(row);
+  }
+  const acts = el("div", "wc-actions");
+  const save = el("button", "chip", "Save a New Copy");
+  save.title = "Keep the page as it is now; later checks compare with this copy";
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    await api.trailCopySave(cardId);
+    refreshCanvasData();
+    close();
+  });
+  const shut = el("button", "chip ghost", "Close");
+  shut.addEventListener("click", close);
+  if (d) acts.append(save);
+  acts.append(shut);
+  box.append(head, rows, acts);
+  box.addEventListener("keydown", (e) => e.key === "Escape" && close());
+  document.body.append(box);
+  shut.focus();
+}
 
 // ---- Timeline: the trail's sessions, newest first ----
 // B90: each entry's reason (To read, Reference, Reminder), set from its …
