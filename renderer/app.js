@@ -1571,6 +1571,7 @@ async function renderSources() {
   document.getElementById("tab-sleep").value = String(settings.tabSleep ?? 30);
   document.getElementById("auto-update").checked = settings.autoUpdate !== false;
   document.getElementById("active-count").checked = settings.activeCount !== false; // B116
+  paintPrivacy(settings); // B74
   api.syncStatus?.().then(paintSync).catch(() => {});
   document.getElementById("passkeys").checked = settings.passkeys === true;
   document.getElementById("passkeys").closest(".top").hidden = document.getElementById("passkeys-help").hidden = !/Mac/.test(navigator.platform);
@@ -2008,6 +2009,76 @@ if (api?.rulesGet) {
     if (await saveRules(list)) document.getElementById("rule-form").hidden = true;
   });
 }
+
+// ---- Settings → Privacy: what NODE sends (B74) ----
+// Each row: what is sent, where to, and its switch. Rows that mirror another
+// setting on the page (updates, the daily count, block lists, Google window,
+// AI) change that control too, so Save there keeps the same answer.
+function paintPrivacy(settings) {
+  const list = document.getElementById("privacy-list");
+  if (!list) return;
+  list.replaceChildren();
+  const p = settings.privacy || {};
+  const providers = (settings.meta || []).filter((m) => settings.providers?.[m.id]?.enabled).map((m) => m.label);
+  const ai = settings.ai || {};
+  const rows = [
+    { what: "Search words: pinned keywords and the page's top keywords (never the page text)", where: providers.length ? providers.join(", ") : "No search source is on", note: "Turn each source on or off under Sources below." },
+    { what: "A request to each suggested page for its picture", where: "The suggested pages' sites, with no cookies", key: "previews" },
+    { what: "A request for a site's icon, for cards and the timeline", where: "That site, with no cookies", key: "siteIcons" },
+    { what: "The address of the page you're reading, for Talk", where: "Hacker News search (Algolia) and Bluesky", key: "talk" },
+    { what: "A request for the page of a screenshot taken on another device, to draw it again", where: "That page's site, logged out", key: "liveScreenshots" },
+    { what: "Keywords and titles for AI query ideas; page text when you use Ask AI or the agent", where: ai.provider === "grok" ? "Grok (xAI, in the cloud)" : "Your local model (this computer)", note: ai.provider === "grok" ? "Private research switches this to your local model." : "Stays on this computer." },
+    { what: "A check for a new version", where: "GitHub, every 6 hours", mirror: "auto-update", setting: "autoUpdate" },
+    { what: "One anonymous count a day (version and operating system)", where: "NODE's count server", mirror: "active-count", setting: "activeCount" },
+    { what: "A download of the ad and tracker block lists", where: "GitHub, about once a week", mirror: "adblock-enabled", setting: "adblock" },
+    { what: "Google sign-in and Google apps", where: "A separate Chrome-based browser on this computer", google: true },
+    { what: "Your trails, encrypted with a key only your devices have", where: "NODE's sync server", note: "Only after you pair a device (Sync, below). Saved copies, screenshots and audio never sync." },
+    { what: "A shared trail, encrypted (the key stays in the link)", where: "NODE's share server, for 30 days", note: "Only when you click Create Link when sharing a trail." },
+  ];
+  for (const r of rows) {
+    const row = el("div", "privacy-row");
+    row.setAttribute("role", "listitem");
+    const text = el("div", "privacy-text");
+    text.append(el("div", "privacy-what", r.what), el("div", "privacy-where", r.where));
+    if (r.note) text.append(el("div", "privacy-note", r.note));
+    row.append(text);
+    let on = null;
+    if (r.key) on = p[r.key] !== false;
+    else if (r.setting) on = settings[r.setting] !== false;
+    else if (r.google) on = settings.google?.mode !== "off";
+    if (on !== null) {
+      const sw = document.createElement("input");
+      sw.type = "checkbox";
+      sw.className = "privacy-switch";
+      sw.checked = on;
+      sw.setAttribute("aria-label", r.what);
+      sw.addEventListener("change", async () => {
+        if (r.key) await api.setSettings({ privacy: { [r.key]: sw.checked } });
+        else if (r.setting) {
+          document.getElementById(r.mirror).checked = sw.checked;
+          await api.setSettings({ [r.setting]: sw.checked });
+        } else if (r.google) {
+          const mode = sw.checked ? "apps" : "off";
+          document.getElementById("google-mode").value = mode;
+          await api.setSettings({ google: { mode } });
+        }
+        document.getElementById("privacy-msg").textContent = `${sw.checked ? "On" : "Off"}: ${r.what}.`;
+      });
+      const lab = el("label", "toggle privacy-toggle");
+      lab.append(sw, el("span", "", sw.checked ? "On" : "Off"));
+      sw.addEventListener("change", () => (lab.lastChild.textContent = sw.checked ? "On" : "Off"));
+      row.append(lab);
+    }
+    list.append(row);
+  }
+}
+document.getElementById("privacy-private")?.addEventListener("click", async () => {
+  // B74: Private research: local AI only, no previews, site icons or live
+  // screenshots, Talk off, Google window off.
+  await api.setSettings({ privacy: { previews: false, talk: false, siteIcons: false, liveScreenshots: false }, ai: { provider: "local" }, google: { mode: "off" } });
+  await renderSources();
+  document.getElementById("privacy-msg").textContent = "Private research is on: local AI only, no pictures or icons fetched, no live screenshots, Talk and the Google window off. Search sources, updates and block lists are unchanged.";
+});
 
 async function saveSources(rerender = true) {
   if (!sourcesDraft) return;
