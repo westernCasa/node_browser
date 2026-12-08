@@ -73,6 +73,8 @@ const Talk = require("./core/talk");
 const TrailFile = require("./core/trail-file");
 const Watch = require("./core/watch");
 const TrailPackage = require("./core/trail-package");
+const ResearchExport = require("./core/research-export");
+const { writeZip } = require("./core/zip");
 const TrailApply = require("./core/trail-apply");
 const ShareLink = require("./core/share-link");
 let research = null; // current research session store (B17), created when the app is ready
@@ -5081,6 +5083,8 @@ function shareFileInfo() {
     tabs: openTabCards(snap).length,
     copies: shareCopies(snap).length,
     media: packableMedia(snap).length,
+    // B148: the other tools a trail exports to.
+    formats: Object.entries(ResearchExport.FORMATS).map(([id, f]) => ({ id, label: f.label, help: f.help })),
   };
 }
 // B86: contact details in what would be shared, so each can be left out.
@@ -5101,7 +5105,29 @@ function leaveOutOf(opts) {
 // B135: what goes in a package. Ticking screenshots and recordings or saved
 // copies makes Save write one .trail.zip with them.
 const inPackage = (opts) => Boolean(opts.media || opts.copies);
+// B148: the trail for another tool (Obsidian or Logseq, Zotero, Notion, a
+// spreadsheet): the same choices and the same rules as the trail file, as
+// one .zip. Screenshots and recordings only when ticked.
+const isExport = (opts) => ResearchExport.isFormat(opts.format);
+function researchExport(opts = {}) {
+  const leave = leaveOutOf({ ...opts, kind: "file" });
+  const snap = ShareCheck.redact(shareSnapshot(), leave);
+  const items = opts.media ? packableMedia(snap) : [];
+  const out = ResearchExport.exportTrail(snap, opts.format, {
+    by: loadSettings().displayName || "",
+    note: ShareCheck.redact(String(opts.note || "").slice(0, 300), leave),
+    startHere: opts.startHere || "",
+    timeline: opts.timeline !== false,
+    media: items.map((m) => ({ card: m.card, what: m.what, file: m.src })),
+  });
+  return { out, items };
+}
 function shareFileText(opts = {}) {
+  if (isExport(opts)) {
+    // The preview: the export's main file.
+    const f = researchExport(opts).out.files[0];
+    return f ? `${f.path.split("/").slice(1).join("/")}\n\n${f.text.replace(/^\uFEFF/, "").slice(0, 20000)}` : "";
+  }
   const leave = leaveOutOf({ ...opts, kind: "file" });
   const snap = ShareCheck.redact(shareSnapshot(), leave);
   const packed = {};
@@ -5161,6 +5187,7 @@ function trailFileText(opts = {}) {
 const trailFileName = (name) => `${String(name || "Trail").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Trail"}.trail.md`;
 let trailSavePath = null; // tests set a path instead of the Save dialog
 ipcMain.handle("trail:share-save", async (_e, opts = {}) => {
+  if (isExport(opts)) return saveResearchExport(opts);
   const pack = inPackage(opts);
   const name = pack ? TrailPackage.packageName(research.current.name) : trailFileName(research.current.name);
   let file = trailSavePath;
@@ -5204,6 +5231,36 @@ ipcMain.handle("trail:share-save", async (_e, opts = {}) => {
   const back = TrailFile.parseTrailMd(text);
   return { ok: true, file, name: path.basename(file), cards: back.cards.length, links: back.lines.length, copies: copied, media, package: pack };
 });
+// B148: Save writes the export as one .zip with a folder in it.
+async function saveResearchExport(opts) {
+  let made;
+  try {
+    made = researchExport(opts);
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+  const { out, items } = made;
+  let file = trailSavePath ? path.join(path.dirname(trailSavePath), out.name) : null;
+  if (!file) {
+    const r = await dialog.showSaveDialog(win, {
+      title: `Export for ${ResearchExport.FORMATS[opts.format].label}`,
+      defaultPath: path.join(app.getPath("downloads"), out.name),
+      filters: [{ name: "ZIP file", extensions: ["zip"] }],
+      buttonLabel: "Export",
+    });
+    if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+    file = /\.zip$/i.test(r.filePath) ? r.filePath : `${r.filePath}.zip`;
+  }
+  try {
+    const src = new Map(items.map((m) => [`${m.card}:${m.what}`, m.src]));
+    const buf = writeZip([...out.files.map((f) => ({ name: f.path, data: f.text })), ...out.media.map((m) => ({ name: m.path, data: fs.readFileSync(src.get(`${m.card}:${m.what}`)) }))]);
+    fs.writeFileSync(file, buf);
+  } catch (err) {
+    return { ok: false, error: `The file could not be saved: ${err.message}` };
+  }
+  usage().count("trailsShared");
+  return { ok: true, file, name: path.basename(file), cards: out.cards, media: out.media.length, format: opts.format, export: true };
+}
 // ---- Citations (B91) ----
 // A trail's page cards as a reference list: BibTeX (.bib, for Overleaf and
 // LaTeX) or CSL-JSON (.json, for Zotero, Pandoc and Mendeley), chosen by the

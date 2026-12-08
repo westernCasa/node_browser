@@ -2,6 +2,7 @@
 // runs in Node tests (mobile/test/trail-flow.test.js). Built on the shared
 // core/ trail modules; core/ itself is not changed.
 const TrailFile = require("../../core/trail-file");
+const ResearchExport = require("../../core/research-export");
 const Replay = require("../../core/replay");
 const { isSensitiveUrl } = require("../../core/urls");
 
@@ -183,6 +184,35 @@ function shareText(store, id, { by = "", note = "", startHere = "", timeline = t
   });
 }
 
+// ---- exports for other tools (B148) ----
+// The files on this phone a trail's cards can carry: a capture's picture and
+// an offline item's photo or scan (file addresses only).
+function exportMedia(snap) {
+  const out = [];
+  for (const c of snap?.cards || []) {
+    if (c.removed || (c.url && isSensitiveUrl(c.url))) continue;
+    const file = cardShot(c) || (c.kind === "media" && /^file:/.test(c.localFile || "") ? c.localFile : "");
+    if (file) out.push({ card: c.id, what: "file", file });
+  }
+  return out;
+}
+// The export (core/research-export.js), with the same choices as the trail
+// file. media: true adds this phone's files (only when ticked).
+function exportFiles(store, id, format, { by = "", note = "", startHere = "", timeline = true, media = false, at } = {}) {
+  const snap = store.snapshot(id);
+  if (!snap) return null;
+  const d = snap.trail;
+  return ResearchExport.exportTrail(snap, format, {
+    by: by || (d.readonly ? d.from : ""),
+    at: at ?? Date.now(),
+    note: String(note || "").slice(0, NOTE_MAX),
+    startHere: startHere || "",
+    timeline: timeline !== false,
+    media: media ? exportMedia(snap) : [],
+  });
+}
+const EXPORT_FORMATS = Object.entries(ResearchExport.FORMATS).map(([id, f]) => ({ id, label: f.label, help: f.help }));
+
 function sizeText(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -199,6 +229,9 @@ const byteLength = (text) => {
 };
 
 module.exports = { cardShot,
+  exportMedia,
+  exportFiles,
+  EXPORT_FORMATS,
   FILE_MAX,
   NOTE_MAX,
   ago,

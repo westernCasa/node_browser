@@ -128,6 +128,8 @@ The old Tauri setup (`src-tauri/`, `renderer/tauri-bridge.js`) does not compile 
 
 Trails always export to open formats you can read without NODE: a trail is a Markdown file (`.trail.md`, see `docs/26-trail-file-format.md`), and its pages export as a reference list in BibTeX (Overleaf, LaTeX) or CSL-JSON (Zotero, Pandoc) from **Export citations…** in the trail's … menu.
 
+The share sheet's **Format** also exports a trail for the tools you already use, as one .zip: **Obsidian or Logseq** (a folder of linked notes), **Zotero** (a RIS file with each source, its notes and files), **Notion** (a page and a database; Import → Markdown & CSV) and **Spreadsheet** (cards, links and timeline as CSV). Screenshots, photos and scans go only when you tick them. On the desktop and the phone.
+
 ## What NODE sends
 
 NODE has no account. The only usage data it sends is one anonymous count a day (below), which you can turn off in Settings → Help. The usage summary in Help stays on your computer until you copy it. Diagnostics are only copied when you click Copy Diagnostics.
