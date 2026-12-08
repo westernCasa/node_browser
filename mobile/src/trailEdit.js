@@ -15,6 +15,8 @@ const LABELS = [
   { id: "contradicts", label: "Contradicts" },
   { id: "answers", label: "Answers" },
   { id: "raises", label: "Raises" },
+  { id: "samples", label: "Samples" }, // B94
+  { id: "same source as", label: "Same source as" },
 ];
 
 function createEditor({ store, research, by = () => "" }) {
@@ -156,6 +158,19 @@ function createEditor({ store, research, by = () => "" }) {
     },
 
     // Put a timeline-only page on the canvas.
+    // B96: an offline item (photo, scan or recording) with where it is kept.
+    addOffline({ media, localFile, title, archive }) {
+      const r = edit((t) => store.mediaCard(t, { media, localFile, title, archive }));
+      return wrap(r, () => store.removeCard(id(), r.id), "Added to the trail.");
+    },
+    setArchive(cid, fields) {
+      const c = card(cid);
+      if (!c) return null;
+      const was = c.archive ? { ...c.archive } : null;
+      const r = edit((t) => (store.setArchive(t, cid, fields) === undefined ? null : true));
+      return wrap(r, () => store.setArchive(id(), cid, was), "Archive details saved.");
+    },
+
     place(url, { title = "" } = {}) {
       const before = store.pageCard(id(), url);
       const r = edit((t) => store.placePage(t, url, { title, reason: "put" }));

@@ -29,7 +29,9 @@ const ENGAGED_MS = 20 * 1000; // the 20-second rule (doc 23); a starting guess
 const EVENT_TYPES = new Set(["opened", "bounced", "captured", "asked", "reported", "noted", "placed", "removed", "linked", "unlinked", "grouped", "renamed", "resolved", "moved", "edited", "copied"]);
 const CARD_KINDS = new Set(["page", "video", "capture", "report", "question", "note", "voice", "search", "media", "moment"]);
 const LINE_KINDS = new Set(["nav", "auto", "you", "suggested"]);
-const LINE_LABELS = new Set(["", "supports", "contradicts", "answers", "raises"]);
+// B94: "samples" (one page is a sample or example of the other) and
+// "same source as" (both come from the same source).
+const LINE_LABELS = new Set(["", "supports", "contradicts", "answers", "raises", "samples", "same source as"]);
 // Card sizes at 100% zoom, by kind (handoff: cards 240-260 px wide).
 const SIZE = {
   page: [260, 200],
@@ -120,6 +122,29 @@ function blankTrail(name, at = Date.now()) {
     // read and write these through the session view below.
     research: { pins: [], opened: [], dismissed: [], reports: [], captures: [], shareLog: [], agent: [], sharedId: "", extra: [], tags: [] },
   };
+}
+// B96: where an offline item (a photo, scan or recording of a document) is
+// kept: the archive or library, box, folder and page. Short strings; empty
+// ones are left out. null when nothing is given.
+const ARCHIVE_FIELDS = ["archive", "box", "folder", "page"];
+function cleanArchive(a) {
+  if (!a || typeof a !== "object") return null;
+  const out = {};
+  for (const k of ARCHIVE_FIELDS) {
+    const v = typeof a[k] === "string" || typeof a[k] === "number" ? String(a[k]).replace(/\s+/g, " ").trim().slice(0, 160) : "";
+    if (v) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+// B93: a thread's review state, worked out from its pages: draft (no page
+// linked), sourced (a linked page), verified (a linked page has a saved copy,
+// B87, on any device).
+const REVIEW = { draft: "Draft", sourced: "Sourced", verified: "Verified" };
+function reviewOf(pages, cards) {
+  const urls = (pages || []).filter((u) => /^https?:/i.test(u || ""));
+  if (!urls.length) return "draft";
+  const copied = new Set((cards || []).filter((c) => c.url && c.copies?.length).map((c) => c.url));
+  return urls.some((u) => copied.has(u)) ? "verified" : "sourced";
 }
 // B90: why a page is kept, set from the timeline or when closing its tab.
 const MARKS = { read: "To read", reference: "Reference", reminder: "Reminder" };
@@ -634,13 +659,16 @@ class TrailStore {
   // shared file links to it). url: the page it was saved from: the card goes
   // next to that page's card, with a "captured from" line. The same Library
   // item is one card; putting it on again brings it back.
-  mediaCard(id, { lib = "", media, title = "", src = "", url = "", spot, near, x, y, at = this.now() } = {}) {
+  // localFile (B96): a file in the phone app's own folder (file://…), for
+  // photos, scans and recordings added on the phone. archive: cleanArchive.
+  mediaCard(id, { lib = "", media, title = "", src = "", url = "", spot, near, x, y, at = this.now(), localFile = "", archive } = {}) {
     const d = this.get(id);
     if (!d || d.trail.readonly || !MEDIA_KINDS.has(media)) return null;
     if (url && isSensitiveUrl(url)) url = "";
     if (src && (isSensitiveUrl(src) || !/^https?:/i.test(src))) src = "";
-    if (!lib && !src) return null;
-    const have = d.cards.find((c) => c.kind === "media" && ((lib && c.lib === lib) || (!lib && src && c.src === src)));
+    if (localFile && !/^file:\/\/\S+$/.test(localFile)) localFile = "";
+    if (!lib && !src && !localFile) return null;
+    const have = d.cards.find((c) => c.kind === "media" && ((lib && c.lib === lib) || (!lib && src && c.src === src) || (!lib && !src && localFile && c.localFile === localFile)));
     if (have && !have.removed) return have;
     if (have) return this.restoreCard(id, have.id, { at, x, y });
     const [w, h] = MEDIA_SIZE[media];
@@ -659,9 +687,23 @@ class TrailStore {
     // B134: a screenshot's spot (where on the page it was taken) travels with
     // the card, so another device can draw it again from the page.
     const where = media === "screenshot" && url ? cleanSpot(spot) : null;
-    const card = this.addCard(id, { kind: "media", media, title: name, lib: lib || undefined, src: src || undefined, url: url || undefined, ...(where ? { spot: where } : {}), placedAt: at, w, h, x: pos.x, y: pos.y }, { at, event: "captured", data: { media, url, src } });
+    const place = cleanArchive(archive);
+    const card = this.addCard(id, { kind: "media", media, title: name, lib: lib || undefined, src: src || undefined, url: url || undefined, localFile: localFile || undefined, ...(where ? { spot: where } : {}), ...(place ? { archive: place } : {}), placedAt: at, w, h, x: pos.x, y: pos.y }, { at, event: "captured", data: { media, url, src } });
     if (card && source && !source.removed) this.link(id, source.id, card.id, { kind: "auto", label: "captured from", at });
     return card;
+  }
+  // B96: an offline item's archive, box, folder and page, on a media card.
+  // Not an event (like a title edit). Returns the card's archive (null when
+  // cleared), or undefined when it can't be set.
+  setArchive(id, cardId, fields) {
+    const d = this.get(id);
+    const c = d?.cards.find((x) => x.id === cardId);
+    if (!c || d.trail.readonly || c.kind !== "media") return undefined;
+    const a = cleanArchive(fields);
+    if (a) c.archive = a;
+    else delete c.archive;
+    this.save(id);
+    return a;
   }
   // ---- saved copies (B87) ----
   // A copy of a page card's page, saved on this computer (main.js keeps the
@@ -675,6 +717,8 @@ class TrailStore {
     if (have) return have; // the page has not changed since that copy
     const copy = { at, sha256, bytes: Math.max(0, Math.round(Number(bytes) || 0)) };
     c.copies.push(copy);
+    // B95: a watched page compares with its newest copy from now on.
+    if (c.watch?.on) c.watch = { on: true, at, state: "same", added: 0, removed: 0, copy: sha256 };
     this.event(id, { type: "copied", card: c.id, at, data: { url, sha256 } });
     this.save(id);
     return copy;
@@ -692,6 +736,27 @@ class TrailStore {
     d.trail.keepCopies = Boolean(on);
     this.save(id);
     return d.trail.keepCopies;
+  }
+  // ---- watching a saved page (B95) ----
+  // card.watch: { on, at (last check), state: "same" | "changed" | "gone",
+  // added, removed, copy (the SHA-256 it was compared with) }. On page cards
+  // with a saved copy. Synced (B50); the page's text from the check stays on
+  // the computer that checked. Not events: NODE did the checking.
+  setWatch(id, cardId, on) {
+    const d = this.get(id);
+    const c = d?.cards.find((x) => x.id === cardId);
+    if (!c || d.trail.readonly || c.kind !== "page" || !c.copies?.length) return null;
+    c.watch = on ? { ...(c.watch || {}), on: true } : { on: false };
+    this.save(id);
+    return c.watch;
+  }
+  watchResult(id, cardId, result = {}) {
+    const d = this.get(id);
+    const c = d?.cards.find((x) => x.id === cardId);
+    if (!c?.watch?.on || !["same", "changed", "gone"].includes(result.state)) return null;
+    c.watch = { on: true, at: Number(result.at) || this.now(), state: result.state, added: result.added | 0, removed: result.removed | 0, copy: String(result.copy || "") };
+    this.save(id);
+    return c.watch;
   }
   // ---- citation details (B91) ----
   // What a page card's page says about itself (core/citations.js fromMeta):
@@ -1128,8 +1193,13 @@ class TrailStore {
     const t = this.load(id);
     if (!t) return null;
     const { trail, cards, groups, lines } = t.data;
+    // B90: a page card shows its reason; B93: questions carry their review
+    // state (an opened file's as sent).
     const marks = t.data.research?.marks || {};
-    const shown = cards.filter((c) => !c.removed).map((c) => (c.url && marks[c.url] && ["page", "video"].includes(c.kind) ? { ...c, mark: marks[c.url].mark } : c));
+    const shown = cards
+      .filter((c) => !c.removed)
+      .map((c) => (c.url && marks[c.url] && ["page", "video"].includes(c.kind) ? { ...c, mark: marks[c.url].mark } : c))
+      .map((c) => (c.kind === "question" && !c.search ? { ...c, review: c.statusText ? c.review || null : reviewOf(c.pages, cards) } : c));
     return { trail, cards: shown, groups, lines, timeline: this.timeline(id), view: t.view, removed: cards.filter((c) => c.removed).map((c) => c.id), marks };
   }
 
@@ -1467,4 +1537,4 @@ function sessionStorageOver(store) {
   };
 }
 
-module.exports = { MARKS, trailNameFrom, TrailStore, migrateSessions, sessionStorageOver, monogram, hashId, mediaKindOf, SIZE, MEDIA_KINDS, MEDIA_SIZE, ENGAGED_MS, SESSION_GAP_MS, EVENT_TYPES, CARD_KINDS, LINE_KINDS };
+module.exports = { cleanArchive, ARCHIVE_FIELDS, REVIEW, reviewOf, MARKS, trailNameFrom, TrailStore, migrateSessions, sessionStorageOver, monogram, hashId, mediaKindOf, SIZE, MEDIA_KINDS, MEDIA_SIZE, ENGAGED_MS, SESSION_GAP_MS, EVENT_TYPES, CARD_KINDS, LINE_KINDS };

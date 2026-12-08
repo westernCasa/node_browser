@@ -79,7 +79,7 @@ const server = http.createServer((req, res) => {
   t = await snap();
   const line = t.lines.find((l) => l.kind === "you" && l.from === A.id && l.to === B.id);
   check("Link: drag from card to card draws a line", Boolean(line));
-  check("the label menu opens on the line", await ui.evaluate(() => [...document.querySelectorAll("#canvas .cv-menu .cv-menu-item")].map((b) => b.textContent).join("|")) === "Supports|Contradicts|Answers|Raises|No label|Remove link");
+  check("the label menu opens on the line", await ui.evaluate(() => [...document.querySelectorAll("#canvas .cv-menu .cv-menu-item")].map((b) => b.textContent).join("|")) === "Supports|Contradicts|Answers|Raises|Samples|Same source as|No label|Remove link");
   check("the tool goes back to Select", (await tool()) === "select");
   await ui.click("#canvas .cv-menu .cv-menu-item:text-is('Supports')");
   await sleep(600);
@@ -92,6 +92,12 @@ const server = http.createServer((req, res) => {
   await ui.click("#canvas .cv-menu .cv-menu-item:text-is('Contradicts')");
   await sleep(600);
   check("and changes it", (await snap()).lines.find((l) => l.id === line?.id)?.label === "contradicts");
+  // B94: Same source as.
+  await ui.click(`#canvas [data-line="${line?.id}"]`);
+  await sleep(300);
+  await ui.click("#canvas .cv-menu .cv-menu-item:text-is('Same source as')");
+  await sleep(600);
+  check("Same source as is a label too (B94)", (await snap()).lines.find((l) => l.id === line?.id)?.label === "same source as" && /Same source as/.test(await ui.evaluate((id) => document.querySelector(`#canvas [data-line="${id}"]`)?.textContent || "", line?.id)));
 
   // Group with a name.
   const a = await centre(A.id), b = await centre(B.id);
