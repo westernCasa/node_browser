@@ -6,9 +6,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, PanResponder, Pressable, Text, View } from "react-native";
 import { colors, ui } from "../theme";
 import Button from "./Button";
+import { liveUri } from "../liveShots";
 import SiteIcon from "./SiteIcon";
 
 const M = require("../trailModel");
+// B134: a screenshot from another device, drawn again here from its page.
+const shotOf = (c) => M.cardShot(c) || liveUri(c);
 
 const MINI_W = 120;
 const MINI_H = 84;
@@ -224,9 +227,9 @@ export default function TrailCanvas({ snap, onCard, shown = null, focus = null, 
                       {f.kicker}
                     </Text>
                   </View>
-                  {M.cardShot(c) && !noShot.has(c.id) ? (
+                  {shotOf(c) && !noShot.has(c.id) ? (
                     <Image
-                      source={{ uri: M.cardShot(c) }}
+                      source={{ uri: shotOf(c) }}
                       resizeMode="cover"
                       onError={() => setNoShot((s) => new Set(s).add(c.id))}
                       style={{ flex: 1, marginTop: 8, marginHorizontal: -14, marginBottom: -14, backgroundColor: colors.bg2 }}
@@ -237,7 +240,7 @@ export default function TrailCanvas({ snap, onCard, shown = null, focus = null, 
                       {f.title}
                     </Text>
                   )}
-                  {f.text && !(M.cardShot(c) && !noShot.has(c.id)) ? (
+                  {f.text && !(shotOf(c) && !noShot.has(c.id)) ? (
                     <Text style={{ color: colors.mute, fontSize: 16, marginTop: 6, lineHeight: 21 }} numberOfLines={4}>
                       {f.text}
                     </Text>
