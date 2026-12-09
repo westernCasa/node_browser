@@ -2,6 +2,7 @@
 import { FlatList, Image, Pressable, Text, View } from "react-native";
 import { colors, ui } from "../theme";
 import SiteIcon from "./SiteIcon";
+import { liveUri } from "../liveShots";
 
 const M = require("../trailModel");
 
@@ -42,7 +43,7 @@ export default function TrailTimeline({ snap, header, onItem, onPutOnCanvas }) {
               {face ? (
                 // A card preview: the same face as on the canvas.
                 <View style={{ flexDirection: "row", gap: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg3, borderRadius: 8, padding: 10 }}>
-                  {item.card.shot && /^file:/.test(item.card.shot) ? <Image source={{ uri: item.card.shot }} style={{ width: 48, height: 64, borderRadius: 4 }} /> : null}
+                  {item.card.shot && /^file:/.test(item.card.shot) ? <Image source={{ uri: item.card.shot }} style={{ width: 48, height: 64, borderRadius: 4 }} /> : liveUri(item.card) ? <Image source={{ uri: liveUri(item.card) }} style={{ width: 48, height: 64, borderRadius: 4 }} /> : null}
                   <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.accent, fontSize: 11, letterSpacing: 1, textTransform: "uppercase" }} numberOfLines={1}>
                     {face.kicker}
