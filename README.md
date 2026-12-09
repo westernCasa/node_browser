@@ -153,7 +153,7 @@ What leaves your computer, and when (Settings → What NODE sends has a switch f
 | The id of a shared trail | NODE's share server | When you open a share link someone sent you |
 | A request for a page you chose to watch (Watch on a page card with a saved copy) | That page's site | Once a day while NODE is open, for each watched page. Logged out, no cookies, sound off. Never sign-in pages. Stop watching on the card |
 | A request for a site's icon (the small picture a browser shows in its tab) | That site, or wherever its pages say the icon is | When a card or timeline row shows a site whose icon this device doesn't have yet. No cookies. Kept on the device; a site with no icon is asked again after NODE restarts |
-| A request for the page of a screenshot taken on another device, to draw it again at its spot (live screenshots) | That page's site | When you open a trail's canvas that has screenshots from another device. Logged out, no cookies, sound off. Not for sign-in pages or sites that change all the time (maps, feeds, search). Once per screenshot each time NODE starts |
+| A request for the page of a screenshot taken on another device, to draw it again at its spot (live screenshots) | That page's site | When you open a trail's canvas (on the phone, its trail screen) that has screenshots from another device. Logged out, no cookies, sound off. Not for sign-in pages or sites that change all the time (maps, feeds, search). Once per screenshot each time NODE starts |
 
 Saved passwords are never sent anywhere. They are encrypted with your computer's own secure storage (Keychain on a Mac, Windows' data protection, a keyring on Linux) and kept on this computer. A saved login is filled only on the site it was saved for, and only when you pick it.
 

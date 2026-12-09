@@ -99,4 +99,17 @@ test("B126: a screenshot is a bigger card next to its page, and the picture stay
   assert.ok(!text.includes("file:///captures"), "the picture's address never goes in a trail file");
 });
 
+test("B134: which screenshots the phone draws again from their page", () => {
+  const spot = { pct: 40, quote: "A quote" };
+  const url = "https://example.com/a";
+  assert.strictEqual(M.needsLive({ kind: "media", media: "screenshot", url, spot }), true, "from another device");
+  assert.strictEqual(M.needsLive({ kind: "capture", url, spot }), true);
+  assert.strictEqual(M.needsLive({ kind: "capture", url, spot, shot: "file:///x/captures/c1.jpg" }), false, "its own picture is here");
+  assert.strictEqual(M.needsLive({ kind: "media", media: "screenshot", url, spot }, true), false, "already drawn here");
+  assert.strictEqual(M.needsLive({ kind: "media", media: "screenshot", url }), false, "no spot");
+  assert.strictEqual(M.needsLive({ kind: "media", media: "image", url, spot }), false, "not a screenshot");
+  assert.strictEqual(M.needsLive({ kind: "capture", url, spot, live: { state: "skipped" } }), false, "a changing site");
+  assert.strictEqual(M.needsLive({ kind: "capture", url, spot, removed: true }), false);
+});
+
 console.log(`\n${passed} passed`);

@@ -78,6 +78,10 @@ function cardFace(c) {
 }
 
 // B126: the picture a capture took on this phone (a file address), if any.
+// B134: a screenshot with a spot whose image isn't on this phone and that
+// hasn't been drawn here (liveHere: its drawing is on this phone).
+const needsLive = (c, liveHere = false) =>
+  Boolean(((c?.kind === "media" && c.media === "screenshot") || c?.kind === "capture") && !c.removed && c.spot && /^https?:/i.test(c.url || "") && !(typeof c.shot === "string" && /^file:/.test(c.shot)) && !liveHere && c.live?.state !== "skipped");
 const cardShot = (c) => (c?.kind === "capture" && typeof c.shot === "string" && /^file:/.test(c.shot) ? c.shot : "");
 
 function lastReplyText(list) {
@@ -228,7 +232,7 @@ const byteLength = (text) => {
   return n;
 };
 
-module.exports = { cardShot,
+module.exports = { needsLive, cardShot,
   exportMedia,
   exportFiles,
   EXPORT_FORMATS,
