@@ -9,7 +9,12 @@ const { SEARCH_URL, normalizeUrl } = require("../../../core/urls");
 
 const looksLikeAddress = (q) => /^[a-z]+:\/\//i.test(q) || (!q.includes(" ") && q.includes("."));
 
-export default function AddressSuggestions({ query, history, bookmarks, getText, lang = "en", onPick }) {
+// The list sits in the address bar, above the address field (the bar is at
+// the bottom, B127), in the normal flow so it never covers the field.
+// maxHeight: the room above the keyboard (Sven, 2026-12-08: the list hung
+// below its place, over the address and under the keyboard, so you typed
+// without seeing what you typed).
+export default function AddressSuggestions({ query, history, bookmarks, getText, lang = "en", onPick, maxHeight = 320 }) {
   const q = String(query || "").trim();
   const [wiki, setWiki] = useState([]);
 
@@ -49,16 +54,10 @@ export default function AddressSuggestions({ query, history, bookmarks, getText,
   return (
     <View
       style={{
-        position: "absolute",
-        top: "100%",
-        left: 0,
-        right: 0,
-        maxHeight: 360,
+        maxHeight,
         backgroundColor: colors.bg2,
         borderBottomWidth: 1,
         borderColor: colors.line,
-        zIndex: 20,
-        elevation: 20,
       }}
     >
       {/* "handled": tapping a row does not first close the keyboard and the list. */}
