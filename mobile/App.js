@@ -159,6 +159,10 @@ function Browser({ services }) {
       }, ms);
     }
   };
+  // The room for address suggestions: the window above the keyboard, less
+  // the status bar, the address field and the bar's padding; at least three
+  // rows, at most 320 pt.
+  const suggestRoom = Math.max(132, Math.min(320, winH - keyboardLift - insets.top - 44 - 6 - 8 - 8 - 16));
   const barSpace = (landscape ? BAR_H_ROW : BAR_H) + insets.bottom; // the bar's height when shown
   // The strip's height: the type sits in the top of the home indicator's area.
   const stripSpace = insets.bottom ? Math.max(STRIP_ALONE, insets.bottom + STRIP_H - 12) : STRIP_ALONE;
@@ -975,8 +979,9 @@ function Browser({ services }) {
           <View style={{ paddingLeft: 12 + insets.left, paddingRight: 12 + insets.right, paddingTop: 6, paddingBottom: editing ? 8 : insets.bottom + 8 }}>
             {/* While typing: suggestions from history and Wikipedia, above the address. */}
             {editing ? (
-              <View style={{ maxHeight: 320, marginBottom: 8 }}>
+              <View style={{ marginBottom: 8 }}>
                 <AddressSuggestions
+                  maxHeight={suggestRoom}
                   query={typed ? address : ""}
                   history={services.history}
                   bookmarks={services.bookmarks}
