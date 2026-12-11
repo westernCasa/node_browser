@@ -2898,7 +2898,12 @@ async function openShareSheet() {
   document.getElementById("share-media-label").textContent = `Screenshots, images, recordings and page pictures (${f.media || 0})`;
   document.getElementById("share-media").checked = false;
   document.getElementById("share-media").disabled = !f.media;
-  paintPackChoice();
+  // B148: NODE's own file first, then the other tools.
+  const fmt = document.getElementById("share-format");
+  fmt.replaceChildren(new Option("NODE trail file", "node"), ...(f.formats || []).map((x) => new Option(x.label, x.id)));
+  fmt.value = "node";
+  shareFormats = f.formats || [];
+  paintFormat();
   document.getElementById("share-check-file").replaceChildren();
   await paintShareCheck("share-check-file");
   paintSharePreview();
@@ -2956,8 +2961,29 @@ document.getElementById("share-none").addEventListener("click", () => (shareBoxe
 // B135: Save writes a package when media or copies are ticked.
 function paintPackChoice() {
   const pack = document.getElementById("share-media").checked || document.getElementById("share-copies").checked;
-  document.getElementById("share-save").textContent = pack ? "Save with Media…" : "Save File…";
+  const other = document.getElementById("share-format").value !== "node";
+  document.getElementById("share-save").textContent = other ? "Export…" : pack ? "Save with Media…" : "Save File…";
 }
+// B148: another tool's format keeps the note, Start here, the timeline and
+// the media choice; open tabs and saved copies are NODE's own.
+let shareFormats = [];
+function paintFormat() {
+  const id = document.getElementById("share-format").value;
+  const other = id !== "node";
+  document.getElementById("share-format-help").textContent = other ? shareFormats.find((x) => x.id === id)?.help || "" : "For someone using NODE. Opens as a trail with its canvas, links and timeline.";
+  document.getElementById("share-tabs-row").hidden = other;
+  document.getElementById("share-copies-row").hidden = other;
+  document.getElementById("share-pack-help").hidden = other;
+  if (other) {
+    document.getElementById("share-tabs").checked = false;
+    document.getElementById("share-copies").checked = false;
+  }
+  paintPackChoice();
+}
+document.getElementById("share-format").addEventListener("change", () => {
+  paintFormat();
+  paintSharePreview();
+});
 for (const id of ["share-media", "share-copies"]) {
   document.getElementById(id).addEventListener("change", () => {
     paintPackChoice();
@@ -2966,6 +2992,7 @@ for (const id of ["share-media", "share-copies"]) {
 }
 // The file's choices (B108).
 const fileChoices = () => ({
+  format: document.getElementById("share-format").value === "node" ? undefined : document.getElementById("share-format").value,
   media: document.getElementById("share-media").checked,
   note: document.getElementById("share-note").value,
   startHere: document.getElementById("share-start").value,
@@ -3054,6 +3081,13 @@ document.getElementById("share-save").addEventListener("click", async () => {
   const r = await api.trailShareSave(fileChoices());
   if (r.canceled) return;
   if (!r.ok) return (msg.textContent = r.error);
+  if (r.export) {
+    msg.textContent = `Exported: ${r.name} · ${plural(r.cards, "card", "cards")}${r.media ? `, with ${plural(r.media, "file", "files")}` : ""}. ${shareFormats.find((x) => x.id === r.format)?.help || ""} `;
+    const open = el("button", "link-btn", "Show in Folder");
+    open.addEventListener("click", () => api.trailShowFile(r.file));
+    msg.appendChild(open);
+    return;
+  }
   const extra = [r.media ? plural(r.media, "file", "files") : "", r.copies ? plural(r.copies, "saved copy", "saved copies") : ""].filter(Boolean).join(" and ");
   msg.textContent = `Saved: ${r.name} · ${plural(r.cards, "card", "cards")}, ${plural(r.links, "link", "links")}${extra ? `, with ${extra}` : ""}. Send it with any app: Messages, email, Telegram, Discord or AirDrop. `;
   const show = el("button", "link-btn", "Show in Folder");

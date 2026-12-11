@@ -1106,4 +1106,4 @@ function layoutMissing(out) {
   if (rest.length) grid(rest, 0, bottom);
 }
 
-module.exports = { FORMAT, ADDED_IN_FILE, cleanUrl, pageKey, fromSession, toMarkdown, fromMarkdown, isTrailFile, mergePlan, merge, hashId, randomId, FORMAT_V2, toTrailMd, parseTrailMd, cardTitle };
+module.exports = { FORMAT, ADDED_IN_FILE, cleanUrl, pageKey, fromSession, toMarkdown, fromMarkdown, isTrailFile, mergePlan, merge, hashId, randomId, FORMAT_V2, toTrailMd, parseTrailMd, cardTitle, sendable, forFile, inGroup, linkLabel, archiveLine };
