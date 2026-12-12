@@ -4061,7 +4061,13 @@ api?.onCommand?.((msg) => {
   } else if (msg.cmd === "passwords-changed") renderPasswords().catch(() => {});
   else if (msg.cmd === "overview") openOverview({ fromMosaic: msg.fromMosaic });
   else if (msg.cmd === "tour") startTour();
-  else if (msg.cmd === "canvas") (msg.open ? openCanvas(msg) : closeCanvas());
+  else if (msg.cmd === "canvas") {
+    if (msg.open) {
+      openCanvas(msg);
+      if (msg.entry) openEntry();
+      else closeEntry();
+    } else closeCanvas();
+  }
   else if (msg.cmd === "side-over") mirrorWhileImmersive(msg.shown);
   else if (msg.cmd === "trail-changed") {
     refreshCanvasData();
@@ -4307,7 +4313,7 @@ async function openCanvas({ focus = false, select = "" } = {}) {
     recallPending = null;
   }
   if (focus) trailCanvas.focusSearch();
-  else if (!canvasEl.contains(document.activeElement)) trailCanvas.vp.focus({ preventScroll: true });
+  else if (!entryOpen() && !canvasEl.contains(document.activeElement)) trailCanvas.vp.focus({ preventScroll: true }); // B151: the entry screen keeps its search focused
 }
 // Shows the pages of the chosen cards in Mosaic: their open tabs, or new tabs.
 async function viewInMosaic(ids) {
@@ -4344,6 +4350,7 @@ async function refreshCanvasData() {
   trailCanvas.setView(keep, { save: false });
 }
 function closeCanvas() {
+  closeEntry();
   trailCanvas?.endReplay();
   trailCanvas?.closeViewer();
   trailCanvas?.stopMedia();
@@ -5072,6 +5079,10 @@ function openSwitchMenu() {
     row.append(b, more);
   });
   switchMenu.appendChild(Object.assign(document.createElement("div"), { className: "sb-menu-line" }));
+  item("Home", keyLabel("mod+shift+O"), () => {
+    closeSwitchMenu();
+    api.canvasShow?.({ entry: true });
+  }, { mono: "⌂", title: "Start a search, pick up a trail or open the media library" });
   item("New trail", "", async () => {
     closeSwitchMenu();
     await api.trailNew();
@@ -5930,3 +5941,90 @@ document.getElementById("cmd-scrim").addEventListener("click", closeCommandBar);
 // (B103: "Address bar searches or opens an address"). ⌘T and New tab show the
 // trail's canvas with its search bar ready (B102).
 
+
+// ---- The entry screen (B151) ----
+// Where NODE starts, and Home (⇧⌘O, or Home in the trail menu): a search that
+// starts a new trail named after it, the trails to pick up (newest first,
+// the last one at the top), and the media library.
+const entryEl = document.getElementById("entry");
+const entryInput = document.getElementById("entry-input");
+let entrySeq = 0;
+function entryOpen() {
+  return !entryEl.hidden;
+}
+async function openEntry() {
+  const seq = ++entrySeq;
+  entryEl.hidden = false;
+  entryInput.value = "";
+  setTimeout(() => entryEl.hidden || entryInput.focus({ preventScroll: true }), 0);
+  const [list, media] = await Promise.all([api.trailList?.().catch(() => []) || [], api.libraryList?.().catch(() => []) || []]);
+  if (seq !== entrySeq || entryEl.hidden) return;
+  const trails = (list || []).filter((t) => t.cards > 0).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+  const box = document.getElementById("entry-trails");
+  box.replaceChildren(
+    ...trails.slice(0, 5).map((t) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "entry-trail";
+      const mono = Object.assign(document.createElement("span"), { className: "cv-mono", textContent: t.mono || "" });
+      mono.setAttribute("aria-hidden", "true");
+      b.append(mono, Object.assign(document.createElement("span"), { className: "entry-trail-name", textContent: t.name || "Trail" }), Object.assign(document.createElement("span"), { className: "entry-trail-meta", textContent: `${t.cards} ${t.cards === 1 ? "card" : "cards"}${t.lastAt ? ` · ${ago(t.lastAt)}` : ""}` }));
+      b.addEventListener("click", () => pickUpTrail(t.id));
+      return b;
+    }),
+  );
+  if (!trails.length) box.append(Object.assign(document.createElement("p"), { className: "entry-help", textContent: "No trails yet. Start one with a search." }));
+  document.getElementById("entry-all-trails").hidden = trails.length <= 5;
+  const shown = (media || []).filter((m) => m.kind === "image" || m.kind === "video").slice(0, 6);
+  document.getElementById("entry-lib-count").textContent = media?.length ? `${media.length} ${media.length === 1 ? "item" : "items"}: screenshots, images, video and audio you saved.` : "Screenshots, images, video and audio you save go here.";
+  document.getElementById("entry-media").replaceChildren(
+    ...shown.map((m) => {
+      const el = document.createElement(m.kind === "video" ? "video" : "img");
+      el.src = m.mediaUrl;
+      if (m.kind === "video") el.preload = "metadata";
+      el.alt = "";
+      return el;
+    }),
+  );
+}
+function closeEntry() {
+  entrySeq++;
+  entryEl.hidden = true;
+}
+async function pickUpTrail(id) {
+  closeEntry();
+  const snap = await api.trailSwitch(id);
+  if (api.researchGet) adoptSession(await api.researchGet());
+  await refreshSideTrails(true);
+  refreshTimeline(true);
+  refreshCanvasData();
+  return snap;
+}
+document.getElementById("entry-search").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = entryInput.value.trim();
+  if (!q) return entryInput.focus();
+  const go = document.getElementById("entry-go");
+  go.disabled = true;
+  try {
+    await api.trailNew(q.replace(/\s+/g, " ").slice(0, 60));
+    if (api.researchGet) adoptSession(await api.researchGet());
+    closeEntry();
+    await refreshSideTrails(true);
+    refreshTimeline(true);
+    await api.trailSearch(q);
+  } finally {
+    go.disabled = false;
+  }
+});
+document.getElementById("entry-all-trails").addEventListener("click", () => openSwitchMenu());
+document.getElementById("entry-library").addEventListener("click", () => {
+  closeEntry();
+  openLibrary();
+});
+entryEl.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    closeEntry();
+    trailCanvas?.vp.focus({ preventScroll: true });
+  }
+});
