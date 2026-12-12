@@ -1210,6 +1210,13 @@ function openLibrary() {
 }
 
 async function renderShelf() {
+  // B150: folders and trails are for Library items only.
+  const items = !["history", "bookmarks", "downloads"].includes(shelfFolder);
+  document.getElementById("shelf-sub").hidden = !items;
+  if (!items) {
+    document.getElementById("shelf-folder-head").hidden = true;
+    document.querySelector(".lib-name-form")?.remove();
+  }
   if (shelfFolder === "history") {
     if (api?.historySearch) await renderHistoryShelf();
     return;
@@ -1223,10 +1230,14 @@ async function renderShelf() {
     return;
   }
   const rows = api?.libraryList ? await api.libraryList() : [];
-  const shown = shelfFolder === "all" ? rows : rows.filter((row) => row.folder === shelfFolder);
+  // B150: the folder and trail chosen too.
+  libFolders = api?.libraryFolders ? await api.libraryFolders() : [];
+  if (libFolder && !libFolders.some((f) => f.id === libFolder)) libFolder = "";
+  paintShelfSub(rows);
+  const shown = rows.filter((row) => (shelfFolder === "all" || row.folder === shelfFolder) && (!libFolder || row.collections?.includes(libFolder)) && (!libTrail || row.session?.id === libTrail));
   libraryList.innerHTML = "";
   if (!shown.length) {
-    libraryList.innerHTML = `<p class="help">Nothing here yet. Use Capture in the toolbar to save a screenshot, the page or its media.</p>`;
+    libraryList.innerHTML = libFolder || libTrail ? `<p class="help">Nothing here with these choices.${libFolder ? " Add items with Folders… on each item." : ""}</p>` : `<p class="help">Nothing here yet. Use Capture in the toolbar to save a screenshot, the page or its media.</p>`;
     return;
   }
   for (const item of shown) {
@@ -1293,7 +1304,18 @@ async function renderShelf() {
         }
       });
     }
-    meta.append(show, remove);
+    // B150: the folders this item is in, and Folders… to change them.
+    const inFolders = libFolders.filter((f) => item.collections?.includes(f.id));
+    if (inFolders.length) meta.append(Object.assign(document.createElement("p"), { className: "lib-in", textContent: `In ${inFolders.map((f) => f.name).join(", ")}` }));
+    const fold = document.createElement("button");
+    fold.className = "link";
+    fold.textContent = "Folders…";
+    fold.setAttribute("aria-haspopup", "dialog");
+    fold.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openFolderPicker(fold, item);
+    });
+    meta.append(fold, show, remove);
     card.append(meta);
     libraryList.append(card);
   }
@@ -1364,6 +1386,146 @@ document.getElementById("shelf-filters").addEventListener("click", (e) => {
   openLibrary();
 });
 document.getElementById("library-folder").addEventListener("click", () => api?.openLibraryFolder?.());
+
+// ---- Library folders (B150) ----
+// Folder chips (All folders, each folder with its count, New Folder…) and a
+// trail menu above the items; Folders… on an item puts it in or takes it out.
+let libFolders = [];
+let libFolder = "";
+let libTrail = "";
+function paintShelfSub(rows) {
+  const box = document.getElementById("shelf-folders");
+  const chip = (label, id, extra = {}) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `chip${libFolder === id ? " active" : ""}`;
+    b.textContent = label;
+    b.setAttribute("aria-pressed", String(libFolder === id));
+    if (extra.title) b.title = extra.title;
+    b.addEventListener("click", () => {
+      libFolder = id;
+      renderShelf();
+    });
+    return b;
+  };
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "chip";
+  add.id = "shelf-folder-new";
+  add.textContent = "New Folder…";
+  add.addEventListener("click", () => askFolderName("New folder", "", async (name) => {
+    const r = await api.libraryFolderNew(name);
+    if (r.ok) libFolder = r.folder.id;
+    return r;
+  }));
+  box.replaceChildren(chip("All folders", ""), ...libFolders.map((f) => chip(`${f.name} · ${f.count}`, f.id)), add);
+  // Trails the items came from.
+  const sel = document.getElementById("shelf-trail");
+  const trails = new Map();
+  for (const r of rows) if (r.session?.id) trails.set(r.session.id, { name: r.session.name || "Trail", n: (trails.get(r.session.id)?.n || 0) + 1 });
+  if (libTrail && !trails.has(libTrail)) libTrail = "";
+  sel.replaceChildren(new Option("All trails", ""), ...[...trails].map(([id, t]) => new Option(`${t.name} · ${t.n}`, id)));
+  sel.value = libTrail;
+  const head = document.getElementById("shelf-folder-head");
+  const f = libFolders.find((x) => x.id === libFolder);
+  head.hidden = !f;
+  if (f) document.getElementById("shelf-folder-name").textContent = f.name;
+}
+document.getElementById("shelf-trail").addEventListener("change", (e) => {
+  libTrail = e.target.value;
+  renderShelf();
+});
+document.getElementById("shelf-folder-rename").addEventListener("click", () => {
+  const f = libFolders.find((x) => x.id === libFolder);
+  if (f) askFolderName("Rename folder", f.name, (name) => api.libraryFolderRename(f.id, name));
+});
+document.getElementById("shelf-folder-delete").addEventListener("click", async () => {
+  const f = libFolders.find((x) => x.id === libFolder);
+  if (!f) return;
+  await api.libraryFolderDelete(f.id);
+  libFolder = "";
+  renderShelf();
+});
+// A small inline form for a folder name (no browser prompt dialogs).
+function askFolderName(title, value, save) {
+  document.querySelector(".lib-name-form")?.remove();
+  const form = document.createElement("form");
+  form.className = "lib-name-form";
+  form.setAttribute("aria-label", title);
+  const input = Object.assign(document.createElement("input"), { type: "text", value, maxLength: 60, placeholder: "Folder name" });
+  input.setAttribute("aria-label", title);
+  const ok = Object.assign(document.createElement("button"), { type: "submit", className: "chip", textContent: "Save" });
+  const cancel = Object.assign(document.createElement("button"), { type: "button", className: "chip", textContent: "Cancel" });
+  const msg = Object.assign(document.createElement("span"), { className: "help" });
+  msg.setAttribute("role", "status");
+  form.append(input, ok, cancel, msg);
+  cancel.addEventListener("click", () => form.remove());
+  input.addEventListener("keydown", (e) => e.key === "Escape" && (e.stopPropagation(), form.remove()));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await save(input.value);
+    if (r && !r.ok) return (msg.textContent = r.error);
+    form.remove();
+    renderShelf();
+  });
+  document.getElementById("shelf-sub").after(form);
+  input.focus();
+  input.select();
+}
+// Folders… on an item: a checkbox per folder, and a new folder.
+function openFolderPicker(anchor, item) {
+  document.querySelector(".lib-picker")?.remove();
+  const pop = document.createElement("div");
+  pop.className = "lib-picker";
+  pop.setAttribute("role", "dialog");
+  pop.setAttribute("aria-label", "Folders for this item");
+  const have = new Set(item.collections || []);
+  for (const f of libFolders) {
+    const row = document.createElement("label");
+    row.className = "toggle";
+    const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: have.has(f.id) });
+    cb.addEventListener("change", async () => {
+      await api.libraryFolderSet(item.id, f.id, cb.checked);
+      if (cb.checked) have.add(f.id);
+      else have.delete(f.id);
+      item.collections = [...have];
+      renderShelf();
+    });
+    row.append(cb, ` ${f.name}`);
+    pop.append(row);
+  }
+  if (!libFolders.length) pop.append(Object.assign(document.createElement("p"), { className: "help", textContent: "No folders yet." }));
+  const form = document.createElement("form");
+  const input = Object.assign(document.createElement("input"), { type: "text", maxLength: 60, placeholder: "New folder" });
+  input.setAttribute("aria-label", "New folder");
+  const msg = Object.assign(document.createElement("span"), { className: "help" });
+  form.append(input, msg);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await api.libraryFolderNew(input.value);
+    if (!r.ok) return (msg.textContent = r.error);
+    await api.libraryFolderSet(item.id, r.folder.id, true);
+    item.collections = [...have, r.folder.id];
+    pop.remove();
+    renderShelf();
+  });
+  pop.append(form);
+  anchor.after(pop);
+  const close = (e) => {
+    if (pop.contains(e.target) || e.target === anchor) return;
+    pop.remove();
+    document.removeEventListener("pointerdown", close, true);
+  };
+  setTimeout(() => document.addEventListener("pointerdown", close, true), 0);
+  pop.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      pop.remove();
+      anchor.focus();
+    }
+  });
+  (pop.querySelector("input[type=checkbox]") || input).focus();
+}
 
 window.addEventListener("keydown", (e) => {
   const t = e.target;

@@ -345,6 +345,17 @@
           </div>
           <button class="chip" id="library-folder">Show folder</button>
         </div>
+        <!-- B150: folders outside of trails, and the trail each item came from. -->
+        <div class="shelf-sub" id="shelf-sub">
+          <div class="shelf-folders" id="shelf-folders" role="group" aria-label="Folders"></div>
+          <label class="shelf-trail"><span>Trail</span><select id="shelf-trail" aria-label="Trail"></select></label>
+        </div>
+        <div class="shelf-folder-head" id="shelf-folder-head" hidden>
+          <strong id="shelf-folder-name"></strong>
+          <button type="button" class="link" id="shelf-folder-rename">Rename</button>
+          <button type="button" class="link danger" id="shelf-folder-delete">Delete Folder</button>
+          <span class="help">Deleting a folder keeps its items.</span>
+        </div>
         <div class="shelf-grid" id="library-list"></div>
       </section>
         <div id="trail-pane" class="menu-section" hidden>

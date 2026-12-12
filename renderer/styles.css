@@ -1872,3 +1872,15 @@ body.side .entry { grid-column: 2; grid-row: 1; border: 1px solid var(--line); m
 .entry-thumbs img, .entry-thumbs video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-raised); border-radius: var(--radius-sm); display: block; }
 .entry-btn { height: 36px; padding: 0 14px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-md); font: 14px var(--sans); cursor: pointer; }
 .entry-btn:hover, .entry-btn:focus-visible { border-color: var(--signal); }
+
+/* B150: Library folders and the trail menu. */
+.shelf-sub { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 0 16px; }
+.shelf-folders { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+.shelf-trail { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 12px; }
+.shelf-trail select { background: var(--bg-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-sm); height: 28px; padding: 0 6px; }
+.shelf-folder-head { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 0 16px; }
+.lib-name-form { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 0 16px; }
+.lib-name-form input, .lib-picker input[type="text"] { background: var(--bg-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-sm); height: 28px; padding: 0 8px; font: 13px var(--sans); }
+.poster .meta .lib-in { color: var(--accent); }
+.lib-picker { position: relative; z-index: 5; margin-top: 6px; padding: 8px; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: 4px; }
+.lib-picker form { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
