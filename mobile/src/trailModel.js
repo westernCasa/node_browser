@@ -188,6 +188,30 @@ function shareText(store, id, { by = "", note = "", startHere = "", timeline = t
   });
 }
 
+// ---- the media library on the phone (B151) ----
+// Pictures, videos and recordings kept on this phone, from every trail,
+// newest first: a capture's picture and an offline item's file.
+function allMedia(store) {
+  const out = [];
+  for (const t of store.list()) {
+    const snap = store.snapshot(t.id);
+    for (const c of snap?.cards || []) {
+      if (c.removed || (c.url && isSensitiveUrl(c.url))) continue;
+      const uri = cardShot(c) || (c.kind === "media" && /^file:/.test(c.localFile || "") ? c.localFile : "");
+      if (!uri) continue;
+      out.push({ trail: t.id, trailName: t.name || "Trail", card: c.id, title: c.title || (c.kind === "capture" ? "Screenshot" : "Item"), uri, kind: c.kind === "media" ? c.media || "image" : "image", at: c.placedAt || c.at || 0 });
+    }
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+// Trails to pick up on the entry screen: those with cards, newest first.
+function pickUpTrails(store) {
+  return store
+    .list()
+    .filter((t) => t.cards > 0)
+    .sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+}
+
 // ---- exports for other tools (B148) ----
 // The files on this phone a trail's cards can carry: a capture's picture and
 // an offline item's photo or scan (file addresses only).
@@ -233,6 +257,8 @@ const byteLength = (text) => {
 };
 
 module.exports = { needsLive, cardShot,
+  allMedia,
+  pickUpTrails,
   exportMedia,
   exportFiles,
   EXPORT_FORMATS,

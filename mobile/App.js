@@ -34,13 +34,15 @@ import FullTextSheet from "./src/components/FullTextSheet";
 import { captureRef } from "react-native-view-shot";
 import { Directory, File, Paths } from "expo-file-system";
 import SettingsSheet from "./src/components/SettingsSheet";
+import EntryScreen from "./src/components/EntryScreen";
+import MediaLibrary from "./src/components/MediaLibrary";
 import Sheet from "./src/components/Sheet";
 import MosaicLayoutSheet from "./src/components/MosaicLayoutPicker";
 const { layoutRects, isLayout } = require("./src/mosaicLayout");
 
 const { SuggestController } = require("../core/controller");
 const { PlaybackLimiter } = require("../core/playback");
-const { HOME_URL, normalizeUrl } = require("../core/urls");
+const { HOME_URL, SEARCH_URL, normalizeUrl } = require("../core/urls");
 
 const WIDE = 700; // tablets, and large phones in landscape
 const PHONE_TILES = 4; // most tiles shown at once on a phone screen
@@ -190,6 +192,11 @@ function Browser({ services }) {
   const [trailVersion, setTrailVersion] = useState(0);
   // The phone opens on the trail (doc 23, entry points: "Phone app → timeline list").
   const [home, setHomeState] = useState(true);
+  // B151: NODE starts on the entry screen; Home in the trail screen brings it back.
+  const [entry, setEntry] = useState(true);
+  const [library, setLibrary] = useState(false);
+  const entryRef = useRef(true);
+  entryRef.current = entry;
   const homeRef = useRef(true);
   const setHome = (on) => {
     homeRef.current = on;
@@ -643,6 +650,10 @@ function Browser({ services }) {
   // trail; on the trail, let the system handle it.
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (entryRef.current) {
+        setEntry(false);
+        return true;
+      }
       if (homeRef.current) return false;
       if (galleryRef.current) {
         setGallery(false);
@@ -937,6 +948,7 @@ function Browser({ services }) {
               tabCount={shown.length}
               tabsRow={<TrailTabsRow tabs={shown} activeId={active?.id} onOpen={focusTab} onClose={closeTab} onDrawer={() => setSheet("tabs")} onNew={() => addTab(HOME_URL)} />}
               onBrowse={() => setHome(false)}
+              onHome={() => setEntry(true)}
               onOpenUrl={(url, spot) => {
                 setHome(false);
                 // B134: a screenshot's page opens where it was taken.
@@ -949,6 +961,34 @@ function Browser({ services }) {
               }}
             />
           </SafeAreaView>
+        </View>
+      ) : null}
+      {/* B151: the entry screen, over the trail screen and the browser. */}
+      {entry ? (
+        <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 60, elevation: 60, backgroundColor: colors.bg }}>
+          <EntryScreen
+            services={services}
+            onStart={(q) => {
+              services.research.create(q.replace(/\s+/g, " ").slice(0, 60));
+              const url = SEARCH_URL + encodeURIComponent(q);
+              services.trails.searchCard(services.research.current.id, { query: q, url });
+              trailChanged();
+              setEntry(false);
+              setHome(false);
+              addTab(url, true, { fromTrail: true });
+            }}
+            onPickUp={(id) => {
+              if (id !== services.research.current.id) services.research.switchTo(id);
+              trailChanged();
+              setEntry(false);
+              setHome(true);
+            }}
+            onLibrary={() => setLibrary(true)}
+            onClose={() => {
+              setEntry(false);
+              setHome(true);
+            }}
+          />
         </View>
       ) : null}
       </BlurTargetView>
@@ -1140,6 +1180,19 @@ function Browser({ services }) {
         soundAll={soundAll}
         onToggleSoundAll={() => setSoundAll(!soundAll)}
         canMosaic={canMosaic}
+      />
+      <MediaLibrary
+        visible={library}
+        services={services}
+        version={trailVersion}
+        onClose={() => setLibrary(false)}
+        onOpenTrail={(id) => {
+          if (id !== services.research.current.id) services.research.switchTo(id);
+          trailChanged();
+          setLibrary(false);
+          setEntry(false);
+          setHome(true);
+        }}
       />
       <SettingsSheet visible={sheet === "settings"} onClose={() => setSheet(null)} services={services} mosaicLayout={layout} onMosaicLayout={setLayout} wide={wide} />
       <MosaicLayoutSheet visible={sheet === "layout"} onClose={() => setSheet(null)} value={layout} onChange={setLayout} wide={wide} />

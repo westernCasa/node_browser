@@ -93,7 +93,7 @@ contextBridge.exposeInMainWorld("scout", {
   trailNote: (o) => ipcRenderer.invoke("trail:note", o),
   trailSearch: (q, opts) => ipcRenderer.invoke("trail:search", q, opts),
   ladder: (level) => ipcRenderer.invoke("layout:ladder", level),
-  canvasShow: () => ipcRenderer.invoke("canvas:show"),
+  canvasShow: (opts) => ipcRenderer.invoke("canvas:show", opts),
   surveyCard: () => ipcRenderer.invoke("survey:card"),
   surveyCardAnswer: (act) => ipcRenderer.invoke("survey:card-answer", act),
   threadAdd: (d) => ipcRenderer.invoke("threads:add", d),

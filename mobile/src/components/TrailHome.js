@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Keyboard, PanResponder, Pressable, Text, TextInput, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { colors, ui } from "../theme";
 import Button from "./Button";
 import Sheet from "./Sheet";
@@ -25,7 +26,7 @@ const M = require("../trailModel");
 const { createEditor } = require("../trailEdit");
 
 
-export default function TrailHome({ services, controller, onBrowse, onOpenUrl, onSearch, tabCount, version, bump, tabsRow }) {
+export default function TrailHome({ services, controller, onBrowse, onOpenUrl, onSearch, onHome, tabCount, version, bump, tabsRow }) {
   const store = services.trails;
   const research = services.research;
   const [shownId, setShownId] = useState(() => research.current.id);
@@ -131,6 +132,12 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
       {/* Trail switcher: initials, name, last visit; Share next to it. Swipe it
           sideways for the next or previous trail (no dots, Sven 2026-11-26). */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6 }} {...swipe.panHandlers}>
+        {/* B151: Home: start a search, pick up a trail, or the library. */}
+        {onHome ? (
+          <Pressable onPress={onHome} accessibilityRole="button" accessibilityLabel="Home" accessibilityHint="Start a search, pick up a trail or open the media library" hitSlop={6} style={{ width: 36, height: 44, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="home-outline" size={20} color={colors.mute} />
+          </Pressable>
+        ) : null}
         <Pressable
           onPress={() => setMenu(true)}
           style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}
