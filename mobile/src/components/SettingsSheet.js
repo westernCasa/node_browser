@@ -46,6 +46,7 @@ export default function SettingsSheet({ visible, onClose, services, mosaicLayout
   const [msg, setMsg] = useState("");
   const [consents, setConsents] = useState(() => ({ ...(s.aiConsent || {}) }));
   const [wipe, setWipe] = useState(false); // "Delete all NODE data" asks first
+  const [panicLock, setPanicLock] = useState(() => s.panic?.lock !== false); // B149
   const setProv = (id, patch) => setP({ ...p, [id]: { ...p[id], ...patch } });
 
   const save = async () => {
@@ -70,6 +71,19 @@ export default function SettingsSheet({ visible, onClose, services, mosaicLayout
       <MosaicLayoutList value={mosaicLayout} onChange={onMosaicLayout} wide={wide} />
 
       {services.sync ? <SyncSettings sync={services.sync} /> : null}
+
+      <Text style={ui.kicker} accessibilityRole="header">
+        Lock button
+      </Text>
+      <Text style={ui.help}>The lock in the address field covers NODE with a plain page and pauses and mutes every tab.</Text>
+      <Toggle
+        label="Coming back needs Face ID or passcode"
+        value={panicLock}
+        onChange={(v) => {
+          setPanicLock(v);
+          services.saveSettings({ panic: { lock: v } });
+        }}
+      />
 
       <Text style={ui.kicker} accessibilityRole="header">
         Search

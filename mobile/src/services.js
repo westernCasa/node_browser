@@ -88,6 +88,8 @@ export async function createServices() {
   settings.ai.grok.key = (await SecureStore.getItemAsync(SECRET_KEYS.grok)) || "";
   // M19 full text: off until the person turns it on; email and key in the keychain.
   settings.fulltext = { enabled: false, tutorialSeen: false, ...(safeParse(storage.read("settings.json")).fulltext || {}) };
+  // B149: the lock button; coming back needs Face ID / the passcode (on by default).
+  settings.panic = { lock: true, ...(safeParse(storage.read("settings.json")).panic || {}) };
   settings.fulltext.email = (await SecureStore.getItemAsync(SECRET_KEYS.unpaywallEmail)) || "";
   settings.fulltext.openalexKey = (await SecureStore.getItemAsync(SECRET_KEYS.openalex)) || "";
 
@@ -126,6 +128,7 @@ export async function createServices() {
     await SecureStore.setItemAsync(SECRET_KEYS.grok, settings.ai.grok.key || "");
     if (next.fulltext) settings.fulltext = { ...settings.fulltext, ...next.fulltext };
     if (next.aiConsent) settings.aiConsent = { ...next.aiConsent };
+    if (next.panic) settings.panic = { ...settings.panic, lock: next.panic.lock !== false };
     await SecureStore.setItemAsync(SECRET_KEYS.unpaywallEmail, String(settings.fulltext.email || "").trim());
     await SecureStore.setItemAsync(SECRET_KEYS.openalex, String(settings.fulltext.openalexKey || "").trim());
     const disk = JSON.parse(JSON.stringify(settings));

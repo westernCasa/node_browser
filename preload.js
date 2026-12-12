@@ -107,6 +107,11 @@ contextBridge.exposeInMainWorld("scout", {
   noteAdd: (url, text) => ipcRenderer.invoke("notes:add", url, text),
   trailSharePreview: () => ipcRenderer.invoke("trail:share-preview"),
   trailShareSave: (opts) => ipcRenderer.invoke("trail:share-save", opts),
+  // B149: the panic key.
+  panicStart: () => ipcRenderer.invoke("panic:start"),
+  panicUnlock: (code) => ipcRenderer.invoke("panic:unlock", code),
+  panicState: () => ipcRenderer.invoke("panic:state"),
+  panicSetCode: (next, old) => ipcRenderer.invoke("panic:set-code", next, old),
   trailShareText: (opts) => ipcRenderer.invoke("trail:share-text", opts),
   trailShowFile: (file) => ipcRenderer.invoke("trail:show-file", file),
   sharedChoose: () => ipcRenderer.invoke("trail:shared-choose"),
