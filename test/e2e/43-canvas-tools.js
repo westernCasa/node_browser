@@ -180,7 +180,7 @@ const server = http.createServer((req, res) => {
   await key("n");
   await ui.mouse.click(spot.x, spot.y);
   await sleep(300);
-  await ui.keyboard.press("Enter");
+  await ui.keyboard.press("Control+Enter"); // B153: Enter is a new line in a note; Ctrl/⌘+Enter saves
   await sleep(500);
   check("an empty one is not kept", !(await snap()).cards.some((c) => c.kind === "note"));
   spot = await emptySpot();
@@ -188,9 +188,9 @@ const server = http.createServer((req, res) => {
   await ui.mouse.click(spot.x, spot.y);
   await sleep(300);
   await ui.keyboard.type("Feed it twice a day in summer.");
-  await ui.keyboard.press("Enter");
+  await ui.keyboard.press("Control+Enter");
   await sleep(800);
-  check("Note: click, type, Enter adds a note card", (await snap()).cards.some((c) => c.kind === "note" && c.text === "Feed it twice a day in summer."));
+  check("Note: click, type, Ctrl+Enter adds a note card", (await snap()).cards.some((c) => c.kind === "note" && c.text === "Feed it twice a day in summer."));
 
   // Events with their own times.
   const ev = fs.readFileSync(path.join(userData, "trails", "s-tools", "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));

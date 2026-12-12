@@ -8,6 +8,7 @@ import { colors, ui } from "../theme";
 import Button from "./Button";
 import { liveUri } from "../liveShots";
 import SiteIcon from "./SiteIcon";
+import NoteView from "./NoteView";
 
 const M = require("../trailModel");
 // B134: a screenshot from another device, drawn again here from its page.
@@ -236,9 +237,16 @@ export default function TrailCanvas({ snap, onCard, shown = null, focus = null, 
                       accessibilityLabel="Screenshot of the page"
                     />
                   ) : (
+                    c.kind === "note" ? (
+                      // B153: a note shows its first lines formatted, in its font.
+                      <View style={{ marginTop: 6, maxHeight: 120, overflow: "hidden" }}>
+                        <NoteView text={c.text} font={c.font} compact maxBlocks={4} />
+                      </View>
+                    ) : (
                     <Text style={{ color: colors.text, fontSize: 22, lineHeight: 27, fontWeight: "600", marginTop: 6 }} numberOfLines={3}>
                       {f.title}
                     </Text>
+                    )
                   )}
                   {f.text && !(shotOf(c) && !noShot.has(c.id)) ? (
                     <Text style={{ color: colors.mute, fontSize: 16, marginTop: 6, lineHeight: 21 }} numberOfLines={4}>

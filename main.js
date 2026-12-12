@@ -4850,7 +4850,9 @@ ipcMain.handle("trail:question", (_e, { x, y, title } = {}) =>
     return trailStore.questionCard(id, { id: `t${Date.now().toString(36)}`, title: t, status: "open", by: loadSettings().displayName || "", at: Date.now(), replies: [] }, { place: { x: Math.round(Number(x)), y: Math.round(Number(y)) } });
   }),
 );
-ipcMain.handle("trail:note", (_e, { x, y, text } = {}) => canvasEdit((id) => trailStore.freeNote(id, { x: Number(x), y: Number(y), text, by: loadSettings().displayName || "" })));
+ipcMain.handle("trail:note", (_e, { x, y, text, font } = {}) => canvasEdit((id) => trailStore.freeNote(id, { x: Number(x), y: Number(y), text, font, by: loadSettings().displayName || "" })));
+// B153: a note edited after it was added (text and font).
+ipcMain.handle("trail:note-edit", (_e, card, { text, font } = {}) => canvasEdit((id) => trailStore.editNote(id, String(card), { text, font })));
 // A web search (B106): a search card on the trail and the results in a tab.
 // opts.tab: show the results in that tab (a search typed in a page's address
 // bar) instead of a new one. opts.private: a private tab, no card.
