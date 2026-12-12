@@ -31,7 +31,7 @@ const CARD_KINDS = new Set(["page", "video", "capture", "report", "question", "n
 const LINE_KINDS = new Set(["nav", "auto", "you", "suggested"]);
 // B94: "samples" (one page is a sample or example of the other) and
 // "same source as" (both come from the same source).
-const LINE_LABELS = new Set(["", "supports", "contradicts", "answers", "raises", "samples", "same source as"]);
+const LINE_LABELS = new Set(["", "supports", "contradicts", "answers", "raises", "samples", "same source as", "part of"]); // B154: "part of" (a sub-question)
 // Card sizes at 100% zoom, by kind (handoff: cards 240-260 px wide).
 const SIZE = {
   page: [260, 200],
@@ -1346,6 +1346,69 @@ class TrailStore {
       if (p && c) this.link(id, p.id, c.id, { kind: "you", at: th.at || at });
     }
     return c;
+  }
+  // ---- sub-points on a question (B154) ----
+  // A checklist inside a question card: [{ id, text, done, by, at, card }].
+  // card: the question card the point became. Each change is an "edited"
+  // event with its own time; the card grows with its points.
+  questionFit(c) {
+    const [, h] = SIZE.question;
+    c.h = Math.min(640, Math.max(c.h || h, h + 26 * (c.points || []).length + (c.points?.length ? 12 : 0)));
+  }
+  addPoint(id, cardId, text, { by = "", at = this.now() } = {}) {
+    const c = this.card(id, cardId);
+    const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!c || c.kind !== "question" || c.removed || this.get(id).trail.readonly || !t) return null;
+    c.points = c.points || [];
+    if (c.points.length >= 50) return null;
+    const pt = { id: shortId("p"), text: t, done: false, by, at };
+    c.points.push(pt);
+    this.questionFit(c);
+    this.event(id, { type: "edited", card: cardId, at, data: { point: { op: "add", id: pt.id, text: t } } });
+    this.save(id);
+    return pt;
+  }
+  // patch: { text, done }.
+  setPoint(id, cardId, pointId, patch = {}, { at = this.now() } = {}) {
+    const c = this.card(id, cardId);
+    const pt = c?.points?.find((p) => p.id === pointId);
+    if (!pt || this.get(id).trail.readonly) return null;
+    const data = { op: "change", id: pointId };
+    if ("done" in patch && Boolean(patch.done) !== pt.done) data.done = pt.done = Boolean(patch.done);
+    if (patch.text !== undefined) {
+      const t = String(patch.text || "").replace(/\s+/g, " ").trim().slice(0, 300);
+      if (t && t !== pt.text) data.text = pt.text = t;
+    }
+    if (Object.keys(data).length === 2) return pt;
+    this.event(id, { type: "edited", card: cardId, at, data: { point: data } });
+    this.save(id);
+    return pt;
+  }
+  removePoint(id, cardId, pointId, { at = this.now() } = {}) {
+    const c = this.card(id, cardId);
+    const i = c?.points?.findIndex((p) => p.id === pointId) ?? -1;
+    if (i < 0 || this.get(id).trail.readonly) return null;
+    const [pt] = c.points.splice(i, 1);
+    this.event(id, { type: "edited", card: cardId, at, data: { point: { op: "remove", id: pointId } } });
+    this.save(id);
+    return pt;
+  }
+  // A sub-point becomes its own question card, next to the question, with a
+  // drawn "part of" line to it. The point stays, marked with the new card.
+  pointToQuestion(id, cardId, pointId, { by = "", at = this.now() } = {}) {
+    const c = this.card(id, cardId);
+    const pt = c?.points?.find((p) => p.id === pointId);
+    if (!pt || this.get(id).trail.readonly) return null;
+    if (pt.card && this.card(id, pt.card) && !this.card(id, pt.card).removed) return this.card(id, pt.card);
+    const [w, h] = SIZE.question;
+    const spot = this.spotNear(id, c, w, h);
+    const q = this.questionCard(id, { id: `t${at.toString(36)}${pointId.slice(-3)}`, title: pt.text, status: pt.done ? "resolved" : "open", by, at, replies: [] }, { at, place: spot });
+    if (!q) return null;
+    pt.card = q.id;
+    this.link(id, q.id, c.id, { kind: "you", label: "part of", at });
+    this.event(id, { type: "edited", card: cardId, at, data: { point: { op: "question", id: pointId, card: q.id } } });
+    this.save(id);
+    return q;
   }
   reportCard(id, rep, { place } = {}) {
     const cid = hashId("r", rep.file || "", String(rep.at || ""));

@@ -4850,6 +4850,19 @@ ipcMain.handle("trail:question", (_e, { x, y, title } = {}) =>
     return trailStore.questionCard(id, { id: `t${Date.now().toString(36)}`, title: t, status: "open", by: loadSettings().displayName || "", at: Date.now(), replies: [] }, { place: { x: Math.round(Number(x)), y: Math.round(Number(y)) } });
   }),
 );
+// B154: sub-points on a question. op: "add" (text), "set" (point, done or
+// text), "remove" (point), "question" (point: it becomes its own question).
+ipcMain.handle("trail:point", (_e, card, op, o = {}) =>
+  canvasEdit((id) => {
+    const by = loadSettings().displayName || "";
+    const c = String(card || "");
+    if (op === "add") return trailStore.addPoint(id, c, o.text, { by });
+    if (op === "set") return trailStore.setPoint(id, c, String(o.point || ""), { ...(o.done !== undefined ? { done: Boolean(o.done) } : {}), ...(o.text !== undefined ? { text: o.text } : {}) });
+    if (op === "remove") return trailStore.removePoint(id, c, String(o.point || ""));
+    if (op === "question") return trailStore.pointToQuestion(id, c, String(o.point || ""), { by });
+    return null;
+  }),
+);
 ipcMain.handle("trail:note", (_e, { x, y, text } = {}) => canvasEdit((id) => trailStore.freeNote(id, { x: Number(x), y: Number(y), text, by: loadSettings().displayName || "" })));
 // A web search (B106): a search card on the trail and the results in a tab.
 // opts.tab: show the results in that tab (a search typed in a page's address

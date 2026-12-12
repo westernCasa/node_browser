@@ -4238,6 +4238,7 @@ async function openCanvas({ focus = false, select = "" } = {}) {
     groupRename: (id, label) => api.trailGroupRename(id, label),
     question: (o) => api.trailQuestion(o),
     note: (o) => api.trailNote(o),
+    point: (card, op, o) => api.trailPoint(card, op, o), // B154
     // "n selected · View in Mosaic": the pages of the chosen cards, as tiles.
     mosaic: (ids) => viewInMosaic(ids),
     // B106: the search bar's choices.

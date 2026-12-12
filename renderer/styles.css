@@ -1847,3 +1847,18 @@ body.sb-replaying .sb-timeline { display: none; }
 #canvas .cv-card-more dt { font: 10.5px/16px var(--mono); letter-spacing: 0.04em; text-transform: uppercase; }
 #canvas .cv-card-more dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { #canvas .cv-resize { transition: none; } }
+
+/* B154: sub-points on a question card. */
+#canvas .cv-card.k-question { display: flex; flex-direction: column; }
+#canvas .cv-points-box { flex: 1; min-height: 0; overflow: auto; margin-top: 6px; }
+#canvas .cv-points-count { color: var(--ink-muted); font: 11px var(--mono); letter-spacing: 0.04em; margin-bottom: 2px; }
+#canvas .cv-points { list-style: none; margin: 0; padding: 0; }
+#canvas .cv-point { display: flex; align-items: center; gap: 6px; min-height: 26px; font-size: 13px; line-height: 18px; }
+#canvas .cv-point.done .cv-point-text { color: var(--ink-muted); text-decoration: line-through; }
+#canvas .cv-point-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#canvas .cv-point-box { flex: none; width: 16px; height: 16px; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: transparent; cursor: pointer; position: relative; }
+#canvas .cv-point-box[aria-checked="true"] { background: var(--signal); border-color: var(--signal); }
+#canvas .cv-point-box[aria-checked="true"]::after { content: ""; position: absolute; left: 4px; top: 1px; width: 5px; height: 9px; border: solid var(--on-signal); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#canvas .cv-point-act { flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font-size: 13px; cursor: pointer; opacity: 0; }
+#canvas .cv-point:hover .cv-point-act, #canvas .cv-point-act:focus-visible, #canvas .cv-card.selected .cv-point-act { opacity: 1; }
+#canvas .cv-point-act:hover { color: var(--ink); border-color: var(--line); }

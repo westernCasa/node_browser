@@ -69,7 +69,11 @@ function cardFace(c) {
   const title = TrailFile.cardTitle(c);
   let text = "";
   if (c.kind === "capture") text = c.quote ? `“${c.quote}”` : "";
-  else if (c.kind === "question") text = c.status === "resolved" ? `Resolved${c.conclusion ? `: ${c.conclusion}` : ""}` : lastReplyText(c.replies) || "Open question";
+  else if (c.kind === "question") {
+    text = c.status === "resolved" ? `Resolved${c.conclusion ? `: ${c.conclusion}` : ""}` : lastReplyText(c.replies) || "Open question";
+    // B154: how many sub-points are done.
+    if (c.points?.length) text = `${c.points.filter((p) => p.done).length} of ${c.points.length} sub-points done · ${text}`;
+  }
   else if (c.kind === "report") text = c.text || c.excerpt || "";
   else if (c.kind === "note") text = c.title ? c.text || "" : "";
   else text = c.excerpt || c.text || (c.keywords || []).join(", ");

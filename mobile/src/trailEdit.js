@@ -17,6 +17,7 @@ const LABELS = [
   { id: "raises", label: "Raises" },
   { id: "samples", label: "Samples" }, // B94
   { id: "same source as", label: "Same source as" },
+  { id: "part of", label: "Part of" }, // B154: a sub-question
 ];
 
 function createEditor({ store, research, by = () => "" }) {
@@ -121,6 +122,43 @@ function createEditor({ store, research, by = () => "" }) {
       const was = c.text;
       const r = edit((tid) => store.updateCard(tid, cid, { text: t }));
       return wrap(r, () => store.updateCard(id(), cid, { text: was }), "Note changed.");
+    },
+
+    // ---- sub-points on a question (B154), as core TrailStore records them ----
+    addPoint(cid, text) {
+      if (!editable() || !String(text || "").trim()) return null;
+      const r = edit((tid) => store.addPoint(tid, cid, text, { by: by() }));
+      return wrap(r, () => store.removePoint(id(), cid, r.id), "Sub-point added.");
+    },
+    setPointDone(cid, pid, done) {
+      const r = edit((tid) => store.setPoint(tid, cid, pid, { done }));
+      return wrap(r, () => store.setPoint(id(), cid, pid, { done: !done }), done ? "Sub-point done." : "Sub-point not done.");
+    },
+    removePoint(cid, pid) {
+      const c = card(cid);
+      const i = c?.points?.findIndex((p) => p.id === pid) ?? -1;
+      const was = i >= 0 ? { ...c.points[i] } : null;
+      const r = edit((tid) => store.removePoint(tid, cid, pid));
+      return wrap(r, () => {
+        const cc = card(cid);
+        if (cc && was) {
+          cc.points = cc.points || [];
+          cc.points.splice(Math.min(i, cc.points.length), 0, was);
+          store.updateCard(id(), cid, { points: cc.points });
+        }
+      }, "Sub-point removed.");
+    },
+    pointToQuestion(cid, pid) {
+      const r = edit((tid) => store.pointToQuestion(tid, cid, pid, { by: by() }));
+      return wrap(r, () => {
+        store.deleteCard(id(), r.id);
+        const cc = card(cid);
+        const p = cc?.points?.find((x) => x.id === pid);
+        if (p) {
+          delete p.card;
+          store.updateCard(id(), cid, { points: cc.points });
+        }
+      }, "Sub-point is a question now.");
     },
 
     // A question is a thread, shown as a question card where it was placed.

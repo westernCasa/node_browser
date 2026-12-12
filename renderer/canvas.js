@@ -134,9 +134,10 @@
     ["raises", "Raises"],
     ["samples", "Samples"], // B94
     ["same source as", "Same source as"],
+    ["part of", "Part of"], // B154: a sub-question
     ["", "No label"],
   ];
-  const LABEL_TEXT = { supports: "Supports", contradicts: "Contradicts", answers: "Answers", raises: "Raises", samples: "Samples", "same source as": "Same source as" };
+  const LABEL_TEXT = { supports: "Supports", contradicts: "Contradicts", answers: "Answers", raises: "Raises", samples: "Samples", "same source as": "Same source as", "part of": "Part of" };
   const looksLikeAddress = (q) => /^[a-z][a-z0-9+.-]*:\/\//i.test(q) || /^(localhost|[\w-]+(\.[\w-]+)+)(:\d+)?(\/\S*)?$/i.test(q);
   // "41:12" and back, for moments (B88).
   const clockText = (t) => {
@@ -411,7 +412,12 @@
         if (c) await this.hooks.watch?.(c.id, !c.watch?.on);
       });
       this.selWatch = wt;
-      this.selBar.append(this.selMeta, openB, cp, wt, ar, rm);
+      // B154: a sub-point on a question.
+      const ap = h("button", "cv-selbar-btn", "Add sub-point");
+      ap.type = "button";
+      ap.addEventListener("click", () => this.selected && this.openPointInput(this.selected));
+      this.selPoint = ap;
+      this.selBar.append(this.selMeta, openB, ap, cp, wt, ar, rm);
       // Opened trail files are read only (B109): trying to change one says so.
       this.roMsg = h("div", "cv-readonly-msg", "Read only. Save as new trail to change it.");
       this.roMsg.setAttribute("role", "status");
@@ -490,7 +496,7 @@
       };
       vp.addEventListener("pointerdown", (e) => {
         // Media controls on a card (B114) take their own clicks.
-        if (e.target.closest?.(".cv-media-ctl, video[controls]")) return;
+        if (e.target.closest?.(".cv-media-ctl, video[controls], .cv-point-ctl")) return; // B154: sub-point controls too
         if (e.button !== 0 || e.target.closest(".cv-edit, .cv-menu")) return;
         this.closeMenu();
         const card = e.target.closest?.(".cv-card");
@@ -1051,6 +1057,7 @@
       const title =
         c.kind === "note" ? c.text : c.kind === "capture" && c.quote ? `“${c.quote}”` : c.title || c.text || (c.url ? hostOf(c.url) : KIND_LABEL[c.kind]);
       el.append(h("div", "cv-card-title", title || ""));
+      if (c.kind === "question" && c.points?.length) el.append(this.pointsEl(c)); // B154
       if (c.kind === "moment") el.append(...this.momentParts(c));
       const sub = md || c.kind === "moment" ? "" : this.cardSub(c);
       // B124: a card made bigger shows more: the excerpt even with a picture,
@@ -1433,6 +1440,102 @@
       box.focus();
     }
 
+    // ---- sub-points on a question (B154) ----
+    // A checklist in the card: tick a point, make it its own question (↗),
+    // or remove it (×). A point that became a question shows → and selects it.
+    pointsEl(c) {
+      const list = h("ul", "cv-points");
+      list.setAttribute("aria-label", "Sub-points");
+      const done = c.points.filter((p) => p.done).length;
+      for (const p of c.points) {
+        const li = h("li", `cv-point${p.done ? " done" : ""}`);
+        const box = h("button", "cv-point-ctl cv-point-box");
+        box.type = "button";
+        box.setAttribute("role", "checkbox");
+        box.setAttribute("aria-checked", String(Boolean(p.done)));
+        box.setAttribute("aria-label", p.text);
+        box.disabled = this.readonly || !this.hooks.point;
+        box.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          this.apply(await this.hooks.point?.(c.id, "set", { point: p.id, done: !p.done }));
+        });
+        const text = h("span", "cv-point-text", p.text);
+        li.append(box, text);
+        if (p.card && this.data?.cards.some((k) => k.id === p.card && !k.removed)) {
+          const go = h("button", "cv-point-ctl cv-point-act", "→");
+          go.type = "button";
+          go.title = "Show its question";
+          go.setAttribute("aria-label", `Show the question “${p.text}”`);
+          go.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.select(p.card, { reveal: true });
+          });
+          li.append(go);
+        } else if (!this.readonly && this.hooks.point) {
+          const up = h("button", "cv-point-ctl cv-point-act", "↗");
+          up.type = "button";
+          up.title = "Make it its own question";
+          up.setAttribute("aria-label", `Make “${p.text}” its own question`);
+          up.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            this.apply(await this.hooks.point?.(c.id, "question", { point: p.id }));
+          });
+          const rm = h("button", "cv-point-ctl cv-point-act", "×");
+          rm.type = "button";
+          rm.title = "Remove";
+          rm.setAttribute("aria-label", `Remove “${p.text}”`);
+          rm.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            this.apply(await this.hooks.point?.(c.id, "remove", { point: p.id }));
+          });
+          li.append(up, rm);
+        }
+        list.append(li);
+      }
+      const wrap = h("div", "cv-points-box");
+      wrap.append(h("div", "cv-points-count", `${done} of ${c.points.length} done`), list);
+      return wrap;
+    }
+    // Type a sub-point under the question; Enter adds it and keeps the box
+    // open for the next one, Esc closes.
+    openPointInput(cardId) {
+      const c = this.data?.cards.find((k) => k.id === cardId);
+      if (!c || c.kind !== "question") return;
+      this.el.querySelector(".cv-edit.k-point")?.remove();
+      const at = this.toScreen(c.x, c.y + c.h);
+      const input = h("input", "cv-edit k-point");
+      input.type = "text";
+      input.maxLength = 300;
+      input.placeholder = "Add a sub-point";
+      input.setAttribute("aria-label", "New sub-point");
+      input.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y + 6)}px)`;
+      input.style.width = `${Math.max(220, Math.round(c.w * this.v.z))}px`;
+      let busy = false;
+      input.addEventListener("keydown", async (e) => {
+        if (e.key === "Escape") {
+          input.remove();
+          this.vp.focus({ preventScroll: true });
+        } else if (e.key === "Enter" && !busy) {
+          e.preventDefault();
+          const v = input.value.trim();
+          if (!v) return input.remove();
+          busy = true;
+          this.apply(await this.hooks.point?.(cardId, "add", { text: v }));
+          busy = false;
+          input.value = "";
+          const nc = this.data?.cards.find((k) => k.id === cardId);
+          if (nc) {
+            const p2 = this.toScreen(nc.x, nc.y + nc.h);
+            input.style.transform = `translate(${Math.round(p2.x)}px, ${Math.round(p2.y + 6)}px)`;
+          }
+          input.focus();
+        }
+      });
+      input.addEventListener("blur", () => setTimeout(() => input.isConnected && document.activeElement !== input && input.remove(), 150));
+      this.el.append(input);
+      input.focus();
+    }
+
     // ---- media cards (B114) ----
     // The media part of a card. Kept between redraws (by card and address),
     // so a video or audio card that is playing keeps playing.
@@ -1774,6 +1877,7 @@
       this.selOpen.hidden = !c.url;
       this.selCopy.hidden = this.readonly || c.kind !== "page" || !this.hooks.copySave;
       this.selArchive.hidden = this.readonly || c.kind !== "media" || !this.hooks.archiveEdit;
+      this.selPoint.hidden = this.readonly || c.kind !== "question" || !this.hooks.point;
       const copyHere = c.kind === "page" && c.copies?.length && c.copies.at(-1).here !== false;
       this.selWatch.hidden = this.readonly || !copyHere || !this.hooks.watch;
       this.selWatch.textContent = c.watch?.on ? "Stop watching" : "Watch";

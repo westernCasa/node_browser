@@ -509,3 +509,10 @@ The renderer stores hidden keywords and the Auto setting in local storage.
 - **Desktop (main):** the share sheet's `#share-format` (`node` by default). Another format hides Open tabs and Saved copies, names the button Export…, and `trail:share-text` returns the export's main file for the preview. `trail:share-save` with `opts.format` calls `saveResearchExport`: the same redaction (`leaveOut`) and media (`packableMedia`, only with `opts.media`), then `writeZip` to `<Trail> (<Tool>).zip`. `shareFileInfo().formats` lists the formats.
 - **Phone:** `trailModel.exportMedia(snap)` (a capture's picture or an offline item's file, file addresses only), `exportFiles(store, id, format, opts)` and `EXPORT_FORMATS`. `ShareTrailSheet` has Format chips and "Photos, scans and screenshots" (off); Export… writes the .zip to the cache with `storeZip` and opens the system share sheet.
 
+## Sub-points on questions (B154)
+
+- **Store:** a question card's `points: [{ id, text, done, by, at, card }]` (`card`: the question it became). `addPoint(id, card, text, { by })` (300 characters, 50 points), `setPoint(id, card, point, { done, text })`, `removePoint`, `pointToQuestion(id, card, point, { by })` (a `questionCard` placed with `spotNear`, a `you` line labelled `part of` from the new card to the question). Each is an `edited` event with `data.point.op` (`add`, `change`, `remove`, `question`); `questionFit` grows the card (26 per point, 640 at most). `LINE_LABELS` adds `part of`.
+- **Trail file:** after the question's status and latest reply, one line per point, `[ ] text` or `[x] text`; read back as `points` (ids `fp1`…). **Exports:** `- [ ]` / `- [x]` in `describe`.
+- **Desktop:** IPC `trail:point(card, op, o)`; canvas `pointsEl` (checkbox, ↗ make question, × remove, → to its question; `.cv-point-ctl` takes its own clicks), `openPointInput` (from Add sub-point in the selection bar). Label menu: Part of.
+- **Phone:** `trailEdit.addPoint`, `setPointDone`, `removePoint`, `pointToQuestion` (each with Undo); `CardPreview` `onPoint` (the list, Make Question, ×, an Add a sub-point field); `cardFace` puts "1 of 3 sub-points done" first; label list: Part of.
+
