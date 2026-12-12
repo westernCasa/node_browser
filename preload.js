@@ -193,6 +193,7 @@ contextBridge.exposeInMainWorld("scout", {
   libraryList: () => ipcRenderer.invoke("library:list"),
   // B150: Library folders.
   libraryFolders: () => ipcRenderer.invoke("library:folders"),
+  downloadPlace: (id, choice) => ipcRenderer.invoke("downloads:place", id, choice), // B152
   libraryFolderNew: (name) => ipcRenderer.invoke("library:folder-new", name),
   libraryFolderRename: (id, name) => ipcRenderer.invoke("library:folder-rename", id, name),
   libraryFolderDelete: (id) => ipcRenderer.invoke("library:folder-delete", id),

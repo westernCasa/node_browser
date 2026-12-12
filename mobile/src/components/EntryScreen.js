@@ -71,7 +71,7 @@ export default function EntryScreen({ services, onStart, onPickUp, onLibrary, on
       <Text style={ui.help}>{media.length ? `${media.length} ${media.length === 1 ? "item" : "items"}: screenshots, photos and scans from your trails.` : "Screenshots, photos and scans you add to trails go here."}</Text>
       {media.length ? (
         <View style={{ flexDirection: "row", gap: 4, marginTop: 8 }}>
-          {media.slice(0, 3).map((m) => (
+          {media.filter((m) => m.kind === "image").slice(0, 3).map((m) => (
             <Image key={m.card} source={{ uri: m.uri }} style={{ flex: 1, aspectRatio: 4 / 3, borderRadius: 2, backgroundColor: colors.bg3 }} accessibilityIgnoresInvertColors />
           ))}
         </View>

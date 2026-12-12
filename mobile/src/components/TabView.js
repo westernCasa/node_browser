@@ -11,7 +11,9 @@ import { BRIDGE } from "../bridge";
 const IOS_MAJOR = String(Platform.Version || "18").split(".")[0];
 const IOS_APP_NAME = `Version/${IOS_MAJOR}.0 Mobile/15E148 Safari/604.1`;
 
-const TabView = forwardRef(function TabView({ tab, style, onMessage, onNav, onLoadEnd, onOpenWindow, bottomInset = 0 }, ref) {
+// B152: onDownload(tabId, url) for a link straight to an image, video or
+// audio file; returning true there stops the tab from opening it.
+const TabView = forwardRef(function TabView({ tab, style, onMessage, onNav, onLoadEnd, onOpenWindow, onDownload, bottomInset = 0 }, ref) {
   return (
     <WebView
       ref={ref}
@@ -22,6 +24,8 @@ const TabView = forwardRef(function TabView({ tab, style, onMessage, onNav, onLo
       onMessage={(e) => onMessage(tab.id, e.nativeEvent.data)}
       onNavigationStateChange={(nav) => onNav(tab.id, nav)}
       onLoadEnd={() => onLoadEnd(tab.id)}
+      onShouldStartLoadWithRequest={(req) => !(onDownload && req.isTopFrame !== false && req.navigationType !== "backforward" && onDownload(tab.id, req.url))}
+      onFileDownload={(e) => onDownload?.(tab.id, e.nativeEvent.downloadUrl)}
       // Autoplay and inline video (autoplay itself follows the site rule).
       mediaPlaybackRequiresUserAction={false}
       allowsInlineMediaPlayback

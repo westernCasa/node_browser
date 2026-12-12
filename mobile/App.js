@@ -36,6 +36,8 @@ import { Directory, File, Paths } from "expo-file-system";
 import SettingsSheet from "./src/components/SettingsSheet";
 import EntryScreen from "./src/components/EntryScreen";
 import MediaLibrary from "./src/components/MediaLibrary";
+import DownloadSheet from "./src/components/DownloadSheet";
+const Downloads = require("./src/downloads");
 import Sheet from "./src/components/Sheet";
 import MosaicLayoutSheet from "./src/components/MosaicLayoutPicker";
 const { layoutRects, isLayout } = require("./src/mosaicLayout");
@@ -195,6 +197,16 @@ function Browser({ services }) {
   // B151: NODE starts on the entry screen; Home in the trail screen brings it back.
   const [entry, setEntry] = useState(true);
   const [library, setLibrary] = useState(false);
+  // B152: a link straight to an image, video or audio file asks where it goes.
+  const [download, setDownload] = useState(null); // { tabId, url, page }
+  const openHere = useRef(new Set());
+  const onDownload = (tabId, url) => {
+    if (!Downloads.isDownloadUrl(url)) return false;
+    if (openHere.current.delete(url)) return false;
+    const tab = tabsRef.current.find((t) => t.id === tabId);
+    setDownload({ tabId, url, page: /^https?:/i.test(tab?.url || "") ? tab.url : "" });
+    return true;
+  };
   const entryRef = useRef(true);
   entryRef.current = entry;
   const homeRef = useRef(true);
@@ -891,6 +903,7 @@ function Browser({ services }) {
                 onNav={onNav}
                 onLoadEnd={onLoadEnd}
                 onOpenWindow={onOpenWindow(t.id)}
+                onDownload={onDownload}
               />
               {showMosaic ? (
                 // B129: pinch out on a tile: that tab fills the screen.
@@ -1180,6 +1193,27 @@ function Browser({ services }) {
         soundAll={soundAll}
         onToggleSoundAll={() => setSoundAll(!soundAll)}
         canMosaic={canMosaic}
+      />
+      <DownloadSheet
+        url={download?.url || ""}
+        page={download?.page || ""}
+        services={services}
+        trailName={services.research.current.name || "Trail"}
+        onAdd={({ media, localFile, title, url }) => {
+          const tid = services.research.current.id;
+          const c = services.trails.mediaCard(tid, { media, localFile, title, url });
+          trailChanged();
+          return c ? { trail: tid, card: c.id } : null;
+        }}
+        onOpenHere={(url) => {
+          openHere.current.add(url);
+          const tabId = download?.tabId;
+          setDownload(null);
+          const view = refs.current.get(tabId);
+          if (view) view.injectJavaScript(`window.location.href = ${JSON.stringify(url)}; true;`);
+        }}
+        onClose={() => setDownload(null)}
+        onSaid={(text) => AccessibilityInfo.announceForAccessibility?.(text)}
       />
       <MediaLibrary
         visible={library}

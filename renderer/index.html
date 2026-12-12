@@ -752,6 +752,19 @@
       <div class="fr-actions"><button type="button" class="chip" id="fr-done">Start browsing</button></div>
     </div>
   </div>
+  <!-- B152: where a download goes. -->
+  <form class="dl-ask" id="dl-ask" hidden aria-labelledby="dl-ask-title">
+    <p class="dl-ask-title" id="dl-ask-title"></p>
+    <label class="field"><span>Library folder</span><select id="dl-ask-folder"></select></label>
+    <input type="text" id="dl-ask-new" maxlength="60" placeholder="New folder name" aria-label="New folder name" hidden />
+    <label class="toggle" id="dl-ask-trail-row"><input type="checkbox" id="dl-ask-trail" checked /> <span id="dl-ask-trail-text"></span></label>
+    <label class="toggle"><input type="checkbox" id="dl-ask-disk" /> Also keep a copy in Downloads</label>
+    <p class="dl-ask-msg" id="dl-ask-msg" role="status"></p>
+    <div class="dl-ask-row">
+      <button type="button" class="chip" id="dl-ask-only">Downloads Only</button>
+      <button type="submit" class="chip primary" id="dl-ask-save">Save to NODE</button>
+    </div>
+  </form>
   <script src="../core/ladder.js"></script>
   <script src="../core/provenance.js"></script>
   <script src="canvas.js"></script>

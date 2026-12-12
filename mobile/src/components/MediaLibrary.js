@@ -4,11 +4,22 @@
 // a trail filter.
 import { useMemo, useState } from "react";
 import { Image, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import Sheet from "./Sheet";
 import Button from "./Button";
 import { colors, ui } from "../theme";
 const M = require("../trailModel");
 const LF = require("../libraryFolders");
+
+// B152: downloaded video and audio show as a tile with an icon.
+function Thumb({ m, size, style }) {
+  if (m.kind === "image" || m.kind === "screenshot") return <Image source={{ uri: m.uri }} style={[{ width: size, height: size, borderRadius: 2, backgroundColor: colors.bg3 }, style]} />;
+  return (
+    <View style={[{ width: size, height: size, borderRadius: 2, backgroundColor: colors.bg3, alignItems: "center", justifyContent: "center" }, style]}>
+      <Ionicons name={m.kind === "video" ? "videocam-outline" : "musical-notes-outline"} size={28} color={colors.mute} />
+    </View>
+  );
+}
 
 function Chip({ label, on, onPress, a11y }) {
   return (
@@ -53,7 +64,11 @@ export default function MediaLibrary({ visible, services, onClose, onOpenTrail, 
     <Sheet visible={visible} onClose={() => (big ? setBig(null) : onClose())} title={bigItem ? bigItem.title : current ? current.name : "Library"} kicker={bigItem ? bigItem.trailName : `${shown.length} ${shown.length === 1 ? "item" : "items"}`}>
       {bigItem ? (
         <View>
-          <Image source={{ uri: bigItem.uri }} style={{ width: "100%", aspectRatio: 1, resizeMode: "contain", backgroundColor: colors.bg3 }} accessibilityLabel={bigItem.title} />
+          {bigItem.kind === "image" || bigItem.kind === "screenshot" ? (
+            <Image source={{ uri: bigItem.uri }} style={{ width: "100%", aspectRatio: 1, resizeMode: "contain", backgroundColor: colors.bg3 }} accessibilityLabel={bigItem.title} />
+          ) : (
+            <Thumb m={bigItem} size={160} style={{ alignSelf: "center" }} />
+          )}
           <Text style={ui.kicker} accessibilityRole="header">
             Folders
           </Text>
@@ -106,7 +121,7 @@ export default function MediaLibrary({ visible, services, onClose, onOpenTrail, 
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
               {shown.map((m) => (
                 <Pressable key={m.id} onPress={() => setBig(m)} accessibilityRole="imagebutton" accessibilityLabel={`${m.title}, in ${m.trailName}`} style={{ width: size }}>
-                  <Image source={{ uri: m.uri }} style={{ width: size, height: size, borderRadius: 2, backgroundColor: colors.bg3 }} />
+                  <Thumb m={m} size={size} />
                   <Text style={[ui.help, { marginTop: 2 }]} numberOfLines={1}>
                     {m.title}
                   </Text>
