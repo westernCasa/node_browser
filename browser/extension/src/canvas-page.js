@@ -44,6 +44,7 @@ const canvas = new window.TrailCanvas(
     groupRename: (group, label) => call("groupRename", { group, label }),
     question: (o) => call("question", o),
     note: (o) => call("note", o),
+    noteEdit: (card, o) => call("noteEdit", { card, ...o }), // B153
     // Mosaic and the Gallery need the C++ patch (N05); until then a group's
     // pages open as tabs.
     mosaic: async (ids) => {

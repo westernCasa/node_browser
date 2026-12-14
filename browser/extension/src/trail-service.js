@@ -142,10 +142,12 @@ const ops = {
       return store.questionCard(id, { id: `t${Date.now().toString(36)}`, title: t, status: "open", by, at: Date.now(), replies: [] }, { place: { x: Math.round(Number(x)), y: Math.round(Number(y)) } });
     });
   },
-  note: async ({ x, y, text }) => {
+  note: async ({ x, y, text, font }) => {
     const by = (await settings()).displayName || "";
-    return editable((id) => store.freeNote(id, { x: Number(x), y: Number(y), text, by }));
+    return editable((id) => store.freeNote(id, { x: Number(x), y: Number(y), text, font, by }));
   },
+  // B153: a note edited after it was added (text and font).
+  noteEdit: async ({ card, text, font }) => editable((id) => store.editNote(id, String(card), { text, font })),
   // B106: a search card, and the results in a new tab.
   search: async ({ query }) => {
     const q = String(query || "").trim();
