@@ -1572,6 +1572,7 @@ async function renderSources() {
   document.getElementById("auto-update").checked = settings.autoUpdate !== false;
   document.getElementById("active-count").checked = settings.activeCount !== false; // B116
   paintPrivacy(settings); // B74
+  paintPanicSettings(settings); // B149
   api.syncStatus?.().then(paintSync).catch(() => {});
   document.getElementById("passkeys").checked = settings.passkeys === true;
   document.getElementById("passkeys").closest(".top").hidden = document.getElementById("passkeys-help").hidden = !/Mac/.test(navigator.platform);
@@ -3343,6 +3344,10 @@ if (api) {
       // The main process left Mosaic by itself (a tab without a tile became active).
       layout = msg.mode === "mosaic" ? "mosaic" : "focus";
       paintLayout(true);
+    } else if (msg.cmd === "panic") {
+      paintPanic(msg);
+    } else if (msg.cmd === "panic-code") {
+      askPanicCode();
     } else if (msg.cmd === "shot-done") {
       statusEl.textContent = "Saved screenshot · " + (msg.item?.sourceUrl || "");
       openLibrary();
@@ -4061,7 +4066,13 @@ api?.onCommand?.((msg) => {
   } else if (msg.cmd === "passwords-changed") renderPasswords().catch(() => {});
   else if (msg.cmd === "overview") openOverview({ fromMosaic: msg.fromMosaic });
   else if (msg.cmd === "tour") startTour();
-  else if (msg.cmd === "canvas") (msg.open ? openCanvas(msg) : closeCanvas());
+  else if (msg.cmd === "canvas") {
+    if (msg.open) {
+      openCanvas(msg);
+      if (msg.entry) openEntry();
+      else closeEntry();
+    } else closeCanvas();
+  }
   else if (msg.cmd === "side-over") mirrorWhileImmersive(msg.shown);
   else if (msg.cmd === "trail-changed") {
     refreshCanvasData();
@@ -4308,7 +4319,7 @@ async function openCanvas({ focus = false, select = "" } = {}) {
     recallPending = null;
   }
   if (focus) trailCanvas.focusSearch();
-  else if (!canvasEl.contains(document.activeElement)) trailCanvas.vp.focus({ preventScroll: true });
+  else if (!entryOpen() && !canvasEl.contains(document.activeElement)) trailCanvas.vp.focus({ preventScroll: true }); // B151: the entry screen keeps its search focused
 }
 // Shows the pages of the chosen cards in Mosaic: their open tabs, or new tabs.
 async function viewInMosaic(ids) {
@@ -4345,6 +4356,7 @@ async function refreshCanvasData() {
   trailCanvas.setView(keep, { save: false });
 }
 function closeCanvas() {
+  closeEntry();
   trailCanvas?.endReplay();
   trailCanvas?.closeViewer();
   trailCanvas?.stopMedia();
@@ -5073,6 +5085,10 @@ function openSwitchMenu() {
     row.append(b, more);
   });
   switchMenu.appendChild(Object.assign(document.createElement("div"), { className: "sb-menu-line" }));
+  item("Home", keyLabel("mod+shift+O"), () => {
+    closeSwitchMenu();
+    api.canvasShow?.({ entry: true });
+  }, { mono: "⌂", title: "Start a search, pick up a trail or open the media library" });
   item("New trail", "", async () => {
     closeSwitchMenu();
     await api.trailNew();
@@ -5931,3 +5947,157 @@ document.getElementById("cmd-scrim").addEventListener("click", closeCommandBar);
 // (B103: "Address bar searches or opens an address"). ⌘T and New tab show the
 // trail's canvas with its search bar ready (B102).
 
+
+// ---- The entry screen (B151) ----
+// Where NODE starts, and Home (⇧⌘O, or Home in the trail menu): a search that
+// starts a new trail named after it, the trails to pick up (newest first,
+// the last one at the top), and the media library.
+const entryEl = document.getElementById("entry");
+const entryInput = document.getElementById("entry-input");
+let entrySeq = 0;
+function entryOpen() {
+  return !entryEl.hidden;
+}
+async function openEntry() {
+  const seq = ++entrySeq;
+  entryEl.hidden = false;
+  entryInput.value = "";
+  setTimeout(() => entryEl.hidden || entryInput.focus({ preventScroll: true }), 0);
+  const [list, media] = await Promise.all([api.trailList?.().catch(() => []) || [], api.libraryList?.().catch(() => []) || []]);
+  if (seq !== entrySeq || entryEl.hidden) return;
+  const trails = (list || []).filter((t) => t.cards > 0).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+  const box = document.getElementById("entry-trails");
+  box.replaceChildren(
+    ...trails.slice(0, 5).map((t) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "entry-trail";
+      const mono = Object.assign(document.createElement("span"), { className: "cv-mono", textContent: t.mono || "" });
+      mono.setAttribute("aria-hidden", "true");
+      b.append(mono, Object.assign(document.createElement("span"), { className: "entry-trail-name", textContent: t.name || "Trail" }), Object.assign(document.createElement("span"), { className: "entry-trail-meta", textContent: `${t.cards} ${t.cards === 1 ? "card" : "cards"}${t.lastAt ? ` · ${ago(t.lastAt)}` : ""}` }));
+      b.addEventListener("click", () => pickUpTrail(t.id));
+      return b;
+    }),
+  );
+  if (!trails.length) box.append(Object.assign(document.createElement("p"), { className: "entry-help", textContent: "No trails yet. Start one with a search." }));
+  document.getElementById("entry-all-trails").hidden = trails.length <= 5;
+  const shown = (media || []).filter((m) => m.kind === "image" || m.kind === "video").slice(0, 6);
+  document.getElementById("entry-lib-count").textContent = media?.length ? `${media.length} ${media.length === 1 ? "item" : "items"}: screenshots, images, video and audio you saved.` : "Screenshots, images, video and audio you save go here.";
+  document.getElementById("entry-media").replaceChildren(
+    ...shown.map((m) => {
+      const el = document.createElement(m.kind === "video" ? "video" : "img");
+      el.src = m.mediaUrl;
+      if (m.kind === "video") el.preload = "metadata";
+      el.alt = "";
+      return el;
+    }),
+  );
+}
+function closeEntry() {
+  entrySeq++;
+  entryEl.hidden = true;
+}
+async function pickUpTrail(id) {
+  closeEntry();
+  const snap = await api.trailSwitch(id);
+  if (api.researchGet) adoptSession(await api.researchGet());
+  await refreshSideTrails(true);
+  refreshTimeline(true);
+  refreshCanvasData();
+  return snap;
+}
+document.getElementById("entry-search").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = entryInput.value.trim();
+  if (!q) return entryInput.focus();
+  const go = document.getElementById("entry-go");
+  go.disabled = true;
+  try {
+    await api.trailNew(q.replace(/\s+/g, " ").slice(0, 60));
+    if (api.researchGet) adoptSession(await api.researchGet());
+    closeEntry();
+    await refreshSideTrails(true);
+    refreshTimeline(true);
+    await api.trailSearch(q);
+  } finally {
+    go.disabled = false;
+  }
+});
+document.getElementById("entry-all-trails").addEventListener("click", () => openSwitchMenu());
+document.getElementById("entry-library").addEventListener("click", () => {
+  closeEntry();
+  openLibrary();
+});
+entryEl.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    closeEntry();
+    trailCanvas?.vp.focus({ preventScroll: true });
+  }
+});
+// ---- Panic key (B149) ----
+// The cover is a plain NODE page over everything; the main process has taken
+// the tabs off screen and muted them. Unlock (or the key again) asks for
+// Touch ID or the NODE passcode.
+const panicCover = document.getElementById("panic-cover");
+const panicForm = document.getElementById("panic-form");
+const panicInput = document.getElementById("panic-input");
+const panicMsg = document.getElementById("panic-msg");
+{
+  const brand = document.querySelector("svg.brand");
+  if (brand) document.getElementById("panic-mark").appendChild(brand.cloneNode(true));
+}
+function paintPanic(msg) {
+  panicCover.hidden = !msg.on;
+  panicForm.hidden = true;
+  panicInput.value = "";
+  panicMsg.textContent = msg.on && msg.method === "none" ? `No lock is set. Add a passcode in Settings → Panic key. Press ${msg.keyLabel || "the key"} again to come back.` : "";
+  if (msg.on) {
+    document.activeElement?.blur?.();
+    document.getElementById("panic-unlock").focus();
+  }
+}
+function askPanicCode() {
+  panicForm.hidden = false;
+  panicMsg.textContent = "";
+  panicInput.focus();
+}
+document.getElementById("panic-unlock").addEventListener("click", async () => {
+  if (!panicForm.hidden && panicInput.value) return panicForm.requestSubmit();
+  const r = await api.panicUnlock();
+  if (!r.ok && !r.needCode && r.error) panicMsg.textContent = r.error;
+});
+panicForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const r = await api.panicUnlock(panicInput.value);
+  panicInput.value = "";
+  if (!r.ok) panicMsg.textContent = r.error || "";
+});
+
+// Settings → Panic key.
+function paintPanicSettings(s) {
+  const sel = document.getElementById("panic-key");
+  sel.replaceChildren(...(s.panicKeys || []).map((k) => new Option(k.label, k.key)));
+  sel.value = s.panicKey;
+  document.getElementById("panic-lock").checked = s.panicLock !== false;
+  const lockHelp = document.getElementById("panic-lock-help");
+  lockHelp.textContent = s.panicLock === false ? "Pressing the key again or Unlock brings everything back at once." : s.panicTouchId ? "Coming back asks for Touch ID." : s.panicCodeSet ? "Coming back asks for your NODE passcode." : "This computer has no Touch ID. Set a NODE passcode to lock it; without one, the key still hides and mutes.";
+  document.getElementById("panic-code-box").hidden = Boolean(s.panicTouchId) || s.panicLock === false;
+  document.getElementById("panic-code-old-row").hidden = !s.panicCodeSet;
+  document.getElementById("panic-code-remove").hidden = !s.panicCodeSet;
+  document.getElementById("panic-code-label").textContent = s.panicCodeSet ? "New passcode (4 to 12 digits)" : "NODE passcode (4 to 12 digits)";
+  document.getElementById("panic-code-save").textContent = s.panicCodeSet ? "Change Passcode" : "Set Passcode";
+}
+document.getElementById("panic-key").addEventListener("change", async (e) => paintPanicSettings(await api.setSettings({ panicKey: e.target.value })));
+document.getElementById("panic-lock").addEventListener("change", async (e) => paintPanicSettings(await api.setSettings({ panicLock: e.target.checked })));
+async function savePanicCode(next) {
+  const old = document.getElementById("panic-code-old");
+  const r = await api.panicSetCode(next, old.value);
+  const msg = document.getElementById("panic-code-msg");
+  if (!r.ok) return (msg.textContent = r.error);
+  old.value = "";
+  document.getElementById("panic-code").value = "";
+  msg.textContent = next ? "Passcode saved." : "Passcode removed.";
+  paintPanicSettings(r.settings);
+}
+document.getElementById("panic-code-save").addEventListener("click", () => savePanicCode(document.getElementById("panic-code").value));
+document.getElementById("panic-code-remove").addEventListener("click", () => savePanicCode(null));
