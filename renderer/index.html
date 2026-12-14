@@ -116,6 +116,31 @@
     </nav>
     <div class="page-frame" id="page-frame" hidden aria-hidden="true"></div>
     <section id="canvas" hidden aria-label="Trail canvas"></section>
+    <!-- B151: where NODE starts. Three ways in: a search that starts a new
+         trail, a trail to pick up, or the media library. -->
+    <section class="entry" id="entry" hidden aria-labelledby="entry-title">
+      <div class="entry-inner">
+        <h1 class="entry-title" id="entry-title">What are you looking into?</h1>
+        <form class="entry-search" id="entry-search" role="search">
+          <input id="entry-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search the web" aria-label="Search the web to start a new trail" aria-describedby="entry-search-help" />
+          <button type="submit" class="entry-go" id="entry-go">Start a Trail</button>
+        </form>
+        <p class="entry-help" id="entry-search-help">Starts a new trail named after your search. The search is its first card.</p>
+        <div class="entry-ways">
+          <section class="entry-way" aria-labelledby="entry-trails-title">
+            <h2 class="entry-label" id="entry-trails-title">Pick up a trail</h2>
+            <div class="entry-list" id="entry-trails"></div>
+            <button type="button" class="link" id="entry-all-trails">All trails…</button>
+          </section>
+          <section class="entry-way" aria-labelledby="entry-lib-title">
+            <h2 class="entry-label" id="entry-lib-title">Media library</h2>
+            <p class="entry-help" id="entry-lib-count"></p>
+            <div class="entry-thumbs" id="entry-media"></div>
+            <button type="button" class="entry-btn" id="entry-library">Open the Library</button>
+          </section>
+        </div>
+      </div>
+    </section>
     <!-- CommandBar (sidebar layout): go, search, switch tabs and trails, ask.
          Drawn over a dimmed picture of the window, like the Menu. -->
     <div class="cmdbar" id="cmdbar" hidden>
@@ -480,6 +505,25 @@
           <div class="rail-head rules-head">
             <div>
               <p class="kicker">Privacy</p>
+              <h1>Panic key</h1>
+            </div>
+          </div>
+          <!-- B149: one key hides and mutes everything; coming back needs an unlock. -->
+          <div class="source" id="panic-box">
+            <p class="help">Covers NODE with a plain page, mutes and pauses every tab, and hides NODE's other windows. Press the key again, or Unlock, to come back.</p>
+            <label class="field"><span>Key</span><select id="panic-key"></select></label>
+            <div class="top"><label class="toggle"><input type="checkbox" id="panic-lock" /> Coming back needs an unlock</label></div>
+            <p class="help" id="panic-lock-help"></p>
+            <div id="panic-code-box">
+              <label class="field" id="panic-code-old-row" hidden><span>Current passcode</span><input type="password" id="panic-code-old" inputmode="numeric" autocomplete="off" maxlength="12" /></label>
+              <label class="field"><span id="panic-code-label">NODE passcode (4 to 12 digits)</span><input type="password" id="panic-code" inputmode="numeric" autocomplete="off" maxlength="12" /></label>
+              <div class="top"><button type="button" class="btn" id="panic-code-save">Set Passcode</button><button type="button" class="link" id="panic-code-remove" hidden>Remove Passcode</button></div>
+              <p class="help" id="panic-code-msg" role="status"></p>
+            </div>
+          </div>
+          <div class="rail-head rules-head">
+            <div>
+              <p class="kicker">Privacy</p>
               <h1>Ads and trackers</h1>
             </div>
           </div>
@@ -716,8 +760,18 @@
       <div class="fr-actions"><button type="button" class="chip" id="fr-done">Start browsing</button></div>
     </div>
   </div>
+  <!-- B149: the panic page. Plain on purpose: nothing about what was open. -->
+  <div class="panic-cover" id="panic-cover" hidden>
+    <span class="panic-mark" id="panic-mark" aria-hidden="true"></span>
+    <form class="panic-form" id="panic-form" hidden>
+      <input type="password" id="panic-input" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="Passcode" placeholder="Passcode" />
+    </form>
+    <p class="panic-msg" id="panic-msg" role="status"></p>
+    <button type="button" class="panic-unlock" id="panic-unlock">Unlock</button>
+  </div>
   <script src="../core/ladder.js"></script>
   <script src="../core/provenance.js"></script>
+  <script src="../core/note-text.js"></script>
   <script src="canvas.js"></script>
   <script src="app.js"></script>
 </body>

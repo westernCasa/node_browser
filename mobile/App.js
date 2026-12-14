@@ -34,13 +34,20 @@ import FullTextSheet from "./src/components/FullTextSheet";
 import { captureRef } from "react-native-view-shot";
 import { Directory, File, Paths } from "expo-file-system";
 import SettingsSheet from "./src/components/SettingsSheet";
+import { useFonts } from "expo-font";
+import EntryScreen from "./src/components/EntryScreen";
+import MediaLibrary from "./src/components/MediaLibrary";
+import PanicCover from "./src/components/PanicCover";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import * as LocalAuthentication from "expo-local-authentication";
+const { PANIC_PAUSE, unlock: panicUnlockWith } = require("./src/panic");
 import Sheet from "./src/components/Sheet";
 import MosaicLayoutSheet from "./src/components/MosaicLayoutPicker";
 const { layoutRects, isLayout } = require("./src/mosaicLayout");
 
 const { SuggestController } = require("../core/controller");
 const { PlaybackLimiter } = require("../core/playback");
-const { HOME_URL, normalizeUrl } = require("../core/urls");
+const { HOME_URL, SEARCH_URL, normalizeUrl } = require("../core/urls");
 
 const WIDE = 700; // tablets, and large phones in landscape
 const PHONE_TILES = 4; // most tiles shown at once on a phone screen
@@ -61,7 +68,17 @@ const BAR_H = 118;
 const STRIP_H = 16; // above the home indicator area
 const STRIP_ALONE = 26; // no home indicator (older iPhones, Android buttons)
 const BAR_H_ROW = 58; // landscape phones: one row
+// B153: Source Serif 4 for notes set in serif (OFL, assets/fonts). Text
+// shows in the system font until it has loaded.
+const NOTE_FONTS = {
+  SourceSerif4: require("./assets/fonts/SourceSerif4_400Regular.ttf"),
+  "SourceSerif4-Italic": require("./assets/fonts/SourceSerif4_400Regular_Italic.ttf"),
+  "SourceSerif4-Bold": require("./assets/fonts/SourceSerif4_700Bold.ttf"),
+  "SourceSerif4-BoldItalic": require("./assets/fonts/SourceSerif4_700Bold_Italic.ttf"),
+};
+
 export default function App() {
+  useFonts(NOTE_FONTS);
   return (
     <SafeAreaProvider>
       <NodeApp />
@@ -120,6 +137,24 @@ function Browser({ services }) {
     }
   };
   const [sheet, setSheet] = useState(null); // "suggest" | "tabs" | "ask" | "settings"
+  // B149: the lock button covers everything, pauses and mutes every tab;
+  // coming back asks for Face ID, Touch ID or the passcode.
+  const [panic, setPanic] = useState(false);
+  const [panicMsg, setPanicMsg] = useState("");
+  const panicStart = () => {
+    Keyboard.dismiss();
+    setSheet(null);
+    for (const view of refs.current.values()) view?.injectJavaScript(PANIC_PAUSE);
+    setPanicMsg("");
+    setPanic(true);
+  };
+  const panicEnd = async () => {
+    const r = await panicUnlockWith(LocalAuthentication, { lock: services.settings.panic?.lock !== false });
+    if (!r.ok) return setPanicMsg(r.error || "");
+    setPanic(false);
+    setPanicMsg("");
+    for (const [id, view] of refs.current) if (id === activeRef.current || soundAllRef.current) view?.injectJavaScript(UNMUTE);
+  };
   const [address, setAddress] = useState("");
   const [editing, setEditing] = useState(false);
   // The bars hide while you read (scrolling down) and come back when you
@@ -190,6 +225,11 @@ function Browser({ services }) {
   const [trailVersion, setTrailVersion] = useState(0);
   // The phone opens on the trail (doc 23, entry points: "Phone app → timeline list").
   const [home, setHomeState] = useState(true);
+  // B151: NODE starts on the entry screen; Home in the trail screen brings it back.
+  const [entry, setEntry] = useState(true);
+  const [library, setLibrary] = useState(false);
+  const entryRef = useRef(true);
+  entryRef.current = entry;
   const homeRef = useRef(true);
   const setHome = (on) => {
     homeRef.current = on;
@@ -643,6 +683,10 @@ function Browser({ services }) {
   // trail; on the trail, let the system handle it.
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (entryRef.current) {
+        setEntry(false);
+        return true;
+      }
       if (homeRef.current) return false;
       if (galleryRef.current) {
         setGallery(false);
@@ -937,6 +981,7 @@ function Browser({ services }) {
               tabCount={shown.length}
               tabsRow={<TrailTabsRow tabs={shown} activeId={active?.id} onOpen={focusTab} onClose={closeTab} onDrawer={() => setSheet("tabs")} onNew={() => addTab(HOME_URL)} />}
               onBrowse={() => setHome(false)}
+              onHome={() => setEntry(true)}
               onOpenUrl={(url, spot) => {
                 setHome(false);
                 // B134: a screenshot's page opens where it was taken.
@@ -949,6 +994,34 @@ function Browser({ services }) {
               }}
             />
           </SafeAreaView>
+        </View>
+      ) : null}
+      {/* B151: the entry screen, over the trail screen and the browser. */}
+      {entry ? (
+        <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 60, elevation: 60, backgroundColor: colors.bg }}>
+          <EntryScreen
+            services={services}
+            onStart={(q) => {
+              services.research.create(q.replace(/\s+/g, " ").slice(0, 60));
+              const url = SEARCH_URL + encodeURIComponent(q);
+              services.trails.searchCard(services.research.current.id, { query: q, url });
+              trailChanged();
+              setEntry(false);
+              setHome(false);
+              addTab(url, true, { fromTrail: true });
+            }}
+            onPickUp={(id) => {
+              if (id !== services.research.current.id) services.research.switchTo(id);
+              trailChanged();
+              setEntry(false);
+              setHome(true);
+            }}
+            onLibrary={() => setLibrary(true)}
+            onClose={() => {
+              setEntry(false);
+              setHome(true);
+            }}
+          />
         </View>
       ) : null}
       </BlurTargetView>
@@ -1056,6 +1129,12 @@ function Browser({ services }) {
               selectTextOnFocus
             />
               {active?.loading && !editing ? <ActivityIndicator size="small" color={colors.mute} style={{ position: "absolute", right: 12, top: 12 }} /> : null}
+              {/* B149: the lock button, inside the address field on the left. */}
+              {editing ? null : (
+                <Pressable onPress={panicStart} accessibilityRole="button" accessibilityLabel="Lock" accessibilityHint="Hides and mutes everything. Coming back asks for Face ID or your passcode" hitSlop={8} style={{ position: "absolute", left: 4, top: 0, bottom: 0, width: 36, alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name="lock-closed-outline" size={16} color={colors.mute} />
+                </Pressable>
+              )}
             </View>
             {landscape && !editing ? barButtons.slice(2) : null}
             </View>
@@ -1141,6 +1220,20 @@ function Browser({ services }) {
         onToggleSoundAll={() => setSoundAll(!soundAll)}
         canMosaic={canMosaic}
       />
+      <MediaLibrary
+        visible={library}
+        services={services}
+        version={trailVersion}
+        onClose={() => setLibrary(false)}
+        onOpenTrail={(id) => {
+          if (id !== services.research.current.id) services.research.switchTo(id);
+          trailChanged();
+          setLibrary(false);
+          setEntry(false);
+          setHome(true);
+        }}
+      />
+      <PanicCover visible={panic} message={panicMsg} onUnlock={panicEnd} />
       <SettingsSheet visible={sheet === "settings"} onClose={() => setSheet(null)} services={services} mosaicLayout={layout} onMosaicLayout={setLayout} wide={wide} />
       <MosaicLayoutSheet visible={sheet === "layout"} onClose={() => setSheet(null)} value={layout} onChange={setLayout} wide={wide} />
 

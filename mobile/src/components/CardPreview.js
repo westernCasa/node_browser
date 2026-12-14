@@ -5,6 +5,7 @@ import { colors, ui } from "../theme";
 import Button from "./Button";
 import { liveUri } from "../liveShots";
 import Sheet from "./Sheet";
+import NoteView from "./NoteView";
 
 const M = require("../trailModel");
 
@@ -43,7 +44,8 @@ export default function CardPreview({ card, onClose, onOpenUrl, extra = null, on
       {card.kind === "media" && card.media === "image" && /^file:/.test(card.localFile || "") ? (
         <Image source={{ uri: card.localFile }} resizeMode="contain" style={{ width: "100%", height: 360, borderRadius: 8, marginBottom: 10, backgroundColor: colors.bg3 }} accessibilityLabel={card.title || "Photo or scan"} />
       ) : null}
-      {f.text ? <Text style={{ color: colors.text, fontSize: 15, lineHeight: 22 }}>{f.text}</Text> : null}
+      {/* B153: a note with its formatting and font. */}
+      {card.kind === "note" ? <NoteView text={card.text} font={card.font} /> : f.text ? <Text style={{ color: colors.text, fontSize: 15, lineHeight: 22 }}>{f.text}</Text> : null}
       {/* B154: a question's sub-points. */}
       {card.kind === "question" && (card.points?.length || onPoint) ? (
         <View style={{ marginTop: 10 }}>

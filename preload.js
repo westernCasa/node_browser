@@ -92,9 +92,10 @@ contextBridge.exposeInMainWorld("scout", {
   trailQuestion: (o) => ipcRenderer.invoke("trail:question", o),
   trailNote: (o) => ipcRenderer.invoke("trail:note", o),
   trailPoint: (card, op, o) => ipcRenderer.invoke("trail:point", card, op, o), // B154
+  trailNoteEdit: (card, o) => ipcRenderer.invoke("trail:note-edit", card, o), // B153
   trailSearch: (q, opts) => ipcRenderer.invoke("trail:search", q, opts),
   ladder: (level) => ipcRenderer.invoke("layout:ladder", level),
-  canvasShow: () => ipcRenderer.invoke("canvas:show"),
+  canvasShow: (opts) => ipcRenderer.invoke("canvas:show", opts),
   surveyCard: () => ipcRenderer.invoke("survey:card"),
   surveyCardAnswer: (act) => ipcRenderer.invoke("survey:card-answer", act),
   threadAdd: (d) => ipcRenderer.invoke("threads:add", d),
@@ -108,6 +109,11 @@ contextBridge.exposeInMainWorld("scout", {
   noteAdd: (url, text) => ipcRenderer.invoke("notes:add", url, text),
   trailSharePreview: () => ipcRenderer.invoke("trail:share-preview"),
   trailShareSave: (opts) => ipcRenderer.invoke("trail:share-save", opts),
+  // B149: the panic key.
+  panicStart: () => ipcRenderer.invoke("panic:start"),
+  panicUnlock: (code) => ipcRenderer.invoke("panic:unlock", code),
+  panicState: () => ipcRenderer.invoke("panic:state"),
+  panicSetCode: (next, old) => ipcRenderer.invoke("panic:set-code", next, old),
   trailShareText: (opts) => ipcRenderer.invoke("trail:share-text", opts),
   trailShowFile: (file) => ipcRenderer.invoke("trail:show-file", file),
   sharedChoose: () => ipcRenderer.invoke("trail:shared-choose"),

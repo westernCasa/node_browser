@@ -110,18 +110,23 @@ function createEditor({ store, research, by = () => "" }) {
       return wrap(r, () => store.resolveGroup(id(), gid, !resolved), resolved ? "Group resolved." : "Group reopened.");
     },
 
-    note(x, y, text) {
-      const r = edit((t) => store.freeNote(t, { x, y, text, by: by() }));
+    // B153: notes with simple Markdown and a font (sans, serif, mono).
+    note(x, y, text, font) {
+      const r = edit((t) => store.freeNote(t, { x, y, text, font, by: by() }));
       return wrap(r, () => store.deleteCard(id(), r.id), "Note added.");
     },
 
-    editNote(cid, text) {
+    // B153: an edit is an "edited" event (core TrailStore.editNote); Undo puts
+    // the old text, font and size back.
+    editNote(cid, text, font) {
       const c = card(cid);
-      const t = String(text || "").trim().slice(0, 2000);
-      if (!c || c.kind !== "note" || !t) return null;
-      const was = c.text;
-      const r = edit((tid) => store.updateCard(tid, cid, { text: t }));
-      return wrap(r, () => store.updateCard(id(), cid, { text: was }), "Note changed.");
+      if (!c || c.kind !== "note" || !String(text || "").trim()) return null;
+      const was = { text: c.text, font: c.font || "sans", w: c.w, h: c.h };
+      const r = edit((tid) => store.editNote(tid, cid, { text, font }));
+      return wrap(r, () => {
+        store.editNote(id(), cid, { text: was.text, font: was.font });
+        store.updateCard(id(), cid, { w: was.w, h: was.h });
+      }, "Note changed.");
     },
 
     // ---- sub-points on a question (B154), as core TrailStore records them ----

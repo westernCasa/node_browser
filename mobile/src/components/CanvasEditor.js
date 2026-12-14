@@ -15,6 +15,7 @@ import Button from "./Button";
 import CardPreview from "./CardPreview";
 import Sheet from "./Sheet";
 import TrailCanvas from "./TrailCanvas";
+import NoteEditor from "./NoteEditor";
 import ActionButton, { ActionDivider, ActionRow } from "./ActionButton";
 
 const M = require("../trailModel");
@@ -38,6 +39,7 @@ export default function CanvasEditor({ snap, editor, onChanged, onOpenUrl, actio
   const [card, setCard] = useState(null); // the card whose preview is open
   const [group, setGroup] = useState(null); // the group whose sheet is open
   const [prompt, setPrompt] = useState(null); // { kind, title, initial, placeholder, run(text) }
+  const [noteEdit, setNoteEdit] = useState(null); // B153: { title, text, font, save(text, font) }
   const [labelFor, setLabelFor] = useState(null); // a line id: pick its label
   const [undo, setUndo] = useState(null); // { text, fn }
   const undoTimer = useRef(null);
@@ -89,8 +91,7 @@ export default function CanvasEditor({ snap, editor, onChanged, onOpenUrl, actio
   };
 
   const onEmptyTap = (x, y) => {
-    if (tool === "note")
-      setPrompt({ title: "New note", placeholder: "Write a note", run: (t) => run(editor.note(x - 130, y - 70, t)) });
+    if (tool === "note") setNoteEdit({ title: "New note", text: "", font: "sans", save: (t, f) => run(editor.note(x - 130, y - 70, t, f)) }); // B153
     else if (tool === "question")
       setPrompt({ title: "New question", placeholder: "What do you want to find out?", run: (t) => run(editor.question(x - 130, y - 70, t)) });
     else if (tool === "link") setPickA(null);
@@ -206,7 +207,7 @@ export default function CanvasEditor({ snap, editor, onChanged, onOpenUrl, actio
                   }}
                 />
                 {card.kind === "note" ? (
-                  <Button label="Edit note" onPress={() => setPrompt({ title: "Edit note", initial: card.text, run: (t) => run(editor.editNote(card.id, t)) })} />
+                  <Button label="Edit note" onPress={() => setNoteEdit({ title: "Edit note", text: card.text, font: card.font || "sans", save: (t, f) => run(editor.editNote(card.id, t, f)) })} />
                 ) : null}
                 {card.kind === "question" ? (
                   <>
@@ -297,6 +298,7 @@ export default function CanvasEditor({ snap, editor, onChanged, onOpenUrl, actio
       ) : null}
 
       <PromptSheet prompt={prompt} onClose={() => setPrompt(null)} />
+      <NoteEditor visible={Boolean(noteEdit)} title={noteEdit?.title} initial={noteEdit?.text || ""} initialFont={noteEdit?.font || "sans"} onSave={(t, f) => noteEdit?.save(t, f)} onClose={() => setNoteEdit(null)} />
     </View>
   );
 }

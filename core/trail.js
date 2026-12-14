@@ -20,6 +20,7 @@ const { cleanSpot } = require("./spot");
 const Prov = require("./provenance");
 const { placeNear } = require("./placement");
 const Cite = require("./citations");
+const NoteText = require("./note-text");
 
 const FORMAT = 1;
 const GROUP_SIDE = 24; // group padding around its cards: sides and bottom
@@ -994,10 +995,35 @@ class TrailStore {
     return l;
   }
   // A note made on the canvas, not tied to a page.
-  freeNote(id, { x, y, text, by = "", at = this.now() } = {}) {
-    const t = String(text || "").trim().slice(0, 2000);
+  // B153: notes up to 20,000 characters of simple Markdown, with a font
+  // (sans, serif, mono); the card is sized to the text.
+  freeNote(id, { x, y, text, font, by = "", at = this.now() } = {}) {
+    const t = String(text || "").replace(/\r\n?/g, "\n").trim().slice(0, NoteText.MAX);
     if (!t) return null;
-    return this.addCard(id, { kind: "note", text: t, author: by, at, x: Math.round(x), y: Math.round(y) }, { at, event: "noted" });
+    const f = NoteText.isFont(font) && font !== "sans" ? font : undefined;
+    const { w, h } = NoteText.size(t, f);
+    return this.addCard(id, { kind: "note", text: t, ...(f ? { font: f } : {}), author: by, at, x: Math.round(x), y: Math.round(y), w, h }, { at, event: "noted" });
+  }
+  // B153: a note edited after it was added (its text or font), recorded as an
+  // "edited" event with its own time. The card grows or shrinks to the text,
+  // but stays as wide as the person made it.
+  editNote(id, cardId, { text, font, at = this.now() } = {}) {
+    const c = this.card(id, cardId);
+    if (!c || c.kind !== "note" || c.removed || this.get(id).trail.readonly) return null;
+    const t = text === undefined ? c.text : String(text || "").replace(/\r\n?/g, "\n").trim().slice(0, NoteText.MAX);
+    if (!t) return null;
+    const f = font === undefined ? c.font : NoteText.isFont(font) && font !== "sans" ? font : undefined;
+    if (t === c.text && (f || "") === (c.font || "")) return c;
+    c.text = t;
+    if (f) c.font = f;
+    else delete c.font;
+    const fit = NoteText.size(t, f);
+    c.w = Math.max(c.w || 0, fit.w);
+    c.h = fit.h;
+    c.editedAt = at;
+    this.event(id, { type: "edited", card: cardId, at, data: { text: t, font: f || "sans" } });
+    this.save(id);
+    return c;
   }
 
   cardsIn(id, g) {
@@ -1088,7 +1114,7 @@ class TrailStore {
       const item = { event: e.id, type: e.type, at: e.at, card: card && !card.removed ? card.id : null };
       if (url) item.url = url;
       if (url && marks[url]) item.mark = marks[url].mark; // B90
-      item.title = (card && (card.title || card.text || card.quote)) || e.data?.title || url || e.type;
+      item.title = (card && (card.title || (card.kind === "note" ? NoteText.plain(card.text).slice(0, 200) : card.text) || card.quote)) || e.data?.title || url || e.type; // B153: notes without their Markdown marks
       if (card?.kind === "moment") item.moment = { a: card.a, b: card.b }; // B88: shown as "Moment 41:12–42:30"
       if (e.type === "opened") {
         // An opened page shows once per session, at its latest time.
