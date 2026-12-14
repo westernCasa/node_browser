@@ -225,6 +225,41 @@
     return `${day} ${time} · ${dev}`;
   }
 
+  // B153: a note's Markdown as DOM (headings, lists, bold, italic), in its font.
+  function noteBody(text, font) {
+    const NT = window.NodeNoteText;
+    const box = h("div", `cv-note-body f-${NT && NT.isFont(font) ? font : "sans"}`);
+    if (!NT) {
+      box.textContent = text || "";
+      return box;
+    }
+    const parts = (list) =>
+      list.map((p) => {
+        const el = p.bold && p.italic ? h("strong") : p.bold ? h("strong") : p.italic ? h("em") : document.createTextNode(p.text);
+        if (p.bold && p.italic) el.append(h("em", "", p.text));
+        else if (p.bold || p.italic) el.textContent = p.text;
+        return el;
+      });
+    for (const b of NT.blocks(text)) {
+      if (b.type === "gap") box.append(h("div", "cv-note-gap"));
+      else if (b.type === "h1" || b.type === "h2" || b.type === "p") {
+        const el = h("div", `cv-note-${b.type}`);
+        el.append(...parts(b.parts));
+        box.append(el);
+      } else {
+        const list = h(b.type);
+        if (b.type === "ol" && b.items[0]?.n > 1) list.start = b.items[0].n;
+        for (const it of b.items) {
+          const li = h("li");
+          li.append(...parts(it.parts));
+          list.append(li);
+        }
+        box.append(list);
+      }
+    }
+    return box;
+  }
+
   class TrailCanvas {
     constructor(el, api, hooks = {}) {
       this.el = el;
@@ -411,7 +446,15 @@
         if (c) await this.hooks.watch?.(c.id, !c.watch?.on);
       });
       this.selWatch = wt;
-      this.selBar.append(this.selMeta, openB, cp, wt, ar, rm);
+      // B153: edit a note after it was added.
+      const ed = h("button", "cv-selbar-btn", "Edit note");
+      ed.type = "button";
+      ed.addEventListener("click", () => {
+        const c = this.selected && this.data?.cards.find((k) => k.id === this.selected);
+        if (c?.kind === "note") this.openNoteEditor(c, c);
+      });
+      this.selEdit = ed;
+      this.selBar.append(this.selMeta, openB, ed, cp, wt, ar, rm);
       // Opened trail files are read only (B109): trying to change one says so.
       this.roMsg = h("div", "cv-readonly-msg", "Read only. Save as new trail to change it.");
       this.roMsg.setAttribute("role", "status");
@@ -700,6 +743,7 @@
         // B134: a screenshot not drawn here (gone, sign-in, not drawn) opens its page at the spot.
         if (md && md.live && !md.src && c.url) return this.api?.trailOpenSpot?.(c.url, md.spot);
         if (md) return this.openViewer(c);
+        if (c?.kind === "note" && !this.readonly && this.hooks.noteEdit) return this.openNoteEditor(c, c); // B153
         this.openCard(card.dataset.id);
       });
       // One video or audio card plays at a time.
@@ -1049,8 +1093,10 @@
         el.append(img);
       }
       const title =
-        c.kind === "note" ? c.text : c.kind === "capture" && c.quote ? `“${c.quote}”` : c.title || c.text || (c.url ? hostOf(c.url) : KIND_LABEL[c.kind]);
-      el.append(h("div", "cv-card-title", title || ""));
+        c.kind === "note" ? "" : c.kind === "capture" && c.quote ? `“${c.quote}”` : c.title || c.text || (c.url ? hostOf(c.url) : KIND_LABEL[c.kind]);
+      // B153: a note shows its formatting and font; long ones scroll inside.
+      if (c.kind === "note") el.append(noteBody(c.text, c.font));
+      else el.append(h("div", "cv-card-title", title || ""));
       if (c.kind === "moment") el.append(...this.momentParts(c));
       const sub = md || c.kind === "moment" ? "" : this.cardSub(c);
       // B124: a card made bigger shows more: the excerpt even with a picture,
@@ -1407,6 +1453,7 @@
     // in a note), Esc cancels; empty ones are not kept.
     openEditor(kind, p) {
       this.closeMenu();
+      if (kind === "note") return this.openNoteEditor(null, p); // B153
       const at = this.toScreen(p.x, p.y);
       const box = h("textarea", `cv-edit cv-edit-card k-${kind}`);
       box.placeholder = kind === "question" ? "Ask a question" : "Write a note";
@@ -1431,6 +1478,139 @@
       box.addEventListener("blur", () => finish(true));
       this.el.append(box);
       box.focus();
+    }
+
+    // B153: the note editor. A box where the note is (or was clicked) with a
+    // toolbar: font (Sans, Serif, Mono), Bold, Italic, two headings, lists.
+    // Enter is a new line (and continues a list); ⌘Enter or Done saves; Esc
+    // cancels. card: the note being edited, or null for a new one at p.
+    openNoteEditor(card, p) {
+      this.closeMenu();
+      this.el.querySelector(".cv-note-editor")?.remove();
+      const NT = window.NodeNoteText;
+      const at = this.toScreen(p.x, p.y);
+      const box = h("div", "cv-note-editor");
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-label", card ? "Edit note" : "New note");
+      // Kept inside the canvas: at most 520 wide, about 340 tall at first.
+      const ex = Math.max(8, Math.min(at.x, this.el.clientWidth - Math.min(520, this.el.clientWidth - 16) - 8));
+      const ey = Math.max(8, Math.min(at.y, this.el.clientHeight - 340));
+      box.style.transform = `translate(${Math.round(ex)}px, ${Math.round(ey)}px)`;
+      let font = card?.font || "sans";
+      const bar = h("div", "cv-note-tools");
+      bar.setAttribute("role", "toolbar");
+      bar.setAttribute("aria-label", "Formatting");
+      const fonts = h("div", "cv-note-fonts");
+      fonts.setAttribute("role", "radiogroup");
+      fonts.setAttribute("aria-label", "Font");
+      const area = h("textarea", `cv-note-text f-${font}`);
+      area.placeholder = "Write a note. Lines starting with # are headings, - is a list.";
+      area.setAttribute("aria-label", "Note");
+      area.value = card?.text || "";
+      area.maxLength = NT.MAX;
+      const paintFonts = () => {
+        for (const b of fonts.children) b.setAttribute("aria-checked", String(b.dataset.font === font));
+        area.className = `cv-note-text f-${font}`;
+      };
+      for (const f of NT.FONTS) {
+        const b = h("button", `cv-note-font f-${f}`, NT.FONT_LABEL[f]);
+        b.type = "button";
+        b.dataset.font = f;
+        b.setAttribute("role", "radio");
+        b.addEventListener("click", () => {
+          font = f;
+          paintFonts();
+          area.focus();
+        });
+        fonts.append(b);
+      }
+      const set = (r) => {
+        area.value = r.text;
+        area.setSelectionRange(r.start ?? r.caret, r.end ?? r.caret);
+        area.focus();
+        grow();
+      };
+      const tool = (label, title, fn, cls = "") => {
+        const b = h("button", `cv-note-tool ${cls}`, label);
+        b.type = "button";
+        b.title = title;
+        b.setAttribute("aria-label", title);
+        b.addEventListener("mousedown", (e) => e.preventDefault()); // keep the selection
+        b.addEventListener("click", fn);
+        return b;
+      };
+      const mod = navigator.platform.includes("Mac") ? "⌘" : "Ctrl+";
+      bar.append(
+        fonts,
+        tool("B", `Bold (${mod}B)`, () => set(NT.wrap(area.value, area.selectionStart, area.selectionEnd, "**")), "b"),
+        tool("I", `Italic (${mod}I)`, () => set(NT.wrap(area.value, area.selectionStart, area.selectionEnd, "*")), "i"),
+        tool("H1", "Heading", () => set(NT.prefix(area.value, area.selectionStart, area.selectionEnd, "h1"))),
+        tool("H2", "Small heading", () => set(NT.prefix(area.value, area.selectionStart, area.selectionEnd, "h2"))),
+        tool("•", "Bulleted list", () => set(NT.prefix(area.value, area.selectionStart, area.selectionEnd, "ul"))),
+        tool("1.", "Numbered list", () => set(NT.prefix(area.value, area.selectionStart, area.selectionEnd, "ol"))),
+      );
+      const foot = h("div", "cv-note-foot");
+      const count = h("span", "cv-note-count");
+      const cancel = h("button", "cv-selbar-btn quiet", "Cancel");
+      cancel.type = "button";
+      const done = h("button", "cv-selbar-btn", "Done");
+      done.type = "button";
+      done.title = `Save (${mod}Enter)`;
+      foot.append(count, cancel, done);
+      box.append(bar, area, foot);
+      const grow = () => {
+        area.style.height = "auto";
+        area.style.height = `${Math.min(window.innerHeight * 0.6, Math.max(120, area.scrollHeight + 2))}px`;
+        count.textContent = area.value.length > NT.MAX * 0.8 ? `${area.value.length.toLocaleString()} / ${NT.MAX.toLocaleString()}` : "";
+      };
+      let closed = false;
+      const finish = async (keep) => {
+        if (closed) return;
+        closed = true;
+        const v = area.value.trim();
+        box.remove();
+        this.setTool("select");
+        if (keep && v) {
+          if (card) {
+            if (v !== card.text || font !== (card.font || "sans")) this.apply(await this.hooks.noteEdit?.(card.id, { text: v, font }));
+          } else this.apply(await this.hooks.note?.({ x: p.x, y: p.y, text: v, font }));
+        }
+        this.vp.focus({ preventScroll: true });
+      };
+      area.addEventListener("input", grow);
+      area.addEventListener("keydown", (e) => {
+        const modKey = e.metaKey || e.ctrlKey;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          finish(false);
+        } else if (e.key === "Enter" && modKey) {
+          e.preventDefault();
+          finish(true);
+        } else if (e.key === "Enter" && !e.shiftKey) {
+          const r = NT.enter(area.value, area.selectionStart);
+          if (r && area.selectionStart === area.selectionEnd) {
+            e.preventDefault();
+            set(r);
+          }
+        } else if (modKey && (e.key === "b" || e.key === "i")) {
+          e.preventDefault();
+          set(NT.wrap(area.value, area.selectionStart, area.selectionEnd, e.key === "b" ? "**" : "*"));
+        }
+      });
+      cancel.addEventListener("click", () => finish(false));
+      done.addEventListener("click", () => finish(true));
+      // A click outside the editor keeps what was written.
+      const outside = (e) => {
+        if (box.contains(e.target)) return;
+        document.removeEventListener("pointerdown", outside, true);
+        finish(true);
+      };
+      setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
+      this.el.append(box);
+      paintFonts();
+      grow();
+      area.focus();
+      area.setSelectionRange(area.value.length, area.value.length);
     }
 
     // ---- media cards (B114) ----
@@ -1774,6 +1954,7 @@
       this.selOpen.hidden = !c.url;
       this.selCopy.hidden = this.readonly || c.kind !== "page" || !this.hooks.copySave;
       this.selArchive.hidden = this.readonly || c.kind !== "media" || !this.hooks.archiveEdit;
+      this.selEdit.hidden = this.readonly || c.kind !== "note" || !this.hooks.noteEdit;
       const copyHere = c.kind === "page" && c.copies?.length && c.copies.at(-1).here !== false;
       this.selWatch.hidden = this.readonly || !copyHere || !this.hooks.watch;
       this.selWatch.textContent = c.watch?.on ? "Stop watching" : "Watch";

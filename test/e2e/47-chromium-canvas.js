@@ -103,11 +103,11 @@ const launch = (profile) =>
   const vpBox = await cv.$eval("#canvas .cv-vp", (e) => e.getBoundingClientRect().toJSON());
   await cv.mouse.click(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2);
   await cv.keyboard.type("Big pages scroll fast.");
-  await cv.keyboard.press("Enter");
+  await cv.keyboard.press("Control+Enter"); // B153: Enter is a new line in a note
   await sleep(800);
   snap = await call(cv, "get");
   const note = snap.cards.find((c) => c.kind === "note");
-  check("the Note tool adds a note card", note?.text === "Big pages scroll fast.", JSON.stringify({ tool: await cv.evaluate(() => trailCanvas.tool), kinds: snap.cards.map((c) => c.kind), edit: await cv.evaluate(() => Boolean(document.querySelector("#canvas .cv-edit"))) }));
+  check("the Note tool adds a note card", note?.text === "Big pages scroll fast.", JSON.stringify({ tool: await cv.evaluate(() => trailCanvas.tool), kinds: snap.cards.map((c) => c.kind), edit: await cv.evaluate(() => Boolean(document.querySelector("#canvas .cv-note-editor"))) }));
   if (!note) throw new Error("no note");
   const linked = await call(cv, "link", { from: note.id, to: art.id });
   const grouped = await call(cv, "group", { rect: { x: big.x - 10, y: big.y - 10, w: 700, h: 400 } });
