@@ -74,6 +74,7 @@ const TrailFile = require("./core/trail-file");
 const Watch = require("./core/watch");
 const TrailPackage = require("./core/trail-package");
 const ResearchExport = require("./core/research-export");
+const Panic = require("./core/panic");
 const { writeZip } = require("./core/zip");
 const TrailApply = require("./core/trail-apply");
 const ShareLink = require("./core/share-link");
@@ -436,6 +437,7 @@ function raiseOverlay() {
 function showOverlay(on, { instant = false } = {}) {
   clearTimeout(overlayTimer);
   overlayTimer = null;
+  if (on && panicOn) return; // B149: nothing over the panic page
   if (on) {
     ensureOverlay();
     overlay.webContents.send("overlay:offset", osTop);
@@ -1253,7 +1255,7 @@ function layoutViews({ animate } = {}) {
     clearTimeout(exitTimer);
     exitTimer = null;
   }
-  if (libraryOpen || canvasOn) {
+  if (libraryOpen || canvasOn || panicOn) {
     for (const tab of tabs.values()) hideView(tab);
     return;
   }
@@ -1378,7 +1380,7 @@ function setSoundAll(on) {
 
 function applyAudio() {
   for (const tab of tabs.values()) {
-    const muted = tab.audio === "off" ? true : tab.audio === "on" ? false : !soundAll && tab.id !== activeId;
+    const muted = panicOn || (tab.audio === "off" ? true : tab.audio === "on" ? false : !soundAll && tab.id !== activeId);
     if (tab.view.webContents.isAudioMuted() !== muted) tab.view.webContents.setAudioMuted(muted);
   }
 }
@@ -2555,6 +2557,7 @@ function createTab(url, opts = {}) {
   tabs.set(id, tab);
   win.contentView.addChildView(view);
   tab.attached = true;
+  if (panicOn) hideView(tab); // B149: nothing shows over the panic page
   attachListeners(tab);
   // A page's own full screen (a video) fills the window, above the toolbar.
   view.webContents.on("enter-html-full-screen", () => {
@@ -2926,6 +2929,11 @@ function loadSettings() {
   base.passwordsOffer = raw.passwordsOffer !== false;
   base.chromeLayout = "side"; // the only layout since B103
   base.displayName = typeof raw.displayName === "string" ? raw.displayName.trim().slice(0, 60) : "";
+  // B149: the panic key, whether coming back needs an unlock, and the NODE
+  // passcode (a salted hash) for computers without Touch ID.
+  base.panicKey = Panic.isKey(raw.panicKey) ? raw.panicKey : Panic.DEFAULT_KEY;
+  base.panicLock = raw.panicLock !== false;
+  base.panicCode = raw.panicCode?.salt && raw.panicCode?.hash ? { salt: String(raw.panicCode.salt), hash: String(raw.panicCode.hash) } : null;
   // First-run setup is shown once, to new users. Settings saved by an earlier
   // version count as set up. Runs with --user-data-dir (the tests) skip it
   // unless NODE_FIRST_RUN=1.
@@ -2968,6 +2976,11 @@ function saveSettings(next) {
   if (next && "passkeys" in next) current.passkeys = Boolean(next.passkeys);
   if (next && next.firstRunDone) current.firstRunDone = true;
   if (next && "passwordsOffer" in next) current.passwordsOffer = Boolean(next.passwordsOffer);
+  if (next && Panic.isKey(next.panicKey) && next.panicKey !== current.panicKey) {
+    current.panicKey = next.panicKey;
+    setTimeout(buildMenu, 0);
+  }
+  if (next && "panicLock" in next) current.panicLock = Boolean(next.panicLock);
   if (next && typeof next.displayName === "string") current.displayName = next.displayName.trim().replace(/\s+/g, " ").slice(0, 60);
   if (next && "tabSleep" in next && SLEEP_CHOICES.includes(Number(next.tabSleep))) current.tabSleep = Number(next.tabSleep);
   if (next && MOSAIC_MAX_CHOICES.includes(Number(next.mosaicMax))) {
@@ -3010,6 +3023,9 @@ function saveSettings(next) {
     mosaicMax: current.mosaicMax,
     tabSleep: current.tabSleep,
     passwordsOffer: current.passwordsOffer !== false,
+    panicKey: current.panicKey,
+    panicLock: current.panicLock !== false,
+    panicCode: current.panicCode || null,
     chromeLayout: "side",
     displayName: current.displayName || "",
     firstRunDone: Boolean(current.firstRunDone),
@@ -3063,6 +3079,12 @@ function publicSettings() {
     mosaicMax: s.mosaicMax,
     tabSleep: s.tabSleep,
     passwordsOffer: s.passwordsOffer !== false,
+    panicKey: s.panicKey,
+    panicKeyLabel: Panic.keyLabel(s.panicKey, process.platform),
+    panicKeys: Panic.KEYS.map((k) => ({ key: k, label: Panic.keyLabel(k, process.platform) })),
+    panicLock: s.panicLock !== false,
+    panicCodeSet: Boolean(s.panicCode),
+    panicTouchId: panicTouchId(),
     chromeLayout: "side",
     displayName: s.displayName || "",
     firstRunDone: Boolean(s.firstRunDone),
@@ -3375,6 +3397,7 @@ function buildMenu() {
         { label: "Actual Size", accelerator: "CmdOrCtrl+0", click: () => zoomTab(tabs.get(activeId), 0) },
         { type: "separator" },
         { label: "History", accelerator: "CmdOrCtrl+Y", click: () => sendUi("open-history") },
+        { id: "panic", label: "Panic: Hide and Mute Everything", accelerator: loadSettings().panicKey, click: () => (panicOn ? panicUnlock() : panicStart()) },
         {
           label: "Mute or Unmute Tab",
           accelerator: "CmdOrCtrl+Shift+U",
@@ -3396,6 +3419,102 @@ function buildMenu() {
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
+
+// ---- Panic key (B149, core/panic.js) ----
+// The key covers the window with a plain NODE page (the renderer's
+// #panic-cover), takes every tab and NODE's other windows off screen, mutes
+// and pauses all sound, and sets the title to "NODE". Coming back needs Touch
+// ID on a Mac that has it, else the NODE passcode if one is set (Settings →
+// Panic key). Pressing the key again asks for that unlock.
+let panicOn = false;
+let panicHidden = []; // NODE's other windows hidden by the panic key
+let panicTitle = "";
+const panicTries = Panic.attempts();
+const panicTouchId = () => process.platform === "darwin" && Boolean(systemPreferences.canPromptTouchID?.());
+const panicMethod = () => {
+  const s = loadSettings();
+  return Panic.lockMethod({ lock: s.panicLock !== false, device: panicTouchId(), code: Boolean(s.panicCode) });
+};
+const PAUSE_ALL = "for (const m of document.querySelectorAll('video, audio')) { try { m.pause(); } catch (_) {} } true;";
+function panicStart() {
+  if (panicOn || !win) return;
+  panicOn = true;
+  panicTitle = win.getTitle();
+  win.setTitle("NODE");
+  showOverlay(false, { instant: true });
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (w === win || !w.isVisible()) continue;
+    w.hide();
+    panicHidden.push(w);
+  }
+  applyLayout();
+  for (const tab of tabs.values()) {
+    if (!tab.sleeping) runInPage(tab.view.webContents, PAUSE_ALL).catch(() => {});
+    for (const f of tab.view.webContents.mainFrame?.framesInSubtree || []) if (f !== tab.view.webContents.mainFrame) f.executeJavaScript(PAUSE_ALL).catch(() => {});
+  }
+  sendUi("panic", { on: true, method: panicMethod(), keyLabel: Panic.keyLabel(loadSettings().panicKey, process.platform) });
+  if (!win.isFocused()) win.focus();
+}
+function panicEnd() {
+  if (!panicOn) return;
+  panicOn = false;
+  panicTries.ok();
+  if (win) win.setTitle(panicTitle || "NODE");
+  for (const w of panicHidden) if (!w.isDestroyed()) w.showInactive();
+  panicHidden = [];
+  applyLayout();
+  sendUi("panic", { on: false });
+}
+// Touch ID, a passcode from the cover, or nothing (no lock set).
+let panicDeviceUnlock = async () => {
+  try {
+    await systemPreferences.promptTouchID("show your tabs again");
+    return true;
+  } catch {
+    return false;
+  }
+};
+async function panicUnlock(code) {
+  if (!panicOn) return { ok: true };
+  const method = panicMethod();
+  if (method === "none") {
+    panicEnd();
+    return { ok: true };
+  }
+  if (method === "device") {
+    if (await panicDeviceUnlock()) panicEnd();
+    return { ok: !panicOn };
+  }
+  // method "code"
+  if (code === undefined) {
+    sendUi("panic-code", {});
+    return { ok: false, needCode: true };
+  }
+  const wait = panicTries.wait();
+  if (wait) return { ok: false, error: `Too many tries. Wait ${Math.ceil(wait / 1000)} seconds.` };
+  if (Panic.checkCode(code, loadSettings().panicCode, require("crypto"))) {
+    panicEnd();
+    return { ok: true };
+  }
+  panicTries.fail();
+  return { ok: false, error: "That passcode is not right." };
+}
+ipcMain.handle("panic:start", () => panicStart());
+ipcMain.handle("panic:unlock", (_e, code) => panicUnlock(code === undefined || code === null ? undefined : String(code)));
+ipcMain.handle("panic:state", () => ({ on: panicOn, method: panicMethod() }));
+// Setting or removing the NODE passcode. Removing it needs the old one.
+ipcMain.handle("panic:set-code", (_e, next, old) => {
+  const s = loadSettings();
+  if (s.panicCode && !Panic.checkCode(String(old ?? ""), s.panicCode, require("crypto"))) return { ok: false, error: "Enter the current passcode first." };
+  if (next === null || next === "") {
+    s.panicCode = null;
+  } else {
+    if (!Panic.validCode(next)) return { ok: false, error: "A passcode is 4 to 12 digits." };
+    s.panicCode = Panic.hashCode(String(next), require("crypto"));
+  }
+  saveSettings({});
+  return { ok: true, settings: publicSettings() };
+});
 
 async function shotTab(id) {
   const tab = tabs.get(id) || tabs.get(activeId);
@@ -3653,6 +3772,9 @@ app.whenReady().then(() => {
   claudeDesktopEntry, sleepIdleTabs,
   sendActiveCount: () => sendActiveCount({ inUse: true }), // B116
   setTrailSavePath: (p) => (trailSavePath = p),
+  // B149: the panic key's state, and Touch ID replaced in tests.
+  panicState: () => ({ on: panicOn, attached: [...tabs.values()].filter((t) => t.attached).length, muted: [...tabs.values()].every((t) => t.view.webContents.isAudioMuted()), title: win.getTitle() }),
+  setPanicDeviceUnlock: (ok) => (panicDeviceUnlock = async () => ok),
   watchCheck: (trail, card) => watchCheck(trail || currentTrail(), card), // B95
   closeIntoTrail: (id, mark) => closeIntoTrail(tabs.get(id), mark), // B90
   // B111: an event as if it came from the phone by sync.

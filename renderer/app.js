@@ -1572,6 +1572,7 @@ async function renderSources() {
   document.getElementById("auto-update").checked = settings.autoUpdate !== false;
   document.getElementById("active-count").checked = settings.activeCount !== false; // B116
   paintPrivacy(settings); // B74
+  paintPanicSettings(settings); // B149
   api.syncStatus?.().then(paintSync).catch(() => {});
   document.getElementById("passkeys").checked = settings.passkeys === true;
   document.getElementById("passkeys").closest(".top").hidden = document.getElementById("passkeys-help").hidden = !/Mac/.test(navigator.platform);
@@ -3343,6 +3344,10 @@ if (api) {
       // The main process left Mosaic by itself (a tab without a tile became active).
       layout = msg.mode === "mosaic" ? "mosaic" : "focus";
       paintLayout(true);
+    } else if (msg.cmd === "panic") {
+      paintPanic(msg);
+    } else if (msg.cmd === "panic-code") {
+      askPanicCode();
     } else if (msg.cmd === "shot-done") {
       statusEl.textContent = "Saved screenshot · " + (msg.item?.sourceUrl || "");
       openLibrary();
@@ -5930,3 +5935,71 @@ document.getElementById("cmd-scrim").addEventListener("click", closeCommandBar);
 // (B103: "Address bar searches or opens an address"). ⌘T and New tab show the
 // trail's canvas with its search bar ready (B102).
 
+
+// ---- Panic key (B149) ----
+// The cover is a plain NODE page over everything; the main process has taken
+// the tabs off screen and muted them. Unlock (or the key again) asks for
+// Touch ID or the NODE passcode.
+const panicCover = document.getElementById("panic-cover");
+const panicForm = document.getElementById("panic-form");
+const panicInput = document.getElementById("panic-input");
+const panicMsg = document.getElementById("panic-msg");
+{
+  const brand = document.querySelector("svg.brand");
+  if (brand) document.getElementById("panic-mark").appendChild(brand.cloneNode(true));
+}
+function paintPanic(msg) {
+  panicCover.hidden = !msg.on;
+  panicForm.hidden = true;
+  panicInput.value = "";
+  panicMsg.textContent = msg.on && msg.method === "none" ? `No lock is set. Add a passcode in Settings → Panic key. Press ${msg.keyLabel || "the key"} again to come back.` : "";
+  if (msg.on) {
+    document.activeElement?.blur?.();
+    document.getElementById("panic-unlock").focus();
+  }
+}
+function askPanicCode() {
+  panicForm.hidden = false;
+  panicMsg.textContent = "";
+  panicInput.focus();
+}
+document.getElementById("panic-unlock").addEventListener("click", async () => {
+  if (!panicForm.hidden && panicInput.value) return panicForm.requestSubmit();
+  const r = await api.panicUnlock();
+  if (!r.ok && !r.needCode && r.error) panicMsg.textContent = r.error;
+});
+panicForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const r = await api.panicUnlock(panicInput.value);
+  panicInput.value = "";
+  if (!r.ok) panicMsg.textContent = r.error || "";
+});
+
+// Settings → Panic key.
+function paintPanicSettings(s) {
+  const sel = document.getElementById("panic-key");
+  sel.replaceChildren(...(s.panicKeys || []).map((k) => new Option(k.label, k.key)));
+  sel.value = s.panicKey;
+  document.getElementById("panic-lock").checked = s.panicLock !== false;
+  const lockHelp = document.getElementById("panic-lock-help");
+  lockHelp.textContent = s.panicLock === false ? "Pressing the key again or Unlock brings everything back at once." : s.panicTouchId ? "Coming back asks for Touch ID." : s.panicCodeSet ? "Coming back asks for your NODE passcode." : "This computer has no Touch ID. Set a NODE passcode to lock it; without one, the key still hides and mutes.";
+  document.getElementById("panic-code-box").hidden = Boolean(s.panicTouchId) || s.panicLock === false;
+  document.getElementById("panic-code-old-row").hidden = !s.panicCodeSet;
+  document.getElementById("panic-code-remove").hidden = !s.panicCodeSet;
+  document.getElementById("panic-code-label").textContent = s.panicCodeSet ? "New passcode (4 to 12 digits)" : "NODE passcode (4 to 12 digits)";
+  document.getElementById("panic-code-save").textContent = s.panicCodeSet ? "Change Passcode" : "Set Passcode";
+}
+document.getElementById("panic-key").addEventListener("change", async (e) => paintPanicSettings(await api.setSettings({ panicKey: e.target.value })));
+document.getElementById("panic-lock").addEventListener("change", async (e) => paintPanicSettings(await api.setSettings({ panicLock: e.target.checked })));
+async function savePanicCode(next) {
+  const old = document.getElementById("panic-code-old");
+  const r = await api.panicSetCode(next, old.value);
+  const msg = document.getElementById("panic-code-msg");
+  if (!r.ok) return (msg.textContent = r.error);
+  old.value = "";
+  document.getElementById("panic-code").value = "";
+  msg.textContent = next ? "Passcode saved." : "Passcode removed.";
+  paintPanicSettings(r.settings);
+}
+document.getElementById("panic-code-save").addEventListener("click", () => savePanicCode(document.getElementById("panic-code").value));
+document.getElementById("panic-code-remove").addEventListener("click", () => savePanicCode(null));
