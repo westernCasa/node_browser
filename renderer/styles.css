@@ -1872,3 +1872,11 @@ body.side .entry { grid-column: 2; grid-row: 1; border: 1px solid var(--line); m
 .entry-thumbs img, .entry-thumbs video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-raised); border-radius: var(--radius-sm); display: block; }
 .entry-btn { height: 36px; padding: 0 14px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-md); font: 14px var(--sans); cursor: pointer; }
 .entry-btn:hover, .entry-btn:focus-visible { border-color: var(--signal); }
+/* B149: the panic page. A plain NODE page above everything. */
+.panic-cover { position: fixed; inset: 0; z-index: 2147483000; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; -webkit-app-region: drag; }
+.panic-cover[hidden] { display: none; }
+.panic-mark svg { width: 48px; height: 48px; opacity: 0.9; }
+.panic-form input { -webkit-app-region: no-drag; background: var(--bg-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 10px; font: 16px var(--mono); width: 180px; text-align: center; letter-spacing: 0.2em; }
+.panic-msg { color: var(--mute); font: 13px var(--sans); max-width: 360px; text-align: center; margin: 0; min-height: 1em; }
+.panic-unlock { -webkit-app-region: no-drag; background: none; border: 1px solid var(--line); color: var(--mute); border-radius: var(--radius-md); padding: 6px 14px; font: 13px var(--sans); cursor: pointer; }
+.panic-unlock:hover, .panic-unlock:focus-visible { color: var(--text); border-color: var(--accent); }
