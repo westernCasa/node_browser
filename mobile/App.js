@@ -38,6 +38,10 @@ import EntryScreen from "./src/components/EntryScreen";
 import MediaLibrary from "./src/components/MediaLibrary";
 import DownloadSheet from "./src/components/DownloadSheet";
 const Downloads = require("./src/downloads");
+import PanicCover from "./src/components/PanicCover";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import * as LocalAuthentication from "expo-local-authentication";
+const { PANIC_PAUSE, unlock: panicUnlockWith } = require("./src/panic");
 import Sheet from "./src/components/Sheet";
 import MosaicLayoutSheet from "./src/components/MosaicLayoutPicker";
 const { layoutRects, isLayout } = require("./src/mosaicLayout");
@@ -124,6 +128,24 @@ function Browser({ services }) {
     }
   };
   const [sheet, setSheet] = useState(null); // "suggest" | "tabs" | "ask" | "settings"
+  // B149: the lock button covers everything, pauses and mutes every tab;
+  // coming back asks for Face ID, Touch ID or the passcode.
+  const [panic, setPanic] = useState(false);
+  const [panicMsg, setPanicMsg] = useState("");
+  const panicStart = () => {
+    Keyboard.dismiss();
+    setSheet(null);
+    for (const view of refs.current.values()) view?.injectJavaScript(PANIC_PAUSE);
+    setPanicMsg("");
+    setPanic(true);
+  };
+  const panicEnd = async () => {
+    const r = await panicUnlockWith(LocalAuthentication, { lock: services.settings.panic?.lock !== false });
+    if (!r.ok) return setPanicMsg(r.error || "");
+    setPanic(false);
+    setPanicMsg("");
+    for (const [id, view] of refs.current) if (id === activeRef.current || soundAllRef.current) view?.injectJavaScript(UNMUTE);
+  };
   const [address, setAddress] = useState("");
   const [editing, setEditing] = useState(false);
   // The bars hide while you read (scrolling down) and come back when you
@@ -1109,6 +1131,12 @@ function Browser({ services }) {
               selectTextOnFocus
             />
               {active?.loading && !editing ? <ActivityIndicator size="small" color={colors.mute} style={{ position: "absolute", right: 12, top: 12 }} /> : null}
+              {/* B149: the lock button, inside the address field on the left. */}
+              {editing ? null : (
+                <Pressable onPress={panicStart} accessibilityRole="button" accessibilityLabel="Lock" accessibilityHint="Hides and mutes everything. Coming back asks for Face ID or your passcode" hitSlop={8} style={{ position: "absolute", left: 4, top: 0, bottom: 0, width: 36, alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name="lock-closed-outline" size={16} color={colors.mute} />
+                </Pressable>
+              )}
             </View>
             {landscape && !editing ? barButtons.slice(2) : null}
             </View>
@@ -1228,6 +1256,7 @@ function Browser({ services }) {
           setHome(true);
         }}
       />
+      <PanicCover visible={panic} message={panicMsg} onUnlock={panicEnd} />
       <SettingsSheet visible={sheet === "settings"} onClose={() => setSheet(null)} services={services} mosaicLayout={layout} onMosaicLayout={setLayout} wide={wide} />
       <MosaicLayoutSheet visible={sheet === "layout"} onClose={() => setSheet(null)} value={layout} onChange={setLayout} wide={wide} />
 

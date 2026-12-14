@@ -88,6 +88,12 @@
         }
       ],
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "NODE uses Face ID when you come back after pressing the lock button, so no one else can see your tabs."
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "NODE uses the camera to scan the pairing code that NODE on your computer shows, so your trails can sync. Websites you visit can also ask to use the camera, for example to upload a photo; NODE asks you first.",
