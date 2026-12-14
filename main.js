@@ -2783,7 +2783,7 @@ function pickTab(index) {
 // Shows the current trail's canvas (B102). focus: put the cursor in its search
 // bar (⌘T). select: the card to select, by page address (⌘E from a page).
 let canvasAsk = 0;
-async function showCanvas({ focus = false, select = "" } = {}) {
+async function showCanvas({ focus = false, select = "", entry = false } = {}) {
   const ask = ++canvasAsk;
   // Pictures of the pages on screen for their cards, taken before they hide.
   if (!canvasOn && !libraryOpen) {
@@ -2792,7 +2792,7 @@ async function showCanvas({ focus = false, select = "" } = {}) {
   }
   canvasOn = true;
   applyLayout();
-  sendUi("canvas", { open: true, focus, select });
+  sendUi("canvas", { open: true, focus, select, entry });
   emitList();
 }
 
@@ -3397,6 +3397,7 @@ function buildMenu() {
         { label: "Actual Size", accelerator: "CmdOrCtrl+0", click: () => zoomTab(tabs.get(activeId), 0) },
         { type: "separator" },
         { label: "History", accelerator: "CmdOrCtrl+Y", click: () => sendUi("open-history") },
+        { label: "Home", accelerator: "CmdOrCtrl+Shift+O", click: () => showCanvas({ entry: true }) }, // B151
         { id: "panic", label: "Panic: Hide and Mute Everything", accelerator: loadSettings().panicKey, click: () => (panicOn ? panicUnlock() : panicStart()) },
         {
           label: "Mute or Unmute Tab",
@@ -3591,9 +3592,11 @@ function createWindow() {
   });
   win.webContents.on("render-process-gone", (_e, d) => log().error(`interface stopped: ${d.reason}`));
   win.webContents.on("did-finish-load", () => {
-    // NODE opens on the last trail's canvas, at its saved position (B102).
+    // NODE opens on the entry screen over the last trail's canvas (B151;
+    // before, straight on the canvas, B102).
+    // Test runs (--user-data-dir) skip it unless NODE_ENTRY=1, as first-run setup.
     if (!tabs.size) restoreSession();
-    showCanvas();
+    showCanvas({ entry: !app.commandLine.hasSwitch("user-data-dir") || process.env.NODE_ENTRY === "1" });
     // Trail files opened from Finder or Explorer before the window was ready.
     uiReady = true;
     setTimeout(() => {
@@ -5120,7 +5123,7 @@ ipcMain.handle("usage:days", () => usage().daysUsed());
 ipcMain.handle("survey:open", () => createTab(require("./core/urls").SURVEY_URL));
 // The window's saved survey answer (node.survey), sent when it loads and on every change (B98).
 ipcMain.handle("survey:state", (_e, next) => setSurveyState(next, { fromWindow: true }));
-ipcMain.handle("canvas:show", () => showCanvas());
+ipcMain.handle("canvas:show", (_e, opts) => showCanvas({ entry: Boolean(opts?.entry) }));
 // The canvas's survey section (B98): days of use when it should show, else 0;
 // and the choice made on it. Take survey opens the survey in a new tab.
 ipcMain.handle("survey:card", () => surveyCardDays());

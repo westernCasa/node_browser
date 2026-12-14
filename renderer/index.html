@@ -116,6 +116,31 @@
     </nav>
     <div class="page-frame" id="page-frame" hidden aria-hidden="true"></div>
     <section id="canvas" hidden aria-label="Trail canvas"></section>
+    <!-- B151: where NODE starts. Three ways in: a search that starts a new
+         trail, a trail to pick up, or the media library. -->
+    <section class="entry" id="entry" hidden aria-labelledby="entry-title">
+      <div class="entry-inner">
+        <h1 class="entry-title" id="entry-title">What are you looking into?</h1>
+        <form class="entry-search" id="entry-search" role="search">
+          <input id="entry-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search the web" aria-label="Search the web to start a new trail" aria-describedby="entry-search-help" />
+          <button type="submit" class="entry-go" id="entry-go">Start a Trail</button>
+        </form>
+        <p class="entry-help" id="entry-search-help">Starts a new trail named after your search. The search is its first card.</p>
+        <div class="entry-ways">
+          <section class="entry-way" aria-labelledby="entry-trails-title">
+            <h2 class="entry-label" id="entry-trails-title">Pick up a trail</h2>
+            <div class="entry-list" id="entry-trails"></div>
+            <button type="button" class="link" id="entry-all-trails">All trails…</button>
+          </section>
+          <section class="entry-way" aria-labelledby="entry-lib-title">
+            <h2 class="entry-label" id="entry-lib-title">Media library</h2>
+            <p class="entry-help" id="entry-lib-count"></p>
+            <div class="entry-thumbs" id="entry-media"></div>
+            <button type="button" class="entry-btn" id="entry-library">Open the Library</button>
+          </section>
+        </div>
+      </div>
+    </section>
     <!-- CommandBar (sidebar layout): go, search, switch tabs and trails, ask.
          Drawn over a dimmed picture of the window, like the Menu. -->
     <div class="cmdbar" id="cmdbar" hidden>
