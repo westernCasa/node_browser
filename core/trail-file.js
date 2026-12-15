@@ -662,6 +662,8 @@ function cardBody(c, packed = {}) {
         const r = lastReply(c.replies);
         if (r) out.push(`- ${r.by ? `${oneLine(r.by)}: ` : ""}${oneLine(r.text)}`);
       }
+      // B154: sub-points, "[ ] text" or "[x] text".
+      for (const p of c.points || []) out.push(`[${p.done ? "x" : " "}] ${oneLine(p.text)}`);
       break;
     }
     case "note":
@@ -1013,6 +1015,8 @@ function readCard(raw) {
       }
       c.replies = [];
       c.pages = [];
+      const pts = b.map((l) => /^\[([ xX])\] (.+)$/.exec(l)).filter(Boolean);
+      if (pts.length) c.points = pts.map((m, i) => ({ id: `fp${i + 1}`, text: m[2].trim().slice(0, 300), done: m[1] !== " ", by: "", at: 0 }));
       break;
     }
     case "note": {

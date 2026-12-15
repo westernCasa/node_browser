@@ -79,7 +79,7 @@ const server = http.createServer((req, res) => {
   t = await snap();
   const line = t.lines.find((l) => l.kind === "you" && l.from === A.id && l.to === B.id);
   check("Link: drag from card to card draws a line", Boolean(line));
-  check("the label menu opens on the line", await ui.evaluate(() => [...document.querySelectorAll("#canvas .cv-menu .cv-menu-item")].map((b) => b.textContent).join("|")) === "Supports|Contradicts|Answers|Raises|Samples|Same source as|No label|Remove link");
+  check("the label menu opens on the line", await ui.evaluate(() => [...document.querySelectorAll("#canvas .cv-menu .cv-menu-item")].map((b) => b.textContent).join("|")) === "Supports|Contradicts|Answers|Raises|Samples|Same source as|Part of|No label|Remove link"); // B154: Part of
   check("the tool goes back to Select", (await tool()) === "select");
   await ui.click("#canvas .cv-menu .cv-menu-item:text-is('Supports')");
   await sleep(600);

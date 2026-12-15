@@ -175,8 +175,18 @@ export default function CanvasEditor({ snap, editor, onChanged, onOpenUrl, actio
       </ActionRow>
 
       <CardPreview
-        card={card}
+        card={card ? live(card.id) || card : null}
         onClose={() => setCard(null)}
+        onPoint={
+          card?.kind === "question"
+            ? (op, p, value) => {
+                if (op === "add") run(editor.addPoint(card.id, value));
+                else if (op === "done") run(editor.setPointDone(card.id, p.id, value));
+                else if (op === "remove") run(editor.removePoint(card.id, p.id));
+                else if (op === "question") run(editor.pointToQuestion(card.id, p.id));
+              }
+            : null
+        }
         onOpenUrl={(url, spot) => {
           setCard(null);
           onOpenUrl(url, spot);

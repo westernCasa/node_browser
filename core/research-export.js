@@ -126,6 +126,8 @@ function describe(c) {
         walk(r.replies, depth + 1);
       });
       walk(c.replies, 0);
+      // B154: sub-points as a task list (Obsidian and Notion show checkboxes).
+      for (const p of c.points || []) out.push(`- [${p.done ? "x" : " "}] ${oneLine(p.text)}`);
       break;
     }
     case "note":
