@@ -198,6 +198,12 @@ contextBridge.exposeInMainWorld("scout", {
   savePage: (id) => ipcRenderer.invoke("library:save", id),
   grabMedia: (id, url) => ipcRenderer.invoke("library:grab", id, url),
   libraryList: () => ipcRenderer.invoke("library:list"),
+  // B150: Library folders.
+  libraryFolders: () => ipcRenderer.invoke("library:folders"),
+  libraryFolderNew: (name) => ipcRenderer.invoke("library:folder-new", name),
+  libraryFolderRename: (id, name) => ipcRenderer.invoke("library:folder-rename", id, name),
+  libraryFolderDelete: (id) => ipcRenderer.invoke("library:folder-delete", id),
+  libraryFolderSet: (itemId, folderId, on) => ipcRenderer.invoke("library:folder-set", itemId, folderId, on),
   // B114: Library media on the canvas.
   libraryPlace: (id, at) => ipcRenderer.invoke("library:place", id, at),
   libraryImport: (files, at) => ipcRenderer.invoke("library:import", [...files].map((f) => webUtils.getPathForFile(f)).filter(Boolean), at),

@@ -74,6 +74,7 @@ const TrailFile = require("./core/trail-file");
 const Watch = require("./core/watch");
 const TrailPackage = require("./core/trail-package");
 const ResearchExport = require("./core/research-export");
+const LibFolders = require("./core/library-folders");
 const Panic = require("./core/panic");
 const { writeZip } = require("./core/zip");
 const TrailApply = require("./core/trail-apply");
@@ -5902,6 +5903,44 @@ ipcMain.handle("library:list", () =>
           : "file",
   }))
 );
+// ---- Library folders (B150, core/library-folders.js) ----
+// Kept in the Library folder as folders.json; an item's folders are in its
+// index row (collections).
+const foldersPath = () => path.join(libraryRoot(), "folders.json");
+function readFolders() {
+  try {
+    const list = JSON.parse(fs.readFileSync(foldersPath(), "utf8"));
+    return Array.isArray(list) ? list.filter((f) => f?.id && f?.name) : [];
+  } catch {
+    return [];
+  }
+}
+const writeFolders = (list) => fs.writeFileSync(foldersPath(), JSON.stringify(list, null, 2));
+const foldersOut = () => LibFolders.listed(readFolders(), readIndex());
+ipcMain.handle("library:folders", () => foldersOut());
+ipcMain.handle("library:folder-new", (_e, name) => {
+  const r = LibFolders.createFolder(readFolders(), name);
+  if (r.error) return { ok: false, error: r.error };
+  writeFolders(r.folders);
+  return { ok: true, folder: r.folder, folders: foldersOut() };
+});
+ipcMain.handle("library:folder-rename", (_e, id, name) => {
+  const r = LibFolders.renameFolder(readFolders(), String(id), name);
+  if (r.error) return { ok: false, error: r.error };
+  writeFolders(r.folders);
+  return { ok: true, folders: foldersOut() };
+});
+ipcMain.handle("library:folder-delete", (_e, id) => {
+  const r = LibFolders.deleteFolder(readFolders(), readIndex(), String(id));
+  writeFolders(r.folders);
+  writeIndex(r.items);
+  return { ok: true, folders: foldersOut() };
+});
+ipcMain.handle("library:folder-set", (_e, itemId, folderId, on) => {
+  if (!readFolders().some((f) => f.id === folderId)) return { ok: false, error: "That folder is gone." };
+  writeIndex(LibFolders.setInFolder(readIndex(), String(itemId), String(folderId), Boolean(on)));
+  return { ok: true, folders: foldersOut() };
+});
 ipcMain.handle("library:remove", (_e, id) => {
   const rows = readIndex();
   const item = rows.find((row) => row.id === id);

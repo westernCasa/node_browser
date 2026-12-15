@@ -110,7 +110,7 @@ const saved = path.join(OUT, "Media.trail.md");
   await sleep(800);
   const vb = await ui.locator("#canvas .cv-vp").boundingBox();
   // Drag with the mouse: the Menu covers the canvas until the drag starts.
-  const src = await ui.locator("#library-list .poster", { hasText: "Fold" }).locator(".meta strong").boundingBox();
+  const src = await ui.locator("#library-list .poster .meta strong", { hasText: "Fold" }) /* B150: "Folders…" on every item also says Fold */.boundingBox();
   await ui.mouse.move(src.x + 10, src.y + 5);
   await ui.mouse.down();
   await ui.mouse.move(src.x + 40, src.y + 40, { steps: 4 });
