@@ -2732,15 +2732,75 @@ const downloads = []; // newest last
 let downloadSeq = 1;
 
 function downloadState(d) {
-  return { id: d.id, name: d.name, url: d.url, file: d.file, received: d.received, total: d.total, state: d.state, started: d.started };
+  return { id: d.id, name: d.name, url: d.url, file: d.file, received: d.received, total: d.total, state: d.state, started: d.started, where: d.whereText || "" };
 }
+
+// ---- Downloads into NODE (B152) ----
+// A download goes into the Library's downloads folder first, and NODE asks
+// where it belongs: a Library folder (or none), the trail (a card when it is
+// an image, video or audio), and whether to keep a copy in Downloads too.
+// "Downloads only" moves it out of the Library to the Downloads folder.
+// The answer can come before or after the file has finished.
+function finishDownload(d) {
+  if (d.state !== "completed" || !d.choice || d.finished) return;
+  d.finished = true;
+  const c = d.choice;
+  try {
+    if (c.only) {
+      const dest = uniquePath(path.join(app.getPath("downloads"), d.name));
+      fs.renameSync(d.file, dest);
+      d.file = dest;
+      d.whereText = "Downloads";
+      return;
+    }
+    const trail = c.trail && trailStore?.has(c.trail) ? trailStore.get(c.trail).trail : null;
+    const rows = readIndex();
+    let n = Date.now();
+    while (rows.some((r) => r.id === String(n))) n++;
+    const folders = readFolders();
+    const folder = c.folder && folders.find((f) => f.id === c.folder);
+    const item = { id: String(n), folder: "downloads", name: path.basename(d.file), file: d.file, sourceUrl: /^https?:/i.test(d.page || "") ? d.page : d.url, note: d.name, created: Date.now(), session: trail ? { id: trail.id, name: trail.name } : null, ...(folder ? { collections: [folder.id] } : {}) };
+    rows.unshift(item);
+    writeIndex(rows);
+    // Images, video and audio become a card on the trail.
+    const media = libraryMedia(item);
+    if (trail && media && !trail.readonly) {
+      const word = { image: "Image", video: "Video", audio: "Audio", screenshot: "Image" }[media];
+      trailStore.mediaCard(trail.id, { lib: item.id, media, title: d.name || word, url: /^https?:/i.test(d.page || "") ? d.page : "", near: canvasMiddle(trail.id) });
+      if (trail.id === currentTrail()) research?.reload();
+      sendUi("trail-changed", { trail: trail.id });
+    }
+    if (c.disk) fs.copyFileSync(d.file, uniquePath(path.join(app.getPath("downloads"), d.name)));
+    d.whereText = ["Library", folder ? folder.name : "", trail ? `trail ${trail.name}` : "", c.disk ? "Downloads" : ""].filter(Boolean).join(" · ");
+  } catch (err) {
+    d.whereText = `Could not file it: ${err.message}`;
+  }
+}
+ipcMain.handle("downloads:place", (_e, id, choice = {}) => {
+  const d = downloads.find((x) => x.id === String(id));
+  if (!d || d.finished) return { ok: false };
+  let folder = choice.folder ? String(choice.folder) : "";
+  // A new folder named in the picker.
+  if (choice.newFolder) {
+    const r = LibFolders.createFolder(readFolders(), choice.newFolder);
+    if (r.error && !/already/.test(r.error)) return { ok: false, error: r.error };
+    if (r.folder) writeFolders(r.folders);
+    folder = r.folder?.id || readFolders().find((f) => f.name.toLowerCase() === LibFolders.cleanName(choice.newFolder).toLowerCase())?.id || "";
+  }
+  d.choice = { only: Boolean(choice.only), folder, trail: choice.trail === false ? "" : String(choice.trail || currentTrail() || ""), disk: Boolean(choice.disk) };
+  finishDownload(d);
+  sendUi("downloads", { list: downloads.slice(-50).reverse().map(downloadState), active: downloads.filter((x) => x.state === "progressing").length });
+  return { ok: true, where: d.whereText || "" };
+});
 
 function watchDownloads(ses) {
   ses.on("will-download", (_e, item) => {
     const name = item.getFilename() || "download";
-    const file = uniquePath(path.join(app.getPath("downloads"), name));
+    // B152: into the Library's downloads folder; NODE asks where it belongs.
+    const file = uniquePath(path.join(libraryRoot(), "downloads", name));
     item.setSavePath(file);
-    const d = { id: String(downloadSeq++), name: path.basename(file), url: item.getURL(), file, received: 0, total: item.getTotalBytes(), state: "progressing", started: Date.now(), item };
+    const page = tabs.get(activeId) ? tabState(tabs.get(activeId)).url : "";
+    const d = { id: String(downloadSeq++), name: path.basename(file), url: item.getURL(), page, file, received: 0, total: item.getTotalBytes(), state: "progressing", started: Date.now(), item };
     downloads.push(d);
     if (downloads.length > 200) downloads.shift();
     const push = () => sendUi("downloads", { list: downloads.slice(-50).reverse().map(downloadState), active: downloads.filter((x) => x.state === "progressing").length });
@@ -2754,10 +2814,19 @@ function watchDownloads(ses) {
       d.state = state; // completed | cancelled | interrupted
       d.received = item.getReceivedBytes();
       d.item = null;
+      // No answer after 2 minutes: the Library and the trail, no folder.
+      if (state === "completed" && !d.choice) setTimeout(() => {
+        if (d.choice) return;
+        d.choice = { only: false, folder: "", trail: currentTrail() || "", disk: false };
+        finishDownload(d);
+      }, 120000);
+      finishDownload(d);
       push();
-      if (state === "completed") sendUi("notice", { message: `Downloaded ${d.name}`, file: d.file });
+      if (state === "completed") sendUi("notice", { message: `Downloaded ${d.name}${d.whereText ? ` · ${d.whereText}` : ""}`, file: d.file });
     });
     push();
+    const cur = trailStore?.has(currentTrail()) ? trailStore.get(currentTrail()).trail : null;
+    sendUi("download-ask", { id: d.id, name: d.name, folders: foldersOut(), trail: cur && !cur.readonly ? { id: cur.id, name: cur.name } : null });
   });
 }
 
@@ -4800,7 +4869,7 @@ ipcMain.handle("suggest:preview", (_e, url, keywords) => (privacyOn("previews") 
 
 function libraryRoot() {
   const root = path.join(app.getPath("userData"), "library");
-  for (const folder of ["screenshots", "saves", "media"]) {
+  for (const folder of ["screenshots", "saves", "media", "downloads"]) { // downloads: B152
     fs.mkdirSync(path.join(root, folder), { recursive: true });
   }
   return root;

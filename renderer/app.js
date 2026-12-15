@@ -1055,7 +1055,7 @@ function renderDownloadsShelf(list) {
   tools.className = "history-tools";
   const note = document.createElement("p");
   note.className = "help";
-  note.textContent = "Files are saved to your Downloads folder.";
+  note.textContent = "Each download asks where it goes: a Library folder, the trail, or your Downloads folder."; // B152
   const clear = document.createElement("button");
   clear.className = "chip";
   clear.textContent = "Clear list";
@@ -1071,7 +1071,7 @@ function renderDownloadsShelf(list) {
     row.className = "history-row download-row";
     const pct = d.total ? Math.round((d.received / d.total) * 100) : 0;
     const status =
-      d.state === "completed" ? sizeText(d.total || d.received) : d.state === "progressing" ? `${pct || "…"}${pct ? "%" : ""} · ${sizeText(d.received)}${d.total ? ` of ${sizeText(d.total)}` : ""}` : d.state === "cancelled" ? "Cancelled" : d.state === "paused" ? "Paused" : "Failed";
+      d.state === "completed" ? `${sizeText(d.total || d.received)}${d.where ? ` · ${d.where}` : ""}` : d.state === "progressing" ? `${pct || "…"}${pct ? "%" : ""} · ${sizeText(d.received)}${d.total ? ` of ${sizeText(d.total)}` : ""}` : d.state === "cancelled" ? "Cancelled" : d.state === "paused" ? "Paused" : "Failed";
     row.innerHTML = `<div><div class="t">${escapeHtml(d.name)}</div><div class="u">${escapeHtml(d.url)}</div></div><span class="when">${escapeHtml(status)}</span>`;
     const actions = [];
     if (d.state === "completed") actions.push(["Open", () => api.openDownload(d.id)], ["Show in folder", () => api.showDownload(d.id)]);
@@ -3506,6 +3506,8 @@ if (api) {
       // The main process left Mosaic by itself (a tab without a tile became active).
       layout = msg.mode === "mosaic" ? "mosaic" : "focus";
       paintLayout(true);
+    } else if (msg.cmd === "download-ask") {
+      askDownload(msg); // B152
     } else if (msg.cmd === "panic") {
       paintPanic(msg);
     } else if (msg.cmd === "panic-code") {
@@ -6195,6 +6197,66 @@ entryEl.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     closeEntry();
     trailCanvas?.vp.focus({ preventScroll: true });
+  }
+});
+
+// ---- Where a download goes (B152) ----
+// One at a time, in order: a Library folder (or none, or a new one), the
+// current trail (a card for images, video and audio), a copy in Downloads.
+// Esc or Downloads Only: out of the Library, into Downloads.
+const dlAsk = document.getElementById("dl-ask");
+const dlQueue = [];
+let dlNow = null;
+function askDownload(msg) {
+  dlQueue.push(msg);
+  if (!dlNow) nextDownloadAsk();
+}
+function nextDownloadAsk() {
+  dlNow = dlQueue.shift() || null;
+  dlAsk.hidden = !dlNow;
+  if (!dlNow) return;
+  document.getElementById("dl-ask-title").textContent = `Where should “${dlNow.name}” go?`;
+  const sel = document.getElementById("dl-ask-folder");
+  sel.replaceChildren(new Option("Library, no folder", ""), ...(dlNow.folders || []).map((f) => new Option(f.name, f.id)), new Option("New folder…", "__new"));
+  sel.value = "";
+  document.getElementById("dl-ask-new").hidden = true;
+  document.getElementById("dl-ask-new").value = "";
+  const row = document.getElementById("dl-ask-trail-row");
+  row.hidden = !dlNow.trail;
+  document.getElementById("dl-ask-trail").checked = Boolean(dlNow.trail);
+  document.getElementById("dl-ask-trail-text").textContent = dlNow.trail ? `Add to the trail “${dlNow.trail.name}”` : "";
+  document.getElementById("dl-ask-disk").checked = false;
+  document.getElementById("dl-ask-msg").textContent = "";
+  document.getElementById("dl-ask-save").focus();
+}
+document.getElementById("dl-ask-folder").addEventListener("change", (e) => {
+  const neu = document.getElementById("dl-ask-new");
+  neu.hidden = e.target.value !== "__new";
+  if (!neu.hidden) neu.focus();
+});
+async function placeDownload(choice) {
+  if (!dlNow) return;
+  const r = await api.downloadPlace(dlNow.id, choice);
+  if (r && !r.ok && r.error) return (document.getElementById("dl-ask-msg").textContent = r.error);
+  nextDownloadAsk();
+}
+dlAsk.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const v = document.getElementById("dl-ask-folder").value;
+  const neu = document.getElementById("dl-ask-new").value.trim();
+  if (v === "__new" && !neu) return (document.getElementById("dl-ask-msg").textContent = "Name the new folder.");
+  placeDownload({
+    folder: v && v !== "__new" ? v : "",
+    newFolder: v === "__new" ? neu : "",
+    trail: dlNow?.trail && document.getElementById("dl-ask-trail").checked ? dlNow.trail.id : false,
+    disk: document.getElementById("dl-ask-disk").checked,
+  });
+});
+document.getElementById("dl-ask-only").addEventListener("click", () => placeDownload({ only: true }));
+dlAsk.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    e.stopPropagation();
+    placeDownload({ only: true });
   }
 });
 // ---- Panic key (B149) ----
