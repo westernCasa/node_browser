@@ -140,6 +140,7 @@ for (const f of ["sidepanel.html", "panel.css", "menu.html", "menu.js", "toolbar
 // The trail canvas (B112): the Electron build's renderer, unchanged.
 fs.copyFileSync(path.join(ROOT, "renderer", "canvas.js"), path.join(OUT, "canvas.js"));
 fs.copyFileSync(path.join(ROOT, "core", "provenance.js"), path.join(OUT, "provenance.js")); // the card line on page cards (B83)
+fs.copyFileSync(path.join(ROOT, "core", "note-text.js"), path.join(OUT, "note-text.js")); // the note editor and note cards (B153)
 // NODE UI kit: node-ui.css, node-ui.js, icons/ (SVG, sprite, toolbar PNGs), fonts/.
 fs.cpSync(path.join(SRC, "ui"), path.join(OUT, "ui"), { recursive: true });
 fs.copyFileSync(path.join(ROOT, "renderer", "styles.css"), path.join(OUT, "styles.css"));

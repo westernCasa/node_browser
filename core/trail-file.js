@@ -16,6 +16,7 @@ const { isSensitiveUrl } = require("./urls");
 const { spotLine, parseSpotLine } = require("./spot");
 const Cite = require("./citations");
 const Prov = require("./provenance");
+const NoteText = require("./note-text");
 
 const FORMAT = 1;
 const ADDED_IN_FILE = "Added in the file";
@@ -554,7 +555,7 @@ const mdText = (t) => oneLine(t).replace(/\]\(/g, "] (");
 // The title a card shows in links, the timeline and Start here.
 function cardTitle(c) {
   if (c.kind === "capture") return `“${oneLine(c.quote || c.title || c.source || "Capture")}”`;
-  if (c.kind === "note") return oneLine(c.text) || "Note";
+  if (c.kind === "note") return NoteText.plain(c.text).slice(0, 200) || "Note"; // B153: without the Markdown marks
   if (c.kind === "voice") return oneLine(c.title) || `Voice note${c.durationText ? `, ${c.durationText}` : ""}`;
   return oneLine(c.title || c.text || c.url || "Item");
 }
@@ -661,10 +662,14 @@ function cardBody(c, packed = {}) {
         const r = lastReply(c.replies);
         if (r) out.push(`- ${r.by ? `${oneLine(r.by)}: ` : ""}${oneLine(r.text)}`);
       }
+      // B154: sub-points, "[ ] text" or "[x] text".
+      for (const p of c.points || []) out.push(`[${p.done ? "x" : " "}] ${oneLine(p.text)}`);
       break;
     }
     case "note":
-      if (c.text) out.push(...String(c.text).split(/\n+/).map((l) => l.trim()).filter(Boolean));
+      // B153: a note's own "# " and "## " headings are written as "\#", so the
+      // file doesn't read them as its own headings.
+      if (c.text) out.push(...String(c.text).split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => l.replace(/^#/, "\\#")));
       if (c.signText) out.push(c.signText);
       else if (c.author || c.at) out.push(`— ${[c.author, c.at ? dayLabel(c.at) : ""].filter(Boolean).join(" · ")}`);
       break;
@@ -694,7 +699,9 @@ function hostOf(u) {
 }
 
 function layoutComment(c) {
-  return `<!-- id:${c.id} type:${c.kind}${c.kind === "media" ? ` media:${c.media}` : ""} at:${Math.round(c.x)},${Math.round(c.y)} size:${Math.round(c.w)}x${Math.round(c.h)} -->`;
+  // B153: a note's font (sans is the default and not written).
+  const font = c.kind === "note" && (c.font === "serif" || c.font === "mono") ? ` font:${c.font}` : "";
+  return `<!-- id:${c.id} type:${c.kind}${c.kind === "media" ? ` media:${c.media}` : ""} at:${Math.round(c.x)},${Math.round(c.y)} size:${Math.round(c.w)}x${Math.round(c.h)}${font} -->`;
 }
 const inGroup = (c, g) => {
   const x = c.x + c.w / 2, y = c.y + c.h / 2;
@@ -871,7 +878,7 @@ function parseTrailMd(text) {
         if (/^<!-- id:/.test(meta)) {
           const at = pair(attr(meta, "at"), ",");
           const size = pair(attr(meta, "size"), "x");
-          Object.assign(card, { id: attr(meta, "id"), kind: attr(meta, "type"), media: attr(meta, "media"), x: at?.[0], y: at?.[1], w: size?.[0], h: size?.[1] });
+          Object.assign(card, { id: attr(meta, "id"), kind: attr(meta, "type"), media: attr(meta, "media"), font: attr(meta, "font"), x: at?.[0], y: at?.[1], w: size?.[0], h: size?.[1] });
           i++;
         } else card.id = `fc${++n}`;
         group?.cards.push(card.id);
@@ -1008,11 +1015,14 @@ function readCard(raw) {
       }
       c.replies = [];
       c.pages = [];
+      const pts = b.map((l) => /^\[([ xX])\] (.+)$/.exec(l)).filter(Boolean);
+      if (pts.length) c.points = pts.map((m, i) => ({ id: `fp${i + 1}`, text: m[2].trim().slice(0, 300), done: m[1] !== " ", by: "", at: 0 }));
       break;
     }
     case "note": {
       const sign = b.length > 1 && /^— /.test(b.at(-1)) ? b.at(-1) : null;
-      c.text = (sign ? b.slice(0, -1) : b).join("\n");
+      c.text = (sign ? b.slice(0, -1) : b).map((l) => l.replace(/^\\#/, "#")).join("\n");
+      if (raw.font === "serif" || raw.font === "mono") c.font = raw.font;
       if (sign) {
         c.signText = sign;
         c.author = sign.slice(2).split(" · ")[0];

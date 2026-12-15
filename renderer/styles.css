@@ -7,6 +7,15 @@
 @font-face { font-family: "Barlow"; font-weight: 700; font-display: swap; src: url("fonts/barlow-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url("fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 500; font-display: swap; src: url("fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); }
+/* B153: italics for notes, and Source Serif 4 (OFL) for notes set in serif. */
+@font-face { font-family: "Barlow"; font-weight: 400; font-style: italic; font-display: swap; src: url("fonts/barlow-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-style: italic; font-display: swap; src: url("fonts/barlow-latin-700-italic.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-style: italic; font-display: swap; src: url("fonts/jetbrains-mono-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 400; font-display: swap; src: url("fonts/source-serif-4-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 400; font-style: italic; font-display: swap; src: url("fonts/source-serif-4-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 600; font-display: swap; src: url("fonts/source-serif-4-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 700; font-display: swap; src: url("fonts/source-serif-4-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 700; font-style: italic; font-display: swap; src: url("fonts/source-serif-4-latin-700-italic.woff2") format("woff2"); }
 
 :root {
   color-scheme: dark;
@@ -23,6 +32,7 @@
   --radius-md: 4px;
   --sans: "Barlow", "Helvetica Neue", Arial, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --serif: "Source Serif 4", Georgia, serif; /* B153: notes set in serif */
   /* Motion tokens (docs/motion/tokens.md). main.js copies --motion-slow and
      --motion-base as MOTION_SLOW and MOTION_BASE for the tab windows. */
   --motion-fast: 120ms;
@@ -1848,6 +1858,47 @@ body.sb-replaying .sb-timeline { display: none; }
 #canvas .cv-card-more dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { #canvas .cv-resize { transition: none; } }
 
+/* B154: sub-points on a question card. */
+#canvas .cv-card.k-question { display: flex; flex-direction: column; }
+#canvas .cv-points-box { flex: 1; min-height: 0; overflow: auto; margin-top: 6px; }
+#canvas .cv-points-count { color: var(--ink-muted); font: 11px var(--mono); letter-spacing: 0.04em; margin-bottom: 2px; }
+#canvas .cv-points { list-style: none; margin: 0; padding: 0; }
+#canvas .cv-point { display: flex; align-items: center; gap: 6px; min-height: 26px; font-size: 13px; line-height: 18px; }
+#canvas .cv-point.done .cv-point-text { color: var(--ink-muted); text-decoration: line-through; }
+#canvas .cv-point-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#canvas .cv-point-box { flex: none; width: 16px; height: 16px; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: transparent; cursor: pointer; position: relative; }
+#canvas .cv-point-box[aria-checked="true"] { background: var(--signal); border-color: var(--signal); }
+#canvas .cv-point-box[aria-checked="true"]::after { content: ""; position: absolute; left: 4px; top: 1px; width: 5px; height: 9px; border: solid var(--on-signal); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#canvas .cv-point-act { flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font-size: 13px; cursor: pointer; opacity: 0; }
+#canvas .cv-point:hover .cv-point-act, #canvas .cv-point-act:focus-visible, #canvas .cv-card.selected .cv-point-act { opacity: 1; }
+#canvas .cv-point-act:hover { color: var(--ink); border-color: var(--line); }
+/* B153: longer notes. The body shows the note's formatting in its font and
+   scrolls when the note is longer than the card. */
+#canvas .cv-card.k-note { display: flex; flex-direction: column; }
+#canvas .cv-note-body { flex: 1; min-height: 0; overflow: auto; font-size: 14px; line-height: 20px; color: var(--ink); overflow-wrap: anywhere; }
+#canvas .cv-note-body.f-serif, .cv-note-text.f-serif, .cv-note-font.f-serif { font-family: var(--serif); }
+#canvas .cv-note-body.f-mono, .cv-note-text.f-mono, .cv-note-font.f-mono { font-family: var(--mono); font-size: 13px; }
+#canvas .cv-note-body.f-sans, .cv-note-text.f-sans, .cv-note-font.f-sans { font-family: var(--sans); }
+#canvas .cv-note-h1 { font-size: 20px; line-height: 26px; font-weight: 700; margin: 2px 0 4px; }
+#canvas .cv-note-h2 { font-size: 16px; line-height: 22px; font-weight: 600; margin: 2px 0 2px; }
+#canvas .cv-note-gap { height: 8px; }
+#canvas .cv-note-body ul, #canvas .cv-note-body ol { margin: 0; padding-left: 24px; }
+#canvas .cv-note-body.f-mono ol { padding-left: 30px; }
+#canvas .cv-note-body strong { font-weight: 700; }
+#canvas .cv-note-body em { font-style: italic; }
+#canvas .cv-note-editor { position: absolute; left: 0; top: 0; z-index: 30; width: min(520px, calc(100% - 16px)); background: var(--surface-raised); border: 1px solid var(--signal); border-radius: var(--radius-md); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+#canvas .cv-note-tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+#canvas .cv-note-fonts { display: flex; border: 1px solid var(--line); border-radius: var(--radius-sm); margin-right: 4px; }
+#canvas .cv-note-font, #canvas .cv-note-tool { height: 28px; min-width: 28px; padding: 0 8px; background: transparent; color: var(--ink-muted); border: 0; border-radius: var(--radius-sm); font-size: 13px; cursor: pointer; }
+#canvas .cv-note-tool { border: 1px solid transparent; font-family: var(--sans); }
+#canvas .cv-note-tool.b { font-weight: 700; }
+#canvas .cv-note-tool.i { font-style: italic; }
+#canvas .cv-note-font[aria-checked="true"] { color: var(--on-signal); background: var(--signal); }
+#canvas .cv-note-font:hover, #canvas .cv-note-tool:hover, #canvas .cv-note-tool:focus-visible { color: var(--ink); border-color: var(--line); }
+#canvas .cv-note-text { width: 100%; min-height: 120px; resize: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px; font-size: 15px; line-height: 22px; box-sizing: border-box; }
+#canvas .cv-note-text:focus { outline: none; border-color: var(--signal); }
+#canvas .cv-note-foot { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+#canvas .cv-note-count { flex: 1; color: var(--ink-muted); font: 12px var(--mono); }
 /* B151: the entry screen, over the canvas in the same place. */
 .entry { grid-column: 1; grid-row: 2; position: relative; z-index: 5; min-width: 0; min-height: 0; overflow: auto; background: var(--surface); color: var(--ink); font-family: var(--sans); }
 .entry[hidden] { display: none; }

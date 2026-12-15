@@ -34,6 +34,7 @@ import FullTextSheet from "./src/components/FullTextSheet";
 import { captureRef } from "react-native-view-shot";
 import { Directory, File, Paths } from "expo-file-system";
 import SettingsSheet from "./src/components/SettingsSheet";
+import { useFonts } from "expo-font";
 import EntryScreen from "./src/components/EntryScreen";
 import MediaLibrary from "./src/components/MediaLibrary";
 import DownloadSheet from "./src/components/DownloadSheet";
@@ -69,7 +70,17 @@ const BAR_H = 118;
 const STRIP_H = 16; // above the home indicator area
 const STRIP_ALONE = 26; // no home indicator (older iPhones, Android buttons)
 const BAR_H_ROW = 58; // landscape phones: one row
+// B153: Source Serif 4 for notes set in serif (OFL, assets/fonts). Text
+// shows in the system font until it has loaded.
+const NOTE_FONTS = {
+  SourceSerif4: require("./assets/fonts/SourceSerif4_400Regular.ttf"),
+  "SourceSerif4-Italic": require("./assets/fonts/SourceSerif4_400Regular_Italic.ttf"),
+  "SourceSerif4-Bold": require("./assets/fonts/SourceSerif4_700Bold.ttf"),
+  "SourceSerif4-BoldItalic": require("./assets/fonts/SourceSerif4_700Bold_Italic.ttf"),
+};
+
 export default function App() {
+  useFonts(NOTE_FONTS);
   return (
     <SafeAreaProvider>
       <NodeApp />

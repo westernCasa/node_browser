@@ -79,7 +79,7 @@ const server = http.createServer((req, res) => {
   t = await snap();
   const line = t.lines.find((l) => l.kind === "you" && l.from === A.id && l.to === B.id);
   check("Link: drag from card to card draws a line", Boolean(line));
-  check("the label menu opens on the line", await ui.evaluate(() => [...document.querySelectorAll("#canvas .cv-menu .cv-menu-item")].map((b) => b.textContent).join("|")) === "Supports|Contradicts|Answers|Raises|Samples|Same source as|No label|Remove link");
+  check("the label menu opens on the line", await ui.evaluate(() => [...document.querySelectorAll("#canvas .cv-menu .cv-menu-item")].map((b) => b.textContent).join("|")) === "Supports|Contradicts|Answers|Raises|Samples|Same source as|Part of|No label|Remove link"); // B154: Part of
   check("the tool goes back to Select", (await tool()) === "select");
   await ui.click("#canvas .cv-menu .cv-menu-item:text-is('Supports')");
   await sleep(600);
@@ -180,7 +180,7 @@ const server = http.createServer((req, res) => {
   await key("n");
   await ui.mouse.click(spot.x, spot.y);
   await sleep(300);
-  await ui.keyboard.press("Enter");
+  await ui.keyboard.press("Control+Enter"); // B153: Enter is a new line in a note; Ctrl/⌘+Enter saves
   await sleep(500);
   check("an empty one is not kept", !(await snap()).cards.some((c) => c.kind === "note"));
   spot = await emptySpot();
@@ -188,9 +188,9 @@ const server = http.createServer((req, res) => {
   await ui.mouse.click(spot.x, spot.y);
   await sleep(300);
   await ui.keyboard.type("Feed it twice a day in summer.");
-  await ui.keyboard.press("Enter");
+  await ui.keyboard.press("Control+Enter");
   await sleep(800);
-  check("Note: click, type, Enter adds a note card", (await snap()).cards.some((c) => c.kind === "note" && c.text === "Feed it twice a day in summer."));
+  check("Note: click, type, Ctrl+Enter adds a note card", (await snap()).cards.some((c) => c.kind === "note" && c.text === "Feed it twice a day in summer."));
 
   // Events with their own times.
   const ev = fs.readFileSync(path.join(userData, "trails", "s-tools", "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
