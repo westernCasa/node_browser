@@ -17,6 +17,7 @@ const LABELS = [
   { id: "raises", label: "Raises" },
   { id: "samples", label: "Samples" }, // B94
   { id: "same source as", label: "Same source as" },
+  { id: "part of", label: "Part of" }, // B154: a sub-question
 ];
 
 function createEditor({ store, research, by = () => "" }) {
@@ -109,18 +110,60 @@ function createEditor({ store, research, by = () => "" }) {
       return wrap(r, () => store.resolveGroup(id(), gid, !resolved), resolved ? "Group resolved." : "Group reopened.");
     },
 
-    note(x, y, text) {
-      const r = edit((t) => store.freeNote(t, { x, y, text, by: by() }));
+    // B153: notes with simple Markdown and a font (sans, serif, mono).
+    note(x, y, text, font) {
+      const r = edit((t) => store.freeNote(t, { x, y, text, font, by: by() }));
       return wrap(r, () => store.deleteCard(id(), r.id), "Note added.");
     },
 
-    editNote(cid, text) {
+    // B153: an edit is an "edited" event (core TrailStore.editNote); Undo puts
+    // the old text, font and size back.
+    editNote(cid, text, font) {
       const c = card(cid);
-      const t = String(text || "").trim().slice(0, 2000);
-      if (!c || c.kind !== "note" || !t) return null;
-      const was = c.text;
-      const r = edit((tid) => store.updateCard(tid, cid, { text: t }));
-      return wrap(r, () => store.updateCard(id(), cid, { text: was }), "Note changed.");
+      if (!c || c.kind !== "note" || !String(text || "").trim()) return null;
+      const was = { text: c.text, font: c.font || "sans", w: c.w, h: c.h };
+      const r = edit((tid) => store.editNote(tid, cid, { text, font }));
+      return wrap(r, () => {
+        store.editNote(id(), cid, { text: was.text, font: was.font });
+        store.updateCard(id(), cid, { w: was.w, h: was.h });
+      }, "Note changed.");
+    },
+
+    // ---- sub-points on a question (B154), as core TrailStore records them ----
+    addPoint(cid, text) {
+      if (!editable() || !String(text || "").trim()) return null;
+      const r = edit((tid) => store.addPoint(tid, cid, text, { by: by() }));
+      return wrap(r, () => store.removePoint(id(), cid, r.id), "Sub-point added.");
+    },
+    setPointDone(cid, pid, done) {
+      const r = edit((tid) => store.setPoint(tid, cid, pid, { done }));
+      return wrap(r, () => store.setPoint(id(), cid, pid, { done: !done }), done ? "Sub-point done." : "Sub-point not done.");
+    },
+    removePoint(cid, pid) {
+      const c = card(cid);
+      const i = c?.points?.findIndex((p) => p.id === pid) ?? -1;
+      const was = i >= 0 ? { ...c.points[i] } : null;
+      const r = edit((tid) => store.removePoint(tid, cid, pid));
+      return wrap(r, () => {
+        const cc = card(cid);
+        if (cc && was) {
+          cc.points = cc.points || [];
+          cc.points.splice(Math.min(i, cc.points.length), 0, was);
+          store.updateCard(id(), cid, { points: cc.points });
+        }
+      }, "Sub-point removed.");
+    },
+    pointToQuestion(cid, pid) {
+      const r = edit((tid) => store.pointToQuestion(tid, cid, pid, { by: by() }));
+      return wrap(r, () => {
+        store.deleteCard(id(), r.id);
+        const cc = card(cid);
+        const p = cc?.points?.find((x) => x.id === pid);
+        if (p) {
+          delete p.card;
+          store.updateCard(id(), cid, { points: cc.points });
+        }
+      }, "Sub-point is a question now.");
     },
 
     // A question is a thread, shown as a question card where it was placed.

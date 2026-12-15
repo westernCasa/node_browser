@@ -20,6 +20,7 @@ const { cleanSpot } = require("./spot");
 const Prov = require("./provenance");
 const { placeNear } = require("./placement");
 const Cite = require("./citations");
+const NoteText = require("./note-text");
 
 const FORMAT = 1;
 const GROUP_SIDE = 24; // group padding around its cards: sides and bottom
@@ -31,7 +32,7 @@ const CARD_KINDS = new Set(["page", "video", "capture", "report", "question", "n
 const LINE_KINDS = new Set(["nav", "auto", "you", "suggested"]);
 // B94: "samples" (one page is a sample or example of the other) and
 // "same source as" (both come from the same source).
-const LINE_LABELS = new Set(["", "supports", "contradicts", "answers", "raises", "samples", "same source as"]);
+const LINE_LABELS = new Set(["", "supports", "contradicts", "answers", "raises", "samples", "same source as", "part of"]); // B154: "part of" (a sub-question)
 // Card sizes at 100% zoom, by kind (handoff: cards 240-260 px wide).
 const SIZE = {
   page: [260, 200],
@@ -994,10 +995,35 @@ class TrailStore {
     return l;
   }
   // A note made on the canvas, not tied to a page.
-  freeNote(id, { x, y, text, by = "", at = this.now() } = {}) {
-    const t = String(text || "").trim().slice(0, 2000);
+  // B153: notes up to 20,000 characters of simple Markdown, with a font
+  // (sans, serif, mono); the card is sized to the text.
+  freeNote(id, { x, y, text, font, by = "", at = this.now() } = {}) {
+    const t = String(text || "").replace(/\r\n?/g, "\n").trim().slice(0, NoteText.MAX);
     if (!t) return null;
-    return this.addCard(id, { kind: "note", text: t, author: by, at, x: Math.round(x), y: Math.round(y) }, { at, event: "noted" });
+    const f = NoteText.isFont(font) && font !== "sans" ? font : undefined;
+    const { w, h } = NoteText.size(t, f);
+    return this.addCard(id, { kind: "note", text: t, ...(f ? { font: f } : {}), author: by, at, x: Math.round(x), y: Math.round(y), w, h }, { at, event: "noted" });
+  }
+  // B153: a note edited after it was added (its text or font), recorded as an
+  // "edited" event with its own time. The card grows or shrinks to the text,
+  // but stays as wide as the person made it.
+  editNote(id, cardId, { text, font, at = this.now() } = {}) {
+    const c = this.card(id, cardId);
+    if (!c || c.kind !== "note" || c.removed || this.get(id).trail.readonly) return null;
+    const t = text === undefined ? c.text : String(text || "").replace(/\r\n?/g, "\n").trim().slice(0, NoteText.MAX);
+    if (!t) return null;
+    const f = font === undefined ? c.font : NoteText.isFont(font) && font !== "sans" ? font : undefined;
+    if (t === c.text && (f || "") === (c.font || "")) return c;
+    c.text = t;
+    if (f) c.font = f;
+    else delete c.font;
+    const fit = NoteText.size(t, f);
+    c.w = Math.max(c.w || 0, fit.w);
+    c.h = fit.h;
+    c.editedAt = at;
+    this.event(id, { type: "edited", card: cardId, at, data: { text: t, font: f || "sans" } });
+    this.save(id);
+    return c;
   }
 
   cardsIn(id, g) {
@@ -1088,7 +1114,7 @@ class TrailStore {
       const item = { event: e.id, type: e.type, at: e.at, card: card && !card.removed ? card.id : null };
       if (url) item.url = url;
       if (url && marks[url]) item.mark = marks[url].mark; // B90
-      item.title = (card && (card.title || card.text || card.quote)) || e.data?.title || url || e.type;
+      item.title = (card && (card.title || (card.kind === "note" ? NoteText.plain(card.text).slice(0, 200) : card.text) || card.quote)) || e.data?.title || url || e.type; // B153: notes without their Markdown marks
       if (card?.kind === "moment") item.moment = { a: card.a, b: card.b }; // B88: shown as "Moment 41:12–42:30"
       if (e.type === "opened") {
         // An opened page shows once per session, at its latest time.
@@ -1346,6 +1372,69 @@ class TrailStore {
       if (p && c) this.link(id, p.id, c.id, { kind: "you", at: th.at || at });
     }
     return c;
+  }
+  // ---- sub-points on a question (B154) ----
+  // A checklist inside a question card: [{ id, text, done, by, at, card }].
+  // card: the question card the point became. Each change is an "edited"
+  // event with its own time; the card grows with its points.
+  questionFit(c) {
+    const [, h] = SIZE.question;
+    c.h = Math.min(640, Math.max(c.h || h, h + 26 * (c.points || []).length + (c.points?.length ? 12 : 0)));
+  }
+  addPoint(id, cardId, text, { by = "", at = this.now() } = {}) {
+    const c = this.card(id, cardId);
+    const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!c || c.kind !== "question" || c.removed || this.get(id).trail.readonly || !t) return null;
+    c.points = c.points || [];
+    if (c.points.length >= 50) return null;
+    const pt = { id: shortId("p"), text: t, done: false, by, at };
+    c.points.push(pt);
+    this.questionFit(c);
+    this.event(id, { type: "edited", card: cardId, at, data: { point: { op: "add", id: pt.id, text: t } } });
+    this.save(id);
+    return pt;
+  }
+  // patch: { text, done }.
+  setPoint(id, cardId, pointId, patch = {}, { at = this.now() } = {}) {
+    const c = this.card(id, cardId);
+    const pt = c?.points?.find((p) => p.id === pointId);
+    if (!pt || this.get(id).trail.readonly) return null;
+    const data = { op: "change", id: pointId };
+    if ("done" in patch && Boolean(patch.done) !== pt.done) data.done = pt.done = Boolean(patch.done);
+    if (patch.text !== undefined) {
+      const t = String(patch.text || "").replace(/\s+/g, " ").trim().slice(0, 300);
+      if (t && t !== pt.text) data.text = pt.text = t;
+    }
+    if (Object.keys(data).length === 2) return pt;
+    this.event(id, { type: "edited", card: cardId, at, data: { point: data } });
+    this.save(id);
+    return pt;
+  }
+  removePoint(id, cardId, pointId, { at = this.now() } = {}) {
+    const c = this.card(id, cardId);
+    const i = c?.points?.findIndex((p) => p.id === pointId) ?? -1;
+    if (i < 0 || this.get(id).trail.readonly) return null;
+    const [pt] = c.points.splice(i, 1);
+    this.event(id, { type: "edited", card: cardId, at, data: { point: { op: "remove", id: pointId } } });
+    this.save(id);
+    return pt;
+  }
+  // A sub-point becomes its own question card, next to the question, with a
+  // drawn "part of" line to it. The point stays, marked with the new card.
+  pointToQuestion(id, cardId, pointId, { by = "", at = this.now() } = {}) {
+    const c = this.card(id, cardId);
+    const pt = c?.points?.find((p) => p.id === pointId);
+    if (!pt || this.get(id).trail.readonly) return null;
+    if (pt.card && this.card(id, pt.card) && !this.card(id, pt.card).removed) return this.card(id, pt.card);
+    const [w, h] = SIZE.question;
+    const spot = this.spotNear(id, c, w, h);
+    const q = this.questionCard(id, { id: `t${at.toString(36)}${pointId.slice(-3)}`, title: pt.text, status: pt.done ? "resolved" : "open", by, at, replies: [] }, { at, place: spot });
+    if (!q) return null;
+    pt.card = q.id;
+    this.link(id, q.id, c.id, { kind: "you", label: "part of", at });
+    this.event(id, { type: "edited", card: cardId, at, data: { point: { op: "question", id: pointId, card: q.id } } });
+    this.save(id);
+    return q;
   }
   reportCard(id, rep, { place } = {}) {
     const cid = hashId("r", rep.file || "", String(rep.at || ""));

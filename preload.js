@@ -91,6 +91,8 @@ contextBridge.exposeInMainWorld("scout", {
   trailGroupRename: (group, label) => ipcRenderer.invoke("trail:group-rename", group, label),
   trailQuestion: (o) => ipcRenderer.invoke("trail:question", o),
   trailNote: (o) => ipcRenderer.invoke("trail:note", o),
+  trailPoint: (card, op, o) => ipcRenderer.invoke("trail:point", card, op, o), // B154
+  trailNoteEdit: (card, o) => ipcRenderer.invoke("trail:note-edit", card, o), // B153
   trailSearch: (q, opts) => ipcRenderer.invoke("trail:search", q, opts),
   ladder: (level) => ipcRenderer.invoke("layout:ladder", level),
   canvasShow: (opts) => ipcRenderer.invoke("canvas:show", opts),

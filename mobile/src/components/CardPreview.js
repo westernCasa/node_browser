@@ -1,10 +1,11 @@
 // A card's full preview (from the canvas, the timeline or Replay).
 import { useState } from "react";
-import { Image, Text, TextInput, View } from "react-native";
+import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { colors, ui } from "../theme";
 import Button from "./Button";
 import { liveUri } from "../liveShots";
 import Sheet from "./Sheet";
+import NoteView from "./NoteView";
 
 const M = require("../trailModel");
 
@@ -18,8 +19,11 @@ const archiveText = (a) => (a ? [a.archive, a.box && `Box ${a.box}`, a.folder &&
 
 // extra: more content at the end (the canvas actions when editing).
 // onArchive(card, fields) (B96): saves an offline item's archive details.
-export default function CardPreview({ card, onClose, onOpenUrl, extra = null, onArchive = null }) {
+// onPoint(op, point, value) (B154): ticks ("done"), removes ("remove") or
+// makes a question of ("question") a sub-point, or adds one ("add", text).
+export default function CardPreview({ card, onClose, onOpenUrl, extra = null, onArchive = null, onPoint = null }) {
   const [editing, setEditing] = useState(null);
+  const [newPoint, setNewPoint] = useState("");
   if (!card) return null;
   const f = M.cardFace(card);
   const replies = [];
@@ -40,7 +44,53 @@ export default function CardPreview({ card, onClose, onOpenUrl, extra = null, on
       {card.kind === "media" && card.media === "image" && /^file:/.test(card.localFile || "") ? (
         <Image source={{ uri: card.localFile }} resizeMode="contain" style={{ width: "100%", height: 360, borderRadius: 8, marginBottom: 10, backgroundColor: colors.bg3 }} accessibilityLabel={card.title || "Photo or scan"} />
       ) : null}
-      {f.text ? <Text style={{ color: colors.text, fontSize: 15, lineHeight: 22 }}>{f.text}</Text> : null}
+      {/* B153: a note with its formatting and font. */}
+      {card.kind === "note" ? <NoteView text={card.text} font={card.font} /> : f.text ? <Text style={{ color: colors.text, fontSize: 15, lineHeight: 22 }}>{f.text}</Text> : null}
+      {/* B154: a question's sub-points. */}
+      {card.kind === "question" && (card.points?.length || onPoint) ? (
+        <View style={{ marginTop: 10 }}>
+          <Text style={ui.kicker} accessibilityRole="header">
+            Sub-points{card.points?.length ? ` · ${card.points.filter((p) => p.done).length} of ${card.points.length} done` : ""}
+          </Text>
+          {(card.points || []).map((p) => (
+            <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}>
+              <Pressable
+                onPress={() => onPoint?.("done", p, !p.done)}
+                disabled={!onPoint}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: Boolean(p.done), disabled: !onPoint }}
+                accessibilityLabel={p.text}
+                hitSlop={10}
+                style={{ width: 22, height: 22, borderWidth: 1, borderRadius: 2, borderColor: p.done ? colors.accent : colors.line, backgroundColor: p.done ? colors.accent : "transparent", alignItems: "center", justifyContent: "center" }}
+              >
+                {p.done ? <Text style={{ color: colors.bg, fontWeight: "700", fontSize: 14 }}>✓</Text> : null}
+              </Pressable>
+              <Text style={{ flex: 1, color: p.done ? colors.mute : colors.text, textDecorationLine: p.done ? "line-through" : "none" }}>{p.text}</Text>
+              {onPoint && !p.card ? <Button label="Make Question" small a11yLabel={`Make “${p.text}” its own question`} onPress={() => onPoint("question", p)} /> : null}
+              {p.card ? <Text style={ui.help}>question</Text> : null}
+              {onPoint && !p.card ? <Button label="×" small a11yLabel={`Remove “${p.text}”`} onPress={() => onPoint("remove", p)} /> : null}
+            </View>
+          ))}
+          {onPoint ? (
+            <TextInput
+              style={[ui.input, { marginTop: 6 }]}
+              value={newPoint}
+              onChangeText={setNewPoint}
+              placeholder="Add a sub-point"
+              placeholderTextColor={colors.mute}
+              returnKeyType="done"
+              blurOnSubmit={false}
+              maxLength={300}
+              onSubmitEditing={() => {
+                if (!newPoint.trim()) return;
+                onPoint("add", null, newPoint.trim());
+                setNewPoint("");
+              }}
+              accessibilityLabel="Add a sub-point"
+            />
+          ) : null}
+        </View>
+      ) : null}
       {/* B96: where an offline item's original is kept. */}
       {card.kind === "media" && !editing ? (
         <>
