@@ -69,7 +69,7 @@ function snapshotTexts(snap, { note = "" } = {}) {
     walk(c.replies);
   }
   for (const g of snap.groups || []) if (g.label) out.push({ where: `Group: ${short(g.label)}`, text: g.label });
-  for (const s of snap.timeline || []) for (const it of s.items || []) if (it.title) out.push({ where: `Timeline: ${short(it.title)}`, text: it.title });
+  for (const s of snap.timeline || []) for (const it of s.items || []) if (it.title && !it.resume) out.push({ where: `Timeline: ${short(it.title)}`, text: it.title });
   return out;
 }
 

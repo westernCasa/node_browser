@@ -733,6 +733,7 @@ function timelineLine(sess, byId) {
   if (sess.raw) return sess.raw;
   const parts = (sess.items || [])
     .map((it) => {
+      if (it.resume) return null; // B155: the resume note is private
       const c = it.card && byId.get(it.card);
       const title = c ? cardTitle(c) : oneLine(it.title);
       if (!title || (it.url && isSensitiveUrl(it.url))) return null;

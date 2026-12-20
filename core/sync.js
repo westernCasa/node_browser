@@ -25,7 +25,7 @@ const { isSensitiveUrl } = require("./urls");
 const VERSION = 1;
 // Trail fields that sync. Not: lastAt (worked out from events), file (a path
 // on this computer).
-const TRAIL_FIELDS = ["name", "mono", "createdAt", "readonly", "from", "note", "startHere", "keepCopies"];
+const TRAIL_FIELDS = ["name", "mono", "createdAt", "readonly", "from", "note", "startHere", "keepCopies", "resume"]; // B155: resume
 const MAX_BATCH = 400 * 1024; // characters of JSON per batch, before encryption
 
 // Same JSON whatever the key order, so equal items hash the same.
@@ -193,7 +193,7 @@ class SyncEngine {
       // move, a rename, a link). An item with no newer event is stamped now.
       const edited = new Map();
       for (const e of t.events) {
-        const key = e.card ? `c:${e.card}` : e.group ? `g:${e.group}` : e.line ? `l:${e.line}` : e.type === "renamed" ? "trail" : "";
+        const key = e.card ? `c:${e.card}` : e.group ? `g:${e.group}` : e.line ? `l:${e.line}` : e.type === "renamed" || typeof e.data?.resume === "string" ? "trail" : ""; // B155: a resume note changes the trail
         if (key && e.device === store.device && !(edited.get(key) >= e.at)) edited.set(key, e.at);
       }
       const resend = ts.resend;

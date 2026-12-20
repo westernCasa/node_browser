@@ -5060,6 +5060,8 @@ ipcMain.handle("trail:point", (_e, card, op, o = {}) =>
 );
 ipcMain.handle("trail:note", (_e, { x, y, text, font } = {}) => canvasEdit((id) => trailStore.freeNote(id, { x: Number(x), y: Number(y), text, font, by: loadSettings().displayName || "" })));
 // B153: a note edited after it was added (text and font).
+// B155: the trail's resume note (where you left off); text "" clears it.
+ipcMain.handle("trail:resume", (_e, { text = "", source = "" } = {}) => canvasEdit((id) => trailStore.resumeNote(id, { text: String(text ?? "").slice(0, 4000), source: String(source || "") })));
 ipcMain.handle("trail:note-edit", (_e, card, { text, font } = {}) => canvasEdit((id) => trailStore.editNote(id, String(card), { text, font })));
 // A web search (B106): a search card on the trail and the results in a tab.
 // opts.tab: show the results in that tab (a search typed in a page's address

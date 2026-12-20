@@ -21,6 +21,7 @@ import CardPreview from "./CardPreview";
 import LiveDrawer from "./LiveDrawer";
 import OfflineItemSheet from "./OfflineItemSheet";
 import ShareTrailSheet, { shareTrailFile } from "./ShareTrailSheet";
+import { ResumeNoteCard, ResumeNoteSheet } from "./ResumeNote";
 
 const M = require("../trailModel");
 const { createEditor } = require("../trailEdit");
@@ -35,6 +36,7 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
   const [menu, setMenu] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [offline, setOffline] = useState(false); // B96
+  const [resumeEdit, setResumeEdit] = useState(false); // B155
   const [step, setStep] = useState(0);
   const [query, setQuery] = useState("");
   const [displayName, setDisplayName] = useState(() => readProfile(services.storage).displayName || "");
@@ -167,9 +169,14 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
           </View>
         </Pressable>
         {/* B96: a photo, scan or recording from an archive or library. */}
+        {/* B155: the resume note, where you left off. */}
+        {!readonly ? <Button label="Note" a11yLabel="Resume note: where you left off" small active={Boolean(snap?.trail.resume?.text)} onPress={() => setResumeEdit(true)} /> : null}
         {!readonly ? <Button label="Add item" a11yLabel="Add a photo, scan or recording to this trail" small onPress={() => setOffline(true)} /> : null}
         <Button label="Share" a11yLabel={readonly ? "Share this file" : "Share this trail as a file"} small onPress={() => (readonly ? openOnDesktop() : setSharing(true))} />
       </View>
+
+      {/* B155: where you left off, with Back to source. */}
+      <ResumeNoteCard note={M.resumeOf(snap)} onEdit={() => setResumeEdit(true)} onOpenSource={(url) => onOpenUrl(url)} />
 
       {/* B129: the trail's open tabs, to switch to or close (from App). */}
       {tabsRow}
@@ -256,6 +263,17 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
 
       {/* B134: screenshots from other devices, drawn again from their pages. */}
       {snap ? <LiveDrawer store={store} trailId={id} version={version} onDrawn={bump} /> : null}
+      <ResumeNoteSheet
+        visible={resumeEdit}
+        snap={snap}
+        onClose={() => setResumeEdit(false)}
+        onSave={(text, source) => {
+          setResumeEdit(false);
+          const out = editor.resumeNote(text, source);
+          if (out) setNote(out.text);
+          bump();
+        }}
+      />
       <OfflineItemSheet
         visible={offline}
         onClose={() => setOffline(false)}
