@@ -44,13 +44,21 @@ export default function EntryScreen({ services, onStart, onPickUp, onLibrary, on
       </Text>
       {trails.length ? (
         trails.slice(0, 5).map((t) => (
-          <Pressable key={t.id} onPress={() => onPickUp(t.id)} accessibilityRole="button" accessibilityLabel={`${t.name}, ${t.cards} ${t.cards === 1 ? "card" : "cards"}, ${M.ago(t.lastAt)}`} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: TAP, paddingVertical: 4 }}>
+          <Pressable key={t.id} onPress={() => onPickUp(t.id)} accessibilityRole="button" accessibilityLabel={`${t.name}, ${t.cards} ${t.cards === 1 ? "card" : "cards"}, ${M.ago(t.lastAt)}${t.resume?.text ? `. Where you left off: ${t.resume.text}` : ""}`} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: TAP, paddingVertical: 4 }}>
             <View style={{ width: 28, height: 28, borderWidth: 1, borderColor: colors.line, borderRadius: 2, alignItems: "center", justifyContent: "center" }}>
               <Text style={{ color: colors.mute, fontSize: 10, fontFamily: MONO }}>{t.mono}</Text>
             </View>
-            <Text style={{ color: colors.text, flex: 1 }} numberOfLines={1}>
-              {t.name}
-            </Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.text }} numberOfLines={1}>
+                {t.name}
+              </Text>
+              {/* B155: where you left off, first line. */}
+              {t.resume?.text ? (
+                <Text style={[ui.help, { fontSize: 12 }]} numberOfLines={1}>
+                  {M.ResumeNote.firstLine(t.resume.text)}
+                </Text>
+              ) : null}
+            </View>
             <Text style={ui.help}>
               {t.cards} {t.cards === 1 ? "card" : "cards"} · {M.ago(t.lastAt)}
             </Text>

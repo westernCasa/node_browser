@@ -93,6 +93,7 @@ contextBridge.exposeInMainWorld("scout", {
   trailNote: (o) => ipcRenderer.invoke("trail:note", o),
   trailPoint: (card, op, o) => ipcRenderer.invoke("trail:point", card, op, o), // B154
   trailNoteEdit: (card, o) => ipcRenderer.invoke("trail:note-edit", card, o), // B153
+  trailResume: (o) => ipcRenderer.invoke("trail:resume", o), // B155
   trailSearch: (q, opts) => ipcRenderer.invoke("trail:search", q, opts),
   ladder: (level) => ipcRenderer.invoke("layout:ladder", level),
   canvasShow: (opts) => ipcRenderer.invoke("canvas:show", opts),

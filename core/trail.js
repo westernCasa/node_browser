@@ -21,6 +21,7 @@ const Prov = require("./provenance");
 const { placeNear } = require("./placement");
 const Cite = require("./citations");
 const NoteText = require("./note-text");
+const Resume = require("./resume-note");
 
 const FORMAT = 1;
 const GROUP_SIDE = 24; // group padding around its cards: sides and bottom
@@ -462,6 +463,7 @@ class TrailStore {
           from: trail.from || "",
           note: trail.note || "",
           startHere: trail.startHere || "",
+          resume: trail.resume ? { ...trail.resume } : null, // B155
           startTitle: (trail.startHere && t.data.cards.find((c) => c.id === trail.startHere && !c.removed)?.title) || "",
           cards: t.data.cards.filter((c) => !c.removed).length,
           pages: this.pageRows(id).length,
@@ -1026,6 +1028,33 @@ class TrailStore {
     return c;
   }
 
+  // B155: the resume note, where the person left off. text "" clears it.
+  // source: a card id (a page or other card with a web address) to point
+  // back to, or "". Each saved note is a "noted" event with its own time (the
+  // timeline keeps it); clearing is an "edited" event. Returns the trail's
+  // note, or null when nothing changed or the trail is read only.
+  resumeNote(id, { text, source = "", at = this.now() } = {}) {
+    const d = this.get(id);
+    if (!d || d.trail.readonly) return null;
+    const t = Resume.clean(text);
+    const prev = d.trail.resume || null;
+    if (!t) {
+      if (!prev) return null;
+      delete d.trail.resume;
+      this.event(id, { type: "edited", at, data: { resume: "" } });
+      this.save(id);
+      return { text: "", at };
+    }
+    const c = source ? d.cards.find((k) => k.id === source && !k.removed) : null;
+    const src = c && Resume.sources([c], { isSensitive: isSensitiveUrl })[0];
+    const note = { text: t, at, ...(src ? { card: src.card, url: src.url, title: src.title } : {}) };
+    if (prev && prev.text === note.text && (prev.card || "") === (note.card || "")) return prev;
+    d.trail.resume = note;
+    this.event(id, { type: "noted", at, data: { resume: t, ...(src ? { url: src.url, title: src.title, source: src.card } : {}) } });
+    this.save(id);
+    return note;
+  }
+
   cardsIn(id, g) {
     return (this.get(id)?.cards || []).filter((c) => !c.removed && c.x + c.w / 2 >= g.x && c.x + c.w / 2 <= g.x + g.w && c.y + c.h / 2 >= g.y && c.y + c.h / 2 <= g.y + g.h);
   }
@@ -1109,6 +1138,14 @@ class TrailStore {
         continue;
       }
       s.endAt = Math.max(s.endAt, e.at);
+      // B155: a resume note (where the person left off), with its source.
+      if (e.type === "noted" && typeof e.data?.resume === "string") {
+        const src = e.data.source && cardsById.get(e.data.source);
+        const it = { event: e.id, type: "resume", resume: true, at: e.at, card: null, title: e.data.resume };
+        if (e.data.url) Object.assign(it, { url: e.data.url, source: { card: src && !src.removed ? src.id : null, title: e.data.title || e.data.url } });
+        s.items.push(it);
+        continue;
+      }
       const url = e.data?.url;
       const card = (e.card && cardsById.get(e.card)) || (url && pageCard.get(url)) || null;
       const item = { event: e.id, type: e.type, at: e.at, card: card && !card.removed ? card.id : null };

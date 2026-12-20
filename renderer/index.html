@@ -73,6 +73,12 @@
         <button type="button" class="sb-opened-start" id="sb-opened-start" hidden><span class="sb-label">Start here</span><span class="nm" id="sb-opened-start-name"></span></button>
         <button type="button" class="chip" id="sb-opened-save">Save as new trail</button>
       </section>
+      <!-- B155: the resume note, where you left off, with its source. -->
+      <section class="sb-resume" id="sb-resume" aria-labelledby="sb-resume-title" hidden>
+        <div class="sb-resume-head"><span class="sb-label" id="sb-resume-title">Where you left off</span><span class="sb-meta" id="sb-resume-time"></span><span class="sb-grow"></span><button type="button" class="link-btn" id="sb-resume-edit">Edit</button></div>
+        <p class="sb-resume-text" id="sb-resume-text"></p>
+        <button type="button" class="sb-resume-src" id="sb-resume-src" hidden><span class="sb-label">Back to source</span><span class="nm" id="sb-resume-src-name"></span></button>
+      </section>
       <div class="sb-addr-row">
         <span class="sb-slot sb-nav" data-slot="nav"></span>
         <span class="sb-grow"></span>
@@ -796,6 +802,7 @@
   <script src="../core/ladder.js"></script>
   <script src="../core/provenance.js"></script>
   <script src="../core/note-text.js"></script>
+  <script src="../core/resume-note.js"></script>
   <script src="canvas.js"></script>
   <script src="app.js"></script>
 </body>

@@ -5,6 +5,7 @@ const TrailFile = require("../../core/trail-file");
 const ResearchExport = require("../../core/research-export");
 const Replay = require("../../core/replay");
 const { isSensitiveUrl } = require("../../core/urls");
+const ResumeNote = require("../../core/resume-note");
 
 const FILE_MAX = 5 * 1024 * 1024; // same limit as desktop
 const NOTE_MAX = 300;
@@ -46,6 +47,8 @@ function timelineRows(snap, now = Date.now()) {
     id: s.id,
     label: `${dayLabel(s.startAt, now)} · ${DEVICE[s.device] || s.device} · ${hhmm(s.startAt)}–${hhmm(s.endAt)}`,
     items: s.items.map((it) => {
+      // B155: a resume note: "Left off", with its source's site.
+      if (it.resume) return { key: it.event || `${s.id}:${it.at}:r`, at: it.at, time: hhmm(it.at), title: it.title, url: it.url || "", card: null, resume: true, source: it.source || null, sub: ["Where you left off", it.url ? hostOf(it.url) : ""].filter(Boolean).join(" · "), timelineOnly: false };
       const card = it.card ? byId.get(it.card) || null : null;
       const bits = [];
       if (it.url) bits.push(hostOf(it.url));
@@ -212,8 +215,20 @@ function allMedia(store) {
 function pickUpTrails(store) {
   return store
     .list()
-    .filter((t) => t.cards > 0)
+    .filter((t) => t.cards > 0 || t.resume?.text) // B155: or a resume note
     .sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+}
+
+// B155: the trail's resume note for the header, or null: { text, ago, url,
+// title }. Read-only (opened) trails have none.
+function resumeOf(snap, now = Date.now()) {
+  const r = snap?.trail?.resume;
+  if (!r?.text || snap.trail.readonly) return null;
+  return { text: r.text, at: r.at, ago: ago(r.at, now), url: r.url || "", title: r.title || "", card: r.card || "" };
+}
+// The cards a note can point back to, newest first.
+function resumeSources(snap) {
+  return ResumeNote.sources(snap?.cards || [], { isSensitive: isSensitiveUrl });
 }
 
 // ---- exports for other tools (B148) ----
@@ -263,6 +278,9 @@ const byteLength = (text) => {
 module.exports = { needsLive, cardShot,
   allMedia,
   pickUpTrails,
+  resumeOf,
+  resumeSources,
+  ResumeNote,
   exportMedia,
   exportFiles,
   EXPORT_FORMATS,

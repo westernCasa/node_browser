@@ -188,6 +188,7 @@ function timelineRows(p) {
   const rows = [];
   for (const s of p.timeline) {
     for (const it of s.items || []) {
+      if (it.resume) continue; // B155: the resume note is private
       if (it.url && !TF.sendable({ url: it.url, kind: "page" })) continue;
       const c = it.card && p.byId.get(it.card);
       const title = c ? TF.cardTitle(c) : oneLine(it.title);

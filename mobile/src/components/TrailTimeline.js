@@ -25,6 +25,28 @@ export default function TrailTimeline({ snap, header, onItem, onPutOnCanvas }) {
       renderItem={({ item }) => {
         if (item.head) return <Text style={ui.kicker} accessibilityRole="header">{item.head}</Text>;
         const face = item.card ? M.cardFace(item.card) : null;
+        // B155: a resume note: "Left off", the note, and its source's site.
+        if (item.resume)
+          return (
+            <Pressable
+              onPress={() => onItem(item)}
+              disabled={!item.url}
+              accessibilityRole={item.url ? "button" : "text"}
+              accessibilityLabel={`${item.time}. Where you left off: ${item.title}`}
+              accessibilityHint={item.url ? "Opens the source" : undefined}
+              style={({ pressed }) => ({ flexDirection: "row", gap: 10, paddingVertical: 10, borderTopWidth: 1, borderColor: colors.line, opacity: pressed ? 0.6 : 1 })}
+            >
+              <Text style={[ui.help, { width: 46, fontSize: 13, lineHeight: 18 }]}>{item.time}</Text>
+              <SiteIcon url={item.url} size={18} style={{ marginTop: 1 }} />
+              <View style={{ flex: 1, borderLeftWidth: 2, borderColor: colors.accent, paddingLeft: 8 }}>
+                <Text style={[ui.kicker, { marginTop: 0, marginBottom: 2 }]}>Left off</Text>
+                <Text style={{ color: colors.text, fontSize: 15, lineHeight: 20, fontStyle: "italic" }} numberOfLines={3}>
+                  {item.title}
+                </Text>
+                {item.url ? <Text style={[ui.help, { fontSize: 13, lineHeight: 18 }]} numberOfLines={1}>{M.hostOf(item.url)}</Text> : null}
+              </View>
+            </Pressable>
+          );
         return (
           <Pressable
             onPress={() => onItem(item)}

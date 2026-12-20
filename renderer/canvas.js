@@ -500,7 +500,14 @@
       share.type = "button";
       share.title = "Share this trail as a file";
       share.addEventListener("click", () => this.hooks.share?.());
-      actions.append(this.replayBtn, share);
+      // B155: the resume note, where you left off (shown in the sidebar's header).
+      this.resumeBtn = h("button", "cv-act", "Resume note");
+      this.resumeBtn.type = "button";
+      this.resumeBtn.title = "Where you left off: a note for when you come back";
+      this.resumeBtn.addEventListener("click", () => this.openResume());
+      actions.append(this.resumeBtn, this.replayBtn, share);
+      // The search bar stays clear of these buttons (B155 made them wider).
+      if (typeof ResizeObserver === "function") new ResizeObserver(() => el.style.setProperty("--cv-act-w", `${actions.offsetWidth}px`)).observe(actions);
       // Replay caption, bottom centre where the tools are (they hide during Replay).
       this.rpBar = h("div", "cv-rp");
       this.rpBar.hidden = true;
@@ -821,6 +828,8 @@
       this.readonly = Boolean(snap?.trail?.readonly);
       this.toolsEl.hidden = this.readonly || Boolean(this.replay);
       this.selRemove.hidden = this.readonly;
+      this.resumeBtn.hidden = this.readonly || !this.hooks.resumeNote || !window.NodeResumeNote;
+      this.resumeBtn.classList.toggle("has", Boolean(snap?.trail?.resume?.text));
       this.el.classList.toggle("readonly", this.readonly);
       this.setTool("select");
       // B123: a redraw of the same trail keeps the cards selected.
@@ -1581,6 +1590,95 @@
       input.addEventListener("blur", () => setTimeout(() => input.isConnected && document.activeElement !== input && input.remove(), 150));
       this.el.append(input);
       input.focus();
+    }
+
+    // B155: the resume note editor, under the top-right buttons. One box with
+    // prompts to tap (none required), and an optional source to go back to.
+    // ⌘Enter or Save saves; Esc cancels; Clear takes the note off the trail.
+    openResume() {
+      const RN = window.NodeResumeNote;
+      if (!RN || this.readonly || !this.hooks.resumeNote) return;
+      this.closeMenu();
+      const old = this.el.querySelector(".cv-leftoff");
+      if (old) return old.querySelector("textarea")?.focus();
+      const cur = this.data?.trail?.resume || null;
+      const box = h("div", "cv-leftoff");
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-label", "Where you left off");
+      const head = h("div", "cv-leftoff-head");
+      head.append(h("span", "cv-leftoff-title", "Where you left off"), h("span", "cv-leftoff-help", "Optional. One sentence is enough."));
+      const prompts = h("div", "cv-leftoff-prompts");
+      const area = h("textarea", "cv-leftoff-text");
+      area.placeholder = RN.PLACEHOLDER;
+      area.setAttribute("aria-label", "Resume note");
+      area.maxLength = RN.MAX;
+      area.value = cur?.text || "";
+      for (const p of RN.PROMPTS) {
+        const b = h("button", "cv-leftoff-prompt", p.label);
+        b.type = "button";
+        b.title = `Start a line: “${p.start.trim()}”`;
+        b.addEventListener("mousedown", (e) => e.preventDefault());
+        b.addEventListener("click", () => {
+          const r = RN.addPrompt(area.value, p.id);
+          area.value = r.text;
+          area.setSelectionRange(r.caret, r.caret);
+          area.focus();
+        });
+        prompts.append(b);
+      }
+      const srcRow = h("label", "cv-leftoff-src");
+      srcRow.append(h("span", "", "Source"));
+      const sel = h("select", "cv-leftoff-select");
+      sel.setAttribute("aria-label", "Source to go back to");
+      const list = RN.sources(this.data?.cards || []);
+      sel.append(Object.assign(document.createElement("option"), { value: "", textContent: "None" }));
+      for (const s of list) sel.append(Object.assign(document.createElement("option"), { value: s.card, textContent: s.title }));
+      const selected = this.selected && list.find((s) => s.card === this.selected);
+      sel.value = (cur?.card && list.some((s) => s.card === cur.card) && cur.card) || (!cur && selected?.card) || "";
+      srcRow.append(sel);
+      const foot = h("div", "cv-note-foot");
+      const clear = h("button", "cv-selbar-btn quiet", "Clear");
+      clear.type = "button";
+      clear.hidden = !cur;
+      clear.title = "Take the note off this trail (older notes stay in the timeline)";
+      const cancel = h("button", "cv-selbar-btn quiet", "Cancel");
+      cancel.type = "button";
+      const save = h("button", "cv-selbar-btn", "Save");
+      save.type = "button";
+      const mod = navigator.platform.includes("Mac") ? "⌘" : "Ctrl+";
+      save.title = `Save (${mod}Enter)`;
+      foot.append(clear, h("span", "cv-grow"), cancel, save);
+      box.append(head, prompts, area, srcRow, foot);
+      let closed = false;
+      const finish = async (how) => {
+        if (closed) return;
+        closed = true;
+        box.remove();
+        if (how === "save" || how === "clear") {
+          const text = how === "clear" ? "" : area.value;
+          const r = await this.hooks.resumeNote({ text, source: sel.value });
+          if (r) this.apply(r);
+          this.say(how === "clear" ? "Note cleared." : RN.clean(text) ? "Note saved. It shows when you come back to this trail." : "Nothing to save.");
+        }
+        this.vp.focus({ preventScroll: true });
+      };
+      save.addEventListener("click", () => finish(area.value.trim() ? "save" : cur ? "clear" : "cancel"));
+      cancel.addEventListener("click", () => finish("cancel"));
+      clear.addEventListener("click", () => finish("clear"));
+      box.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          finish("cancel");
+        } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          finish(area.value.trim() ? "save" : cur ? "clear" : "cancel");
+        }
+        e.stopPropagation(); // canvas keys (V, H, N…) stay off while typing
+      });
+      this.el.append(box);
+      area.focus();
+      area.setSelectionRange(area.value.length, area.value.length);
     }
 
     // B153: the note editor. A box where the note is (or was clicked) with a

@@ -219,6 +219,15 @@ function createEditor({ store, research, by = () => "" }) {
       const r = edit((t) => store.placePage(t, url, { title, reason: "put" }));
       return wrap(r, () => (before && !before.removed ? null : store.removeCard(id(), r.id)), "Put on the canvas.");
     },
+
+    // B155: the trail's resume note (where you left off); text "" clears it.
+    // Undo puts the earlier note back (as a new event: the timeline keeps all).
+    resumeNote(text, source = "") {
+      const was = store.get(id())?.trail.resume || null;
+      const r = edit((t) => store.resumeNote(t, { text, source }));
+      if (!r) return null;
+      return wrap(r, () => store.resumeNote(id(), { text: was?.text || "", source: was?.card || "" }), r.text ? "Note saved. It shows when you come back to this trail." : "Note cleared.");
+    },
   };
 }
 

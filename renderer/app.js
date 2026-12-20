@@ -4415,6 +4415,13 @@ async function openCanvas({ focus = false, select = "" } = {}) {
     note: (o) => api.trailNote(o),
     point: (card, op, o) => api.trailPoint(card, op, o), // B154
     noteEdit: (card, o) => api.trailNoteEdit(card, o), // B153
+    // B155: the resume note; the sidebar's header shows it.
+    resumeNote: async (o) => {
+      const r = await api.trailResume?.(o);
+      refreshSideTrails(true);
+      refreshTimeline(true);
+      return r;
+    },
     // "n selected · View in Mosaic": the pages of the chosen cards, as tiles.
     mosaic: (ids) => viewInMosaic(ids),
     // B106: the search bar's choices.
@@ -5015,6 +5022,34 @@ function monogram(text, url = "") {
   return (words.length > 1 ? words[0][0] + words[1][0] : words[0][0]).toUpperCase();
 }
 
+// B155: the sidebar header block for the trail's resume note: where you left
+// off, when, and Back to source (opens it, or its tab if open).
+function paintResume(cur) {
+  const box = document.getElementById("sb-resume");
+  if (!box) return;
+  const r = !cur?.readonly && cur?.resume?.text ? cur.resume : null;
+  box.hidden = !r;
+  if (!r) return;
+  document.getElementById("sb-resume-time").textContent = r.at ? ago(r.at) : "";
+  document.getElementById("sb-resume-text").textContent = r.text;
+  const src = document.getElementById("sb-resume-src");
+  src.hidden = !r.url;
+  src.dataset.url = r.url || "";
+  src.title = r.url || "";
+  document.getElementById("sb-resume-src-name").textContent = r.title || r.url || "";
+}
+document.getElementById("sb-resume-src").addEventListener("click", (e) => {
+  const url = e.currentTarget.dataset.url;
+  if (!url) return;
+  const open = tabs.find((t) => t.url === url);
+  if (open) api.activateTab(open.id);
+  else api.createTab(url);
+});
+document.getElementById("sb-resume-edit").addEventListener("click", async () => {
+  if (canvasEl.hidden) await api.canvasShow?.();
+  for (let k = 0; k < 40 && !trailCanvas?.data; k++) await new Promise((r) => setTimeout(r, 50));
+  trailCanvas?.openResume();
+});
 // B109: the sidebar block for an opened trail file. Read only, who sent it,
 // their note, and Start here (selects that card on the canvas).
 function paintOpened(cur) {
@@ -5674,7 +5709,7 @@ function paintTimeline() {
       n++;
       const row = document.createElement("button");
       row.type = "button";
-      row.className = "sb-tl-row" + (it.timelineOnly ? " only" : "") + (isFound(it) ? " found" : "");
+      row.className = "sb-tl-row" + (it.timelineOnly ? " only" : "") + (it.resume ? " resume" : "") + (isFound(it) ? " found" : "");
       const time = new Date(it.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
       row.innerHTML = `<span class="t"></span><span class="nm"></span><span class="k"></span>`;
       const ico = it.url ? TrailCanvasHelpers.siteIcon(it.url, "site-icon sb-tl-icon") : null;
@@ -5692,16 +5727,16 @@ function paintTimeline() {
       row.querySelector(".nm").textContent = (it.moment ? `Moment ${clockText(it.moment.a)}–${clockText(it.moment.b)} · ` : "") + (it.title || it.url || "Page");
       const secs = typeof it.dwell === "number" ? Math.round(it.dwell / 1000) : null;
       // B122: timeline-only rows are dimmed with a + (and say so on hover); no label.
-      row.querySelector(".k").textContent = it.mark ? MARK_TEXT[it.mark] : it.timelineOnly ? (secs !== null ? `${secs} s` : it.removedFromCanvas ? "Removed" : "") : "";
+      row.querySelector(".k").textContent = it.resume ? "Left off" : it.mark ? MARK_TEXT[it.mark] : it.timelineOnly ? (secs !== null ? `${secs} s` : it.removedFromCanvas ? "Removed" : "") : "";
       if (it.mark) row.querySelector(".k").classList.add("mark");
-      row.title = `${it.title || ""}\n${it.url || ""}${it.timelineOnly ? "\nTimeline only: not on the canvas" : ""}`;
+      row.title = it.resume ? `Where you left off: ${it.title}${it.source ? `\nSource: ${it.source.title}` : ""}` : `${it.title || ""}\n${it.url || ""}${it.timelineOnly ? "\nTimeline only: not on the canvas" : ""}`;
       row.addEventListener("click", () => {
         const open = tabs.find((t) => t.url === it.url);
         if (open) api.activateTab(open.id);
         else if (it.url) api.createTab(it.url);
       });
       // B90: the … menu: the page's reason, and Put on canvas.
-      const more = it.url ? document.createElement("button") : null;
+      const more = it.url && !it.resume ? document.createElement("button") : null;
       if (more) {
         more.type = "button";
         more.className = "sb-tl-more";
@@ -5723,7 +5758,7 @@ function paintTimeline() {
         list.appendChild(wrap);
         continue;
       }
-      if (it.timelineOnly && it.url) {
+      if (it.timelineOnly && it.url && !it.resume) {
         const wrap = document.createElement("div");
         wrap.className = "sb-tl-wrap";
         const put = document.createElement("button");
@@ -5804,6 +5839,7 @@ function paintSide(fetch = true) {
   switchName.setAttribute("aria-label", `Trail: ${name}. Open the trail menu`);
   // No dots under the name (Sven, 2026-11-26): the menu and the swipe change trail.
   paintOpened(cur);
+  paintResume(cur);
   document.getElementById("sb-tabs-count").textContent = tabs.length ? String(tabs.length) : "";
   // Mosaic group: the tiles, above the tabs, while Mosaic is on (not in the rail).
   const group = document.getElementById("sb-mosaic");
@@ -6130,7 +6166,7 @@ async function openEntry() {
   setTimeout(() => entryEl.hidden || entryInput.focus({ preventScroll: true }), 0);
   const [list, media] = await Promise.all([api.trailList?.().catch(() => []) || [], api.libraryList?.().catch(() => []) || []]);
   if (seq !== entrySeq || entryEl.hidden) return;
-  const trails = (list || []).filter((t) => t.cards > 0).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+  const trails = (list || []).filter((t) => t.cards > 0 || t.resume?.text).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
   const box = document.getElementById("entry-trails");
   box.replaceChildren(
     ...trails.slice(0, 5).map((t) => {
@@ -6139,7 +6175,15 @@ async function openEntry() {
       b.className = "entry-trail";
       const mono = Object.assign(document.createElement("span"), { className: "cv-mono", textContent: t.mono || "" });
       mono.setAttribute("aria-hidden", "true");
-      b.append(mono, Object.assign(document.createElement("span"), { className: "entry-trail-name", textContent: t.name || "Trail" }), Object.assign(document.createElement("span"), { className: "entry-trail-meta", textContent: `${t.cards} ${t.cards === 1 ? "card" : "cards"}${t.lastAt ? ` · ${ago(t.lastAt)}` : ""}` }));
+      // B155: the trail's resume note, first line, under its name.
+      const name = Object.assign(document.createElement("span"), { className: "entry-trail-name", textContent: t.name || "Trail" });
+      let label = name;
+      if (t.resume?.text && window.NodeResumeNote) {
+        label = Object.assign(document.createElement("span"), { className: "entry-trail-text" });
+        label.append(name, Object.assign(document.createElement("span"), { className: "entry-trail-note", textContent: NodeResumeNote.firstLine(t.resume.text) }));
+        b.title = `Where you left off: ${t.resume.text}`;
+      }
+      b.append(mono, label, Object.assign(document.createElement("span"), { className: "entry-trail-meta", textContent: `${t.cards} ${t.cards === 1 ? "card" : "cards"}${t.lastAt ? ` · ${ago(t.lastAt)}` : ""}` }));
       b.addEventListener("click", () => pickUpTrail(t.id));
       return b;
     }),

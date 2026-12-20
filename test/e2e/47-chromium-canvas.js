@@ -136,7 +136,7 @@ const launch = (profile) =>
   check("the trail is still there after a restart", snap.cards.length === before && snap.groups.length === 1 && snap.lines.some((l) => l.kind === "you"), `${snap.cards.length}/${before}`);
 
   // Share (B108): the file is a download.
-  await cv.click("#canvas .cv-act:not([aria-pressed])");
+  await cv.click("#canvas .cv-act:text-is(\"Share\")");
   await cv.waitForSelector("#cp-share[open]", { timeout: 5000 });
   check("Share (top right) opens the sheet with what goes in", /^Always: \d+ cards, 1 group and \d+ links?\.$/.test(await cv.textContent("#cp-share-always")), await cv.textContent("#cp-share-always"));
   await cv.fill("#cp-share-note", "Scroll test trail.");
