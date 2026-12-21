@@ -84,6 +84,8 @@ const log = (...a) => console.log("•", ...a);
   await sleep(2500);
   const dls = await ui.evaluate(() => window.scout.downloads());
   log("downloads:", dls.map((d) => `${d.name} ${d.state}`).join(" | "), "| files:", fs.readdirSync(downloadsDir).join(", "));
+  // B152: each download asks where it goes, in a strip across the bottom; answer both.
+  for (let i = 0; i < 2; i++) if (await ui.isVisible("#dl-ask")) { await ui.click("#dl-ask-only"); await sleep(600); }
   await ui.click("#menu-btn");
   await sleep(500);
   await ui.click('.mnav[data-section="downloads"]');

@@ -4869,7 +4869,7 @@ async function endTour() {
   coachEl.innerHTML = "";
   document.documentElement.style.setProperty("--coach-h", "0px");
   if (ovOpen) await closeOverview(false);
-  await api.setCoach(0);
+  await api.setCoach(dlNow ? DL_H : 0); // B152: keep room for a download form
   await api.tourEnd();
 }
 
@@ -6255,9 +6255,17 @@ function askDownload(msg) {
   dlQueue.push(msg);
   if (!dlNow) nextDownloadAsk();
 }
+// The form is a strip at the bottom of the window. Pages are separate views
+// drawn over this window, so the main process shrinks them to make room
+// (as for the tutorial); otherwise the form would sit behind the page.
+const DL_H = 76;
+function downloadRoom() {
+  api.setCoach?.(Math.max(tour ? COACH_H : 0, dlNow ? DL_H : 0));
+}
 function nextDownloadAsk() {
   dlNow = dlQueue.shift() || null;
   dlAsk.hidden = !dlNow;
+  downloadRoom();
   if (!dlNow) return;
   document.getElementById("dl-ask-title").textContent = `Where should “${dlNow.name}” go?`;
   const sel = document.getElementById("dl-ask-folder");
