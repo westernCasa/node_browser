@@ -6,6 +6,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { colors, ui } from "../theme";
 
 const { SEARCH_URL, normalizeUrl } = require("../../../core/urls");
+const { uniqueVisits, visitKey } = require("../visitKey");
 
 const looksLikeAddress = (q) => /^[a-z]+:\/\//i.test(q) || (!q.includes(" ") && q.includes("."));
 
@@ -47,7 +48,10 @@ export default function AddressSuggestions({ query, history, bookmarks, getText,
     );
   }
   for (const b of bookmarks ? bookmarks.search(q, q ? 3 : 4) : []) rows.push({ key: "b" + b.url, label: "★ " + (b.title || b.url), sub: b.url, url: b.url });
-  for (const h of history.search(q, q ? 5 : 8)) if (!rows.some((r) => r.url === h.url)) rows.push({ key: "h" + h.url, label: h.title || h.url, sub: h.url, url: h.url, history: true });
+  // One row per page: visits of the same page with slightly different addresses show once.
+  const taken = new Set(rows.map((r) => visitKey(r.url, r.label.replace(/^★ /, ""))));
+  const pages = uniqueVisits(history.search(q, q ? 30 : 40), Infinity).filter((h) => !taken.has(visitKey(h.url, h.title)));
+  for (const h of pages.slice(0, q ? 5 : 8)) rows.push({ key: "h" + h.url, label: h.title || h.url, sub: h.url, url: h.url, history: true });
   for (const w of wiki) if (!rows.some((r) => r.url === w.url)) rows.push({ key: "w" + w.url, label: w.title, sub: "Wikipedia", url: w.url });
   if (!rows.length) return null;
 
