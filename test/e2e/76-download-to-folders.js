@@ -39,6 +39,18 @@ const downloadsDir = fs.mkdtempSync(path.join(OUT, "dl-"));
   await sleep(1200);
   const ask = await ui.evaluate(() => ({ shown: !document.getElementById("dl-ask").hidden, title: document.getElementById("dl-ask-title").textContent, folders: [...document.querySelectorAll("#dl-ask-folder option")].map((o) => o.textContent), trail: document.getElementById("dl-ask-trail-text").textContent, checked: document.getElementById("dl-ask-trail").checked }));
   check("a download asks where it goes", ask.shown && /clip\.webm/.test(ask.title) && ask.folders.join("|") === "Library, no folder|Clips|New folder…" && /Bakes/.test(ask.trail) && ask.checked, JSON.stringify(ask));
+  // The form is under the page views: the page must shrink to show it (Mac, 2026-12-20).
+  const pageBottom = () => app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows()[0];
+    const [, h] = w.getContentSize();
+    const pages = w.contentView.children.filter((v) => v.webContents && /^https?:/.test(v.webContents.getURL()) && v.getBounds().width > 0);
+    return { h, bottom: Math.max(0, ...pages.map((v) => v.getBounds().y + v.getBounds().height)) };
+  });
+  await sleep(400);
+  const open = await pageBottom();
+  check("the page makes room for the form", open.bottom > 0 && open.bottom <= open.h - 76, JSON.stringify(open));
+  await ui.screenshot({ path: path.join(OUT, "76-download-ask.png") });
+  check("the form has the keyboard", await ui.evaluate(() => document.hasFocus() && document.activeElement?.id === "dl-ask-save"));
   await ui.selectOption("#dl-ask-folder", { label: "Clips" });
   await ui.check("#dl-ask-disk");
   await ui.click("#dl-ask-save");
@@ -51,6 +63,9 @@ const downloadsDir = fs.mkdtempSync(path.join(OUT, "dl-"));
   check("a video becomes a card on the trail", s.cards.some((c) => c.kind === "media" && c.media === "video" && c.lib === r1?.id), JSON.stringify(s.cards.map((c) => [c.kind, c.media, c.lib])));
   check("and a copy is in Downloads", fs.readdirSync(downloadsDir).some((f) => /^clip.*\.webm$/.test(f)), fs.readdirSync(downloadsDir).join());
   check("the form closes", await ui.evaluate(() => document.getElementById("dl-ask").hidden));
+  await sleep(400);
+  const shut = await pageBottom();
+  check("the page takes the room back", shut.bottom > open.bottom, JSON.stringify(shut));
 
   // 2: Downloads only.
   const before = libFiles().length;
