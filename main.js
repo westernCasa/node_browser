@@ -2827,6 +2827,8 @@ function watchDownloads(ses) {
     push();
     const cur = trailStore?.has(currentTrail()) ? trailStore.get(currentTrail()).trail : null;
     sendUi("download-ask", { id: d.id, name: d.name, folders: foldersOut(), trail: cur && !cur.readonly ? { id: cur.id, name: cur.name } : null });
+    // The form is in NODE's own window, under the page: give it the keyboard.
+    if (win && !win.isDestroyed()) win.webContents.focus();
   });
 }
 

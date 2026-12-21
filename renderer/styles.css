@@ -1940,11 +1940,13 @@ body.side .entry { grid-column: 2; grid-row: 1; border: 1px solid var(--line); m
 .lib-picker form { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
 
 /* B152: where a download goes. */
-.dl-ask { position: fixed; right: 16px; bottom: 16px; z-index: 900; width: 320px; padding: 12px; background: var(--bg-2); color: var(--text); border: 1px solid var(--accent); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: 8px; font: 13px var(--sans); }
+/* A strip across the bottom of the window; main.js shrinks the pages by DL_H (76px) while it shows. */
+.dl-ask { position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; height: 76px; box-sizing: border-box; padding: 10px 16px; background: var(--bg-2); color: var(--text); border-top: 1px solid var(--accent); display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 4px; font: 13px var(--sans); overflow: hidden; }
 .dl-ask[hidden] { display: none; }
-.dl-ask-title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.dl-ask-title { margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 220px; min-width: 0; }
+.dl-ask .field { display: flex; align-items: center; gap: 6px; }
 .dl-ask select, .dl-ask input[type="text"] { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-sm); height: 28px; padding: 0 6px; font: 13px var(--sans); }
-.dl-ask-row { display: flex; gap: 6px; justify-content: flex-end; }
+.dl-ask-row { display: flex; gap: 6px; justify-content: flex-end; margin-left: auto; }
 .dl-ask .chip.primary { background: var(--accent); color: var(--on-signal); border-color: var(--accent); }
 .dl-ask-msg { margin: 0; color: var(--mute); min-height: 0; }
 /* B149: the panic page. A plain NODE page above everything. */
