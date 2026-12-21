@@ -81,11 +81,6 @@ html[data-mode="fun"] [data-for="research"]{display:none}
 .btn.sm{height:34px;padding:0 14px;font-size:12px}
 
 /* Hero */
-.hero{padding:clamp(56px,9vw,120px) 0 clamp(32px,5vw,56px);text-align:center}
-.hero .eyebrow{display:inline-flex;align-items:center;gap:8px;margin-bottom:20px}
-.hero h1{margin:0;font:700 clamp(44px,7.4vw,104px)/.95 var(--sans);letter-spacing:.02em;text-transform:uppercase;text-wrap:balance}
-.hero h1 .soft{display:block;color:var(--muted)}
-.hero .lede{margin:22px auto 0;max-width:34ch;font-size:clamp(18px,2vw,21px);line-height:1.45;color:var(--muted)}
 .cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:32px}
 .platforms{margin-top:16px}
 .platforms .soon{color:var(--signal)}
@@ -123,7 +118,7 @@ html[data-mode="fun"] [data-for="research"]{display:none}
 .win .bar i{width:11px;height:11px;border-radius:50%;background:#3a3a3e}
 .win .bar i:nth-child(1){background:#ff5f57}.win .bar i:nth-child(2){background:#febc2e}.win .bar i:nth-child(3){background:#28c840}
 .win .body{position:absolute;top:30px;left:0;right:0;bottom:0;display:flex}
-.side{width:236px;flex:none;border-right:1px solid #222;display:flex;flex-direction:column;padding:12px 10px;gap:10px;background:#000}
+.nside{width:236px;flex:none;border-right:1px solid #222;display:flex;flex-direction:column;padding:12px 10px;gap:10px;background:#000}
 .sw{display:flex;align-items:center;gap:8px;padding:2px 4px}
 .sw .mono{width:26px;height:26px;border:1px solid #3a3a3e;border-radius:3px;display:grid;place-items:center;font:600 10px var(--sans);letter-spacing:.06em}
 .sw .k{font:600 9px/11px var(--sans);letter-spacing:.14em;color:#a1a1a6}
@@ -304,7 +299,7 @@ svg.lines path.sig{stroke:var(--signal)}
 
 /* Privacy, FAQ, downloads */
 .split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,72px);align-items:start}
-@media (max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1280px){.split{grid-template-columns:minmax(0,1fr)}}
 .rows{margin:0;border-top:1px solid var(--line)}
 .rows>div{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
 .rows dt{margin:0}.rows dd{margin:0;color:var(--muted);font-size:15px;line-height:22px}
@@ -338,6 +333,43 @@ code{font:400 13px var(--mono)}
 html[data-mode="fun"] #mosaic{order:-2}
 html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 25%,#ff5a8a 0,transparent 60%),radial-gradient(60% 60% at 85% 70%,#ffa63d 0,transparent 60%),radial-gradient(60% 60% at 55% 105%,#7a2bd6 0,transparent 65%),#5a1446}
 
+/* Two columns: the left column stays in place (lockup, headline, download, sections); the right column scrolls. */
+.layout{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);max-width:1680px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+@media (min-width:900px){.layout{padding-left:max(56px,env(safe-area-inset-left,0px));padding-right:max(40px,env(safe-area-inset-right,0px))}}
+.side{position:sticky;top:0;align-self:start;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:clamp(12px,2.4vh,30px);padding-block:clamp(24px,4.4vh,56px);padding-right:clamp(24px,3vw,48px);border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:none}
+.side::-webkit-scrollbar{display:none}
+.brand-h1{margin:0;display:flex;flex-direction:column;gap:8px}
+.brand-h1 .lockup{width:clamp(120px,17vh,160px);height:auto}
+.brand-h1 .sub-name{font:600 13px/16px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.intro{display:flex;flex-direction:column;gap:clamp(10px,1.8vh,18px)}
+.side .hero{margin:0;font:700 clamp(34px,min(3.9vw,6.6vh),64px)/.98 var(--sans);letter-spacing:.02em;text-transform:uppercase;text-wrap:balance}
+.side .hero .soft{display:block;color:var(--muted)}
+.side .lede{font-size:clamp(16px,2.2vh,19px);line-height:1.45;color:var(--muted);max-width:30ch}
+.side .cta{justify-content:flex-start;margin:0}
+.dl-meta{display:flex;flex-direction:column;gap:2px;margin-top:-6px}
+.dl-meta a{color:var(--muted)}
+.dl-meta .soon{color:var(--signal)}
+.side nav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px}
+.side nav a{text-decoration:none;color:var(--muted);transition:color .12s}
+.side nav a:hover{color:var(--ink)}
+.side footer{margin-top:auto;display:flex;flex-wrap:wrap;gap:4px 8px}
+.side footer a{color:var(--muted)}
+main{min-width:0;padding:clamp(24px,4.4vh,56px) 0 0 clamp(24px,3vw,48px)}
+main .wrap{max-width:none;padding:0}
+main .block{padding-top:clamp(64px,9vw,120px)}
+main .head h2{font-size:clamp(30px,3.4vw,52px)}
+main .final{text-align:left;padding:clamp(80px,10vw,140px) 0 clamp(48px,6vw,80px)}
+main .final .cta{justify-content:flex-start}
+main footer.site .wrap{padding:0}
+#dots{position:fixed;left:0;top:0;z-index:0;pointer-events:none}
+@media (min-width:900px) and (max-width:1199px){.side .btn{padding:0 14px}.feats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:900px) and (max-height:760px){.side .btn{height:40px}.side nav{display:none}}
+@media (max-width:899px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;overflow:visible;padding-right:0;border-right:0;padding-block:28px 40px}
+  main{padding:0}
+  #dots{position:absolute}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -355,34 +387,47 @@ html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 
   <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.5h5l3 3v10H4z"/><path d="M9 1.5v3h3"/></symbol>
 </svg>
 
-<header class="nav" id="nav">
-  <div class="wrap">
-    <a class="home" href="/" aria-label="NODE Research Browser, home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 647 140" class="lockup" aria-hidden="true"><g fill="currentColor"><g transform="translate(100,100) scale(5.83333)"><path transform="matrix(1.20193,0,0,1.20193,-1.2237,-2.42319)" d="M10.004,12.998L1.067,12.998C1.035,12.67 1.018,12.337 1.018,12C1.018,11.663 1.035,11.33 1.067,11.002L8.593,11.002L3.273,5.682C3.696,5.166 4.169,4.693 4.684,4.271L10.004,9.591L10.004,2.065C10.332,2.033 10.665,2.016 11.002,2.016C11.339,2.016 11.672,2.033 12,2.065L12,11.002L20.937,11.002C20.969,11.33 20.986,11.663 20.986,12C20.986,12.337 20.969,12.67 20.937,12.998L13.411,12.998L18.731,18.318C18.309,18.834 17.836,19.307 17.32,19.729L12,14.409L12,21.935C11.672,21.967 11.339,21.984 11.002,21.984C10.665,21.984 10.332,21.967 10.004,21.935L10.004,12.998Z"></path></g><path d="M407.85714285714283 120.0H424.57142857142856Q425.2857142857143 120.0 425.7857142857143 120.5Q426.2857142857143 121.0 426.2857142857143 121.71428571428572V218.28571428571428Q426.2857142857143 219.0 425.7857142857143 219.5Q425.2857142857143 220.0 424.57142857142856 220.0H408.42857142857144Q407.0 220.0 406.42857142857144 218.85714285714286L369.42857142857144 157.71428571428572Q369.14285714285717 157.28571428571428 368.8571428571429 157.35714285714286Q368.57142857142856 157.42857142857144 368.57142857142856 158.0L368.85714285714283 218.28571428571428Q368.85714285714283 219.0 368.35714285714283 219.5Q367.85714285714283 220.0 367.14285714285717 220.0H350.42857142857144Q349.7142857142857 220.0 349.2142857142857 219.5Q348.7142857142857 219.0 348.7142857142857 218.28571428571428V121.71428571428572Q348.7142857142857 121.0 349.2142857142857 120.5Q349.7142857142857 120.0 350.42857142857144 120.0H366.57142857142856Q368.0 120.0 368.57142857142856 121.14285714285715L405.42857142857144 182.0Q405.7142857142857 182.42857142857144 406.0 182.35714285714286Q406.2857142857143 182.28571428571428 406.2857142857143 181.71428571428572L406.1428571428571 121.71428571428572Q406.1428571428571 121.0 406.6428571428571 120.5Q407.1428571428571 120.0 407.85714285714283 120.0Z M458.85714285714283 185.28571428571428V154.71428571428572Q458.85714285714283 144.14285714285717 463.57142857142856 136.0Q468.2857142857143 127.85714285714286 476.7857142857142 123.35714285714286Q485.2857142857142 118.85714285714286 496.4285714285714 118.85714285714286Q507.71428571428567 118.85714285714286 516.2142857142857 123.35714285714286Q524.7142857142857 127.85714285714286 529.4285714285713 136.0Q534.1428571428571 144.14285714285717 534.1428571428571 154.71428571428572V185.28571428571428Q534.1428571428571 196.0 529.4285714285713 204.28571428571428Q524.7142857142857 212.57142857142858 516.2142857142857 217.07142857142858Q507.71428571428567 221.57142857142858 496.4285714285714 221.57142857142858Q485.2857142857142 221.57142857142858 476.7857142857142 217.0Q468.2857142857143 212.42857142857142 463.57142857142856 204.21428571428572Q458.85714285714283 196.0 458.85714285714283 185.28571428571428ZM514.0 186.0V154.57142857142856Q514.0 146.28571428571428 509.21428571428567 141.21428571428572Q504.4285714285714 136.14285714285717 496.4285714285714 136.14285714285717Q488.57142857142856 136.14285714285717 483.7857142857142 141.21428571428572Q478.99999999999994 146.28571428571428 478.99999999999994 154.57142857142856V186.0Q478.99999999999994 194.28571428571428 483.7857142857142 199.28571428571428Q488.57142857142856 204.28571428571428 496.4285714285714 204.28571428571428Q504.2857142857142 204.28571428571428 509.1428571428571 199.28571428571428Q514.0 194.28571428571428 514.0 186.0Z M566.7142857142857 218.28571428571428V121.71428571428572Q566.7142857142857 121.0 567.2142857142857 120.5Q567.7142857142857 120.0 568.4285714285714 120.0H604.1428571428571Q614.8571428571429 120.0 622.9285714285714 123.78571428571429Q631.0 127.57142857142858 635.4285714285714 134.42857142857144Q639.8571428571429 141.28571428571428 639.8571428571429 150.28571428571428V189.71428571428572Q639.8571428571429 198.71428571428572 635.4285714285714 205.57142857142856Q631.0 212.42857142857142 622.9285714285714 216.21428571428572Q614.8571428571429 220.0 604.1428571428571 220.0H568.4285714285714Q567.7142857142857 220.0 567.2142857142857 219.5Q566.7142857142857 219.0 566.7142857142857 218.28571428571428ZM587.5714285714286 202.71428571428572H604.8571428571429Q611.4285714285714 202.71428571428572 615.5 198.28571428571428Q619.5714285714286 193.85714285714286 619.7142857142857 186.42857142857144V153.57142857142856Q619.7142857142857 146.14285714285717 615.6428571428571 141.71428571428572Q611.5714285714286 137.28571428571428 604.7142857142857 137.28571428571428H587.5714285714286Q586.8571428571429 137.28571428571428 586.8571428571429 138.0V202.0Q586.8571428571429 202.71428571428572 587.5714285714286 202.71428571428572Z M739.8571428571429 137.28571428571428H693.0Q692.2857142857143 137.28571428571428 692.2857142857143 138.0V160.14285714285714Q692.2857142857143 160.85714285714286 693.0 160.85714285714286H723.7142857142858Q724.4285714285714 160.85714285714286 724.9285714285714 161.35714285714286Q725.4285714285714 161.85714285714286 725.4285714285714 162.57142857142858V176.42857142857144Q725.4285714285714 177.14285714285714 724.9285714285714 177.64285714285714Q724.4285714285714 178.14285714285714 723.7142857142858 178.14285714285714H693.0Q692.2857142857143 178.14285714285714 692.2857142857143 178.85714285714286V202.0Q692.2857142857143 202.71428571428572 693.0 202.71428571428572H739.8571428571429Q740.5714285714286 202.71428571428572 741.0714285714286 203.21428571428572Q741.5714285714286 203.71428571428572 741.5714285714286 204.42857142857142V218.28571428571428Q741.5714285714286 219.0 741.0714285714286 219.5Q740.5714285714286 220.0 739.8571428571429 220.0H673.8571428571429Q673.1428571428571 220.0 672.6428571428571 219.5Q672.1428571428571 219.0 672.1428571428571 218.28571428571428V121.71428571428572Q672.1428571428571 121.0 672.6428571428571 120.5Q673.1428571428571 120.0 673.8571428571429 120.0H739.8571428571429Q740.5714285714286 120.0 741.0714285714286 120.5Q741.5714285714286 121.0 741.5714285714286 121.71428571428572V135.57142857142856Q741.5714285714286 136.28571428571428 741.0714285714286 136.78571428571428Q740.5714285714286 137.28571428571428 739.8571428571429 137.28571428571428Z"></path></g></svg></a>
-    <ul class="label">
-      <li class="opt"><a href="#trail">Features</a></li>
-      <li class="opt"><a href="/sample">Sample trail</a></li>
-      <li><a href="/blog">Blog</a></li>
-      <li class="opt"><a href="https://github.com/westernCasa/node_browser">GitHub</a></li>
-      <li><a class="btn primary sm" href="#downloads" id="dl-nav">Download</a></li>
-    </ul>
-  </div>
-</header>
 
-<main>
-  <section class="hero wrap" aria-labelledby="h-hero">
-    <p class="eyebrow tele"><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span data-for="research">NODE Research Browser</span><span data-for="fun">NODE · Fun mode</span></p>
-    <h1 id="h-hero" data-for="research">Meet NODE.<span class="soft">Research, shared.</span></h1>
-    <h1 data-for="fun">Play four at once.<span class="soft">Loop the best part.</span></h1>
-    <p class="lede" data-for="research">Share what you found and how you got there.</p>
-    <p class="lede" data-for="fun">Four tabs playing together. Save the moment, send the playlist.</p>
+<canvas id="dots" aria-hidden="true"></canvas>
+<div class="layout">
+  <aside class="side">
+    <h1 class="brand-h1"><svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 647 140" class="lockup" aria-hidden="true"><g fill="currentColor"><g transform="translate(100,100) scale(5.83333)"><path transform="matrix(1.20193,0,0,1.20193,-1.2237,-2.42319)" d="M10.004,12.998L1.067,12.998C1.035,12.67 1.018,12.337 1.018,12C1.018,11.663 1.035,11.33 1.067,11.002L8.593,11.002L3.273,5.682C3.696,5.166 4.169,4.693 4.684,4.271L10.004,9.591L10.004,2.065C10.332,2.033 10.665,2.016 11.002,2.016C11.339,2.016 11.672,2.033 12,2.065L12,11.002L20.937,11.002C20.969,11.33 20.986,11.663 20.986,12C20.986,12.337 20.969,12.67 20.937,12.998L13.411,12.998L18.731,18.318C18.309,18.834 17.836,19.307 17.32,19.729L12,14.409L12,21.935C11.672,21.967 11.339,21.984 11.002,21.984C10.665,21.984 10.332,21.967 10.004,21.935L10.004,12.998Z"></path></g><path d="M407.85714285714283 120.0H424.57142857142856Q425.2857142857143 120.0 425.7857142857143 120.5Q426.2857142857143 121.0 426.2857142857143 121.71428571428572V218.28571428571428Q426.2857142857143 219.0 425.7857142857143 219.5Q425.2857142857143 220.0 424.57142857142856 220.0H408.42857142857144Q407.0 220.0 406.42857142857144 218.85714285714286L369.42857142857144 157.71428571428572Q369.14285714285717 157.28571428571428 368.8571428571429 157.35714285714286Q368.57142857142856 157.42857142857144 368.57142857142856 158.0L368.85714285714283 218.28571428571428Q368.85714285714283 219.0 368.35714285714283 219.5Q367.85714285714283 220.0 367.14285714285717 220.0H350.42857142857144Q349.7142857142857 220.0 349.2142857142857 219.5Q348.7142857142857 219.0 348.7142857142857 218.28571428571428V121.71428571428572Q348.7142857142857 121.0 349.2142857142857 120.5Q349.7142857142857 120.0 350.42857142857144 120.0H366.57142857142856Q368.0 120.0 368.57142857142856 121.14285714285715L405.42857142857144 182.0Q405.7142857142857 182.42857142857144 406.0 182.35714285714286Q406.2857142857143 182.28571428571428 406.2857142857143 181.71428571428572L406.1428571428571 121.71428571428572Q406.1428571428571 121.0 406.6428571428571 120.5Q407.1428571428571 120.0 407.85714285714283 120.0Z M458.85714285714283 185.28571428571428V154.71428571428572Q458.85714285714283 144.14285714285717 463.57142857142856 136.0Q468.2857142857143 127.85714285714286 476.7857142857142 123.35714285714286Q485.2857142857142 118.85714285714286 496.4285714285714 118.85714285714286Q507.71428571428567 118.85714285714286 516.2142857142857 123.35714285714286Q524.7142857142857 127.85714285714286 529.4285714285713 136.0Q534.1428571428571 144.14285714285717 534.1428571428571 154.71428571428572V185.28571428571428Q534.1428571428571 196.0 529.4285714285713 204.28571428571428Q524.7142857142857 212.57142857142858 516.2142857142857 217.07142857142858Q507.71428571428567 221.57142857142858 496.4285714285714 221.57142857142858Q485.2857142857142 221.57142857142858 476.7857142857142 217.0Q468.2857142857143 212.42857142857142 463.57142857142856 204.21428571428572Q458.85714285714283 196.0 458.85714285714283 185.28571428571428ZM514.0 186.0V154.57142857142856Q514.0 146.28571428571428 509.21428571428567 141.21428571428572Q504.4285714285714 136.14285714285717 496.4285714285714 136.14285714285717Q488.57142857142856 136.14285714285717 483.7857142857142 141.21428571428572Q478.99999999999994 146.28571428571428 478.99999999999994 154.57142857142856V186.0Q478.99999999999994 194.28571428571428 483.7857142857142 199.28571428571428Q488.57142857142856 204.28571428571428 496.4285714285714 204.28571428571428Q504.2857142857142 204.28571428571428 509.1428571428571 199.28571428571428Q514.0 194.28571428571428 514.0 186.0Z M566.7142857142857 218.28571428571428V121.71428571428572Q566.7142857142857 121.0 567.2142857142857 120.5Q567.7142857142857 120.0 568.4285714285714 120.0H604.1428571428571Q614.8571428571429 120.0 622.9285714285714 123.78571428571429Q631.0 127.57142857142858 635.4285714285714 134.42857142857144Q639.8571428571429 141.28571428571428 639.8571428571429 150.28571428571428V189.71428571428572Q639.8571428571429 198.71428571428572 635.4285714285714 205.57142857142856Q631.0 212.42857142857142 622.9285714285714 216.21428571428572Q614.8571428571429 220.0 604.1428571428571 220.0H568.4285714285714Q567.7142857142857 220.0 567.2142857142857 219.5Q566.7142857142857 219.0 566.7142857142857 218.28571428571428ZM587.5714285714286 202.71428571428572H604.8571428571429Q611.4285714285714 202.71428571428572 615.5 198.28571428571428Q619.5714285714286 193.85714285714286 619.7142857142857 186.42857142857144V153.57142857142856Q619.7142857142857 146.14285714285717 615.6428571428571 141.71428571428572Q611.5714285714286 137.28571428571428 604.7142857142857 137.28571428571428H587.5714285714286Q586.8571428571429 137.28571428571428 586.8571428571429 138.0V202.0Q586.8571428571429 202.71428571428572 587.5714285714286 202.71428571428572Z M739.8571428571429 137.28571428571428H693.0Q692.2857142857143 137.28571428571428 692.2857142857143 138.0V160.14285714285714Q692.2857142857143 160.85714285714286 693.0 160.85714285714286H723.7142857142858Q724.4285714285714 160.85714285714286 724.9285714285714 161.35714285714286Q725.4285714285714 161.85714285714286 725.4285714285714 162.57142857142858V176.42857142857144Q725.4285714285714 177.14285714285714 724.9285714285714 177.64285714285714Q724.4285714285714 178.14285714285714 723.7142857142858 178.14285714285714H693.0Q692.2857142857143 178.14285714285714 692.2857142857143 178.85714285714286V202.0Q692.2857142857143 202.71428571428572 693.0 202.71428571428572H739.8571428571429Q740.5714285714286 202.71428571428572 741.0714285714286 203.21428571428572Q741.5714285714286 203.71428571428572 741.5714285714286 204.42857142857142V218.28571428571428Q741.5714285714286 219.0 741.0714285714286 219.5Q740.5714285714286 220.0 739.8571428571429 220.0H673.8571428571429Q673.1428571428571 220.0 672.6428571428571 219.5Q672.1428571428571 219.0 672.1428571428571 218.28571428571428V121.71428571428572Q672.1428571428571 121.0 672.6428571428571 120.5Q673.1428571428571 120.0 673.8571428571429 120.0H739.8571428571429Q740.5714285714286 120.0 741.0714285714286 120.5Q741.5714285714286 121.0 741.5714285714286 121.71428571428572V135.57142857142856Q741.5714285714286 136.28571428571428 741.0714285714286 136.78571428571428Q740.5714285714286 137.28571428571428 739.8571428571429 137.28571428571428Z"></path></g></svg><span class="vh">NODE </span><span class="sub-name">Research Browser</span></h1>
+    <p class="tele">0.13.0 // <span data-for="research">Release</span><span data-for="fun">Fun mode</span></p>
+    <div class="intro">
+      <p class="hero" data-for="research">Meet NODE.<span class="soft">Research, shared.</span></p>
+      <p class="hero" data-for="fun">Play four at once.<span class="soft">Loop the best part.</span></p>
+      <p class="lede" data-for="research">Share what you found and how you got there.</p>
+      <p class="lede" data-for="fun">Four tabs playing together. Save the moment, send the playlist.</p>
+    </div>
     <div class="cta">
       <a class="btn primary" id="dl-main" href="#downloads">Download</a>
-      <a class="btn" href="/sample" data-track="hero-sample">Open a sample trail</a>
+      <a class="btn" href="/sample" data-track="hero-sample">Sample trail</a>
     </div>
-    <p class="tele platforms" id="dl-file">Free · macOS · Windows · Linux · <span class="soon">iPhone and Android soon</span></p>
-    <p class="tele"><a href="#downloads" id="dl-other">All downloads</a> · <a href="https://github.com/westernCasa/node_browser/releases/tag/v0.13.0">Release notes</a></p>
-  </section>
+    <div class="dl-meta">
+      <p class="tele" id="dl-file">Free · macOS · Windows · Linux · <span class="soon">iPhone and Android soon</span></p>
+      <p class="tele"><a href="#downloads" id="dl-other">All downloads</a> · <a href="https://github.com/westernCasa/node_browser/releases/tag/v0.13.0">Release notes</a></p>
+    </div>
+    <nav aria-label="Sections">
+      <ul class="label">
+        <li><a href="#trail">Trail</a></li>
+        <li><a href="#mosaic">Mosaic</a></li>
+        <li><a href="#recall">Recall</a></li>
+        <li><a href="#send">Share</a></li>
+        <li><a href="#phone">Phone</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+        <li><a href="#faq">Questions</a></li>
+        <li><a href="/blog">Blog</a></li>
+        <li><a href="#available">Download</a></li>
+      </ul>
+    </nav>
+    <footer class="tele">
+      <span>Open source ·</span>
+      <span>Built by <a href="https://productdesign.digital/">Isaac Sven Manzanarez</a></span>
+    </footer>
+  </aside>
 
+<main>
   <div class="wrap">
     <div class="stage" id="hero-stage" aria-label="Animation: a trail grows on the NODE canvas while a phone saves a quote to it.">
       <div class="wp wp-violet"></div>
@@ -391,7 +436,7 @@ html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 
           <div class="win" style="left:0;top:0;width:1120px;height:720px">
             <div class="bar"><i></i><i></i><i></i></div>
             <div class="body">
-              <div class="side">
+              <div class="nside">
                 <div class="sw"><span class="mono">SS</span><span><span class="k">TRAIL</span><br><span class="n">Sourdough starters</span></span></div>
                 <div class="addr">Search or enter address</div>
                 <div class="sh"><span>TABS</span><span>+</span></div>
@@ -444,7 +489,7 @@ html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 
         </div>
       </div>
     </div>
-    <p class="cap tele">Live preview. The phone app is coming to iPhone and Android.</p>
+    <p class="cap tele" style="text-align:left">Live preview. The phone app is coming to iPhone and Android.</p>
   </div>
 
   <div class="sections">
@@ -590,7 +635,7 @@ html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 
             <div class="win fade off" data-friend style="left:420px;top:200px;width:900px;height:560px">
               <div class="bar"><i></i><i></i><i></i></div>
               <div class="body">
-                <div class="side">
+                <div class="nside">
                   <div class="sw"><span class="mono">SS</span><span><span class="k">TRAIL</span><br><span class="n">Sourdough starters</span></span></div>
                   <div class="ro"><div class="a">READ ONLY<span>from Sven</span></div><div class="m">Winter is solved. Still stuck on hydration. Anything on 100% vs 80%?</div></div>
                   <div class="ro"><div class="a">START HERE</div><div class="m">Does 100% hydration matter?</div></div>
@@ -613,13 +658,13 @@ html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 
           </div>
         </div>
       </div>
-      <p class="cap tele">The file is plain Markdown. Anyone can read it in a text editor.</p>
+      <p class="cap tele" style="text-align:left">The file is plain Markdown. Anyone can read it in a text editor.</p>
     </div>
   </section>
 
   <section class="block" id="phone" aria-labelledby="h-phone">
     <div class="wrap">
-      <div class="head c">
+      <div class="head">
         <p class="kicker label"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Coming soon</p>
         <h2 id="h-phone">NODE for your phone.</h2>
         <p>Save a quote on the bus. It's on your trail when you sit down at your computer.</p>
@@ -656,7 +701,7 @@ html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 
           </div>
         </div>
       </div>
-      <div class="store" style="justify-content:center"><span>iPhone and iPad <em>coming soon</em></span><span>Android <em>coming soon</em></span></div>
+      <div class="store"><span>iPhone and iPad <em>coming soon</em></span><span>Android <em>coming soon</em></span></div>
     </div>
   </section>
   </div>
@@ -759,11 +804,8 @@ html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 
     <h2 id="h-final">Start a trail.</h2>
     <div class="cta"><a class="btn primary" href="#downloads" data-track="final-download">Download NODE</a><a class="btn" href="https://github.com/westernCasa/node_browser">View on GitHub</a></div>
   </section>
-</main>
-
 <footer class="site">
   <div class="wrap">
-    <p class="tele">0.13.0 // Release</p>
     <p class="tele">Built by <a href="https://productdesign.digital/">Isaac Sven Manzanarez</a> · Open source, MIT</p>
     <ul class="tele">
       <li><a href="/blog">Blog</a></li>
@@ -774,6 +816,8 @@ html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 
     </ul>
   </div>
 </footer>
+</main>
+</div>
 
 <script>
 /* Downloads: point the main button at this computer's file. */
@@ -828,7 +872,6 @@ html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 
   document.querySelectorAll(".dl-row a, #dl-main").forEach(function(a){a.addEventListener("click",function(){if(a.getAttribute("href")==="#")return;var n=(a.getAttribute("href")||"").split("/").pop();window.va("event",{name:"download",data:{file:n,from:a.id==="dl-main"?"hero":"list"}})})});
   document.querySelectorAll("[data-track]").forEach(function(a){a.addEventListener("click",function(){window.va("event",{name:a.getAttribute("data-track")})})});
   if(document.documentElement.getAttribute("data-mode")==="fun")window.va("event",{name:"fun-mode"});
-  var nav=document.getElementById("nav");addEventListener("scroll",function(){nav.classList.toggle("stuck",scrollY>8)},{passive:true});
 })();
 </script>
 <script>
@@ -986,6 +1029,65 @@ html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 
     T.at(3400,function(){nw.style.opacity=1;nw.style.transform="none"});
     T.at(5600,function(){toast.classList.remove("on")});
   },8000);
+})();
+</script>
+<script>
+/* Dot field: fills the left column. A slow band of light sweeps across it;
+   with a mouse, dots near the pointer brighten and move aside. */
+(function(){
+  var cv=document.getElementById("dots"), side=document.querySelector(".side");
+  if(!cv||!side||!cv.getContext)return;
+  var ctx=cv.getContext("2d");
+  var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var fine=matchMedia("(hover: hover) and (pointer: fine)").matches;
+  var GAP=18, R=1, REACH=110, PUSH=10, SWEEP=3600, REST=3400, BAND=70, GLOW=.6;
+  var dots=[], W=0, H=0, dpr=1, px=-1e4, py=-1e4, raf=0, seen=true, t0=performance.now();
+  var base=[42,42,45], hot=[161,161,166];
+  var themes={research:[[42,42,45],[161,161,166]],fun:[[48,36,72],[178,140,255]]};
+  window.nodeDots={theme:function(m){var t=themes[m]||themes.research;base=t[0];hot=t[1];if(reduce)frame(performance.now(),true)}};
+  if(document.documentElement.getAttribute("data-mode")==="fun"){base=themes.fun[0];hot=themes.fun[1]}
+  function layout(){
+    var wide=innerWidth>=900, b=side.getBoundingClientRect();
+    W=Math.ceil(b.right); H=wide?innerHeight:Math.ceil(b.height);
+    cv.style.top=wide?"0px":(b.top+scrollY)+"px";
+    dpr=Math.min(devicePixelRatio||1,2);
+    cv.width=W*dpr; cv.height=H*dpr; cv.style.width=W+"px"; cv.style.height=H+"px";
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    dots=[];
+    var ox=(W%GAP)/2+GAP/2, oy=(H%GAP)/2+GAP/2;
+    for(var y=oy;y<H;y+=GAP)for(var x=ox;x<W-GAP/2;x+=GAP)dots.push({x:x,y:y,dx:0,dy:0,t:0});
+    frame(performance.now(),true);
+  }
+  function frame(now,snap){
+    ctx.clearRect(0,0,W,H);
+    // Shimmer band position along the diagonal (x + y), or off the field while resting.
+    var span=W+H+BAND*4, ph=(now-t0)%(SWEEP+REST), band=-1e5;
+    if(!reduce&&ph<SWEEP){var e=ph/SWEEP;e=e<.5?2*e*e:1-Math.pow(-2*e+2,2)/2;band=e*span-BAND*2}
+    for(var i=0;i<dots.length;i++){
+      var d=dots[i], k=0, tx=0, ty=0;
+      if(fine&&!reduce){
+        var vx=d.x-px, vy=d.y-py, dist=Math.sqrt(vx*vx+vy*vy);
+        if(dist<REACH){k=1-dist/REACH;k=k*k;var f=PUSH*k/(dist||1);tx=vx*f;ty=vy*f}
+      }
+      if(snap){d.dx=tx;d.dy=ty;d.t=k}else{d.dx+=(tx-d.dx)*.18;d.dy+=(ty-d.dy)*.18;d.t+=(k-d.t)*.18}
+      var g=(d.x+d.y)-band, sh=GLOW*Math.exp(-(g*g)/(2*BAND*BAND));
+      var c=Math.max(d.t,sh), rr=R+d.t*.8+sh*.4;
+      ctx.fillStyle="rgb("+Math.round(base[0]+(hot[0]-base[0])*c)+","+Math.round(base[1]+(hot[1]-base[1])*c)+","+Math.round(base[2]+(hot[2]-base[2])*c)+")";
+      ctx.beginPath();ctx.arc(d.x+d.dx,d.y+d.dy,rr,0,6.2832);ctx.fill();
+    }
+  }
+  function tick(now){raf=0;if(!seen||document.hidden)return;frame(now,false);raf=requestAnimationFrame(tick)}
+  function start(){if(!raf&&!reduce&&seen&&!document.hidden)raf=requestAnimationFrame(tick)}
+  if(fine)addEventListener("pointermove",function(e){
+    var b=cv.getBoundingClientRect(); px=e.clientX-b.left; py=e.clientY-b.top;
+  },{passive:true});
+  document.addEventListener("pointerleave",function(){px=py=-1e4});
+  addEventListener("blur",function(){px=py=-1e4});
+  document.addEventListener("visibilitychange",start);
+  if("IntersectionObserver" in window)new IntersectionObserver(function(es){seen=es[0].isIntersecting;start()}).observe(cv);
+  var to;addEventListener("resize",function(){clearTimeout(to);to=setTimeout(layout,120)});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layout);
+  layout();start();
 })();
 </script>
 </body>
