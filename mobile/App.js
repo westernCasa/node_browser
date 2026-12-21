@@ -186,7 +186,12 @@ function Browser({ services }) {
   const fullH = useRef({ w: 0, h: 0 }); // the window without the keyboard, per orientation
   if (!keyboardH && (width !== fullH.current.w || winH > fullH.current.h)) fullH.current = { w: width, h: winH };
   const shrunk = Platform.OS === "android" && width === fullH.current.w ? Math.max(0, fullH.current.h - winH) : 0;
-  const keyboardLift = Math.max(0, keyboardH - shrunk);
+  // Android reports the keyboard's height without the navigation bar under
+  // it (React Native: the keyboard's inset less the system bars'), but the bar
+  // sits at the very bottom of the screen, behind that navigation bar (edge to
+  // edge). So it rises by both (Sven, 2026-12-20: on a phone with the three
+  // navigation buttons the address stayed just under the keyboard).
+  const keyboardLift = Math.max(0, keyboardH + (Platform.OS === "android" && keyboardH ? insets.bottom : 0) - shrunk);
   const askKeyboard = () => {
     if (Platform.OS !== "android") return;
     for (const ms of [150, 400, 800]) {
