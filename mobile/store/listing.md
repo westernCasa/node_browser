@@ -6,29 +6,35 @@ Character limits are noted. Check the counts again after editing.
 NODE Research Browser
 
 ## Apple subtitle (30)
-Trails, captures, full text
+Trails for what you read
 
 ## Google short description (80)
-A research browser: trails of what you read, captures, Mosaic and free full text.
+A research browser that keeps a trail of what you read, with notes and exports.
 
 ## Apple keywords (100, comma separated, no spaces)
-research,browser,citation,DOI,paper,study,notes,academic,journal,mosaic,trail,capture,library
+research,browser,citation,DOI,paper,study,notes,academic,journal,mosaic,trail,obsidian,zotero
 
 ## Promotional text (Apple, 170)
-Read, capture and connect sources in one place. NODE keeps a trail of your research that you can arrange, share and pick up on your computer.
+Read, capture and connect sources in one place. NODE keeps a trail of your research, so you can pick it up later or send it to Obsidian, Zotero or Notion.
 
 ## Description (4,000)
 
-NODE is a web browser for research. It keeps a trail of what you read so you can find your way back, see how sources connect, and share what you found.
+NODE is a web browser for research. It keeps a trail of what you read, so you can find your way back, see how sources connect, and pick up where you left off.
+
+START OR PICK UP
+• NODE opens on one question: what are you looking into? Search to start a new trail named after your search, or pick up a trail you already started.
+• Before you stop, leave a short resume note: what you are still checking, what changed your view, what to check next. It shows at the top of the trail when you come back, with a link back to the source.
 
 TRAILS
-• NODE opens on your trail: a timeline of the pages you read, newest first.
+• Each trail has a timeline of the pages you read, newest first.
 • Pages you spend time on become cards on a canvas. Move them, link them (supports, contradicts, answers, raises), group them, and add notes and questions.
-• Start a new trail for each topic and switch between them with a swipe.
+• Notes can be as long as you need, with headings, lists, bold and italics, in a sans, serif or mono font.
+• Break a question into sub-points and tick them off as you go.
 
 CAPTURE
 • Select text on any page and tap Capture. NODE saves the quote, the page, the time and a thumbnail to your trail.
 • If the page has a DOI or PubMed ID, NODE saves that too.
+• Download files straight into a folder in your NODE Library.
 
 FULL TEXT FOR PAPERS
 • On an article with a DOI, tap Full text to find a free, legal copy through Unpaywall and OpenAlex, or open it through your library.
@@ -37,27 +43,31 @@ MOSAIC
 • See up to 4 pages at once. Choose Auto, Stack, Side by side, Grid or Focus.
 • Videos play muted in the background; only the page you're on has sound.
 
-SHARE
-• Send a trail as a small text file. The person you send it to can open it in NODE and replay how you got there.
+EXPORT AND SHARE
+• Export a trail for Obsidian or Logseq, Zotero, Notion, or as a spreadsheet.
+• Or send it as a small NODE trail file. The person you send it to can open it in NODE and replay how you got there.
+• Screenshots and recordings are only included if you tick them.
+
+PRIVATE BY DESIGN
+• No account, no ads, no analytics.
+• Your trails stay on your phone. If you pair NODE on your computer, they sync end-to-end encrypted.
+• The lock button hides your tabs and mutes sound right away. Coming back needs Face ID or your passcode.
 
 ASK AI (OPTIONAL)
 • Ask questions about the page you're reading. Use the built-in demo, your own Grok key, or your own model server.
 • NODE asks before sending any page text to an AI service.
 
-PRIVATE BY DESIGN
-• No account, no ads, no analytics. Your trails stay on your phone.
-
 ## What's new (1.0.0)
 First release.
 
-## Screenshots to take
-Use open-licensed pages: Wikipedia, arXiv, PLOS.
-1. Trail timeline with a few sessions and card previews.
-2. Canvas with groups, labelled links and a note.
-3. Mosaic with 4 tiles (Grid).
-4. Capture: selected text and the "Captured to …" note.
-5. Full text sheet with a free copy found.
-6. Ask AI with a Demo answer and the Report button.
+## Screenshots (1.0, made 2026-12-20)
+The real phone app, run in a browser with demo trails on the fictional "Abyssal Notes" site (docs/media/src/site), so no third-party pages appear. Captions, in order:
+1. Research browser: Start a search or pick up a trail (entry screen)
+2. Resume note: Come back to where you left off (trail timeline)
+3. Canvas: Arrange what you read
+4. Trails: Every page you read joins the trail (a page)
+5. Mosaic: Read four pages at once
+6. Export: Export to Obsidian, Zotero or Notion (share sheet)
 
 Sizes:
 - iPhone 6.9″: 1320×2868
