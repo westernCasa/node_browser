@@ -169,6 +169,7 @@ function Browser({ services }) {
   const insets = useSafeAreaInsets();
   const blurTarget = useRef(null); // what the glass bar blurs on Android
   const [keyboardH, setKeyboardH] = useState(0);
+  const [addrSel, setAddrSel] = useState(undefined); // the address field's selection, set only just after focus
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (e) => setKeyboardH(e.endCoordinates?.height || 0));
     const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setKeyboardH(0));
@@ -1105,6 +1106,7 @@ function Browser({ services }) {
               ref={addressRef}
               style={[ui.input, { textAlign: editing ? "left" : "center", backgroundColor: GLASS.field, borderColor: GLASS.fieldLine, borderRadius: 2, fontFamily: MONO, fontSize: 14 }]}
               value={editing ? address : hostOf(active?.url) || active?.url || ""}
+              selection={addrSel}
               accessibilityLabel="Address"
               onFocus={() => {
                 // Keep the bars (a page scrolling under the keyboard must not
@@ -1114,7 +1116,15 @@ function Browser({ services }) {
                 addressFocus.current = { at: Date.now(), retried: addressFocus.current.retried, leaving: false };
                 setEditing(true);
                 setTyped(false);
-                setAddress(active?.url || "");
+                const full = active?.url || "";
+                setAddress(full);
+                // Select the full address once it is in the field, then hand
+                // the selection back to the system. selectTextOnFocus selected
+                // the short site name that was there before, which iOS then
+                // lost when the text changed, and with it the Copy / Paste
+                // menu (Sven, 2026-12-23: paste did not work in the address).
+                setTimeout(() => setAddrSel({ start: 0, end: full.length }), 30);
+                setTimeout(() => setAddrSel(undefined), 120);
                 askKeyboard();
               }}
               onBlur={() => {
@@ -1130,6 +1140,7 @@ function Browser({ services }) {
                 setEditing(false);
               }}
               onChangeText={(v) => {
+                setAddrSel(undefined);
                 setAddress(v);
                 setTyped(true);
               }}
@@ -1144,7 +1155,6 @@ function Browser({ services }) {
               autoCorrect={false}
               keyboardType="url"
               returnKeyType="go"
-              selectTextOnFocus
             />
               {active?.loading && !editing ? <ActivityIndicator size="small" color={colors.mute} style={{ position: "absolute", right: 12, top: 12 }} /> : null}
               {/* B149: the lock button, inside the address field on the left. */}
