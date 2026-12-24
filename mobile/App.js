@@ -22,12 +22,13 @@ const PageMessages = require("./src/pageMessages");
 const SiteIconStore = require("./src/siteIconStore");
 const { createEngagement } = require("./src/engagement");
 import { autoplayCall, CENTER_ON_TAP, extractCall, MUTE_ALL, PAUSE_FOR_LIMIT, readCall, RESUME, UNMUTE } from "./src/bridge";
-import { colors, ui, GLASS, MONO } from "./src/theme";
+import { colors, ui, GLASS, MONO, TAP } from "./src/theme";
 import TabView from "./src/components/TabView";
 import Button from "./src/components/Button";
 import SuggestionsSheet from "./src/components/SuggestionsSheet";
 import TabsSheet from "./src/components/TabsSheet";
 import AddressSuggestions from "./src/components/AddressSuggestions";
+import PasteRow from "./src/components/PasteRow";
 import AskSheet from "./src/components/AskSheet";
 import TrailHome from "./src/components/TrailHome";
 import FullTextSheet from "./src/components/FullTextSheet";
@@ -1072,8 +1073,24 @@ function Browser({ services }) {
             {/* While typing: suggestions from history and Wikipedia, above the address. */}
             {editing ? (
               <View style={{ marginBottom: 8 }}>
+                {/* Paste (2026-12-24): NODE's own, as the system menu's Paste
+                    did not reach the field on iPhone. */}
+                <PasteRow
+                  onPaste={(t) => {
+                    setAddrSel(undefined);
+                    setAddress(t);
+                    setTyped(true);
+                    if (!addressRef.current?.isFocused?.()) addressRef.current?.focus();
+                  }}
+                  onPasteGo={(t) => {
+                    addressFocus.current.leaving = true;
+                    setEditing(false);
+                    Keyboard.dismiss();
+                    navigate(normalizeUrl(t));
+                  }}
+                />
                 <AddressSuggestions
-                  maxHeight={suggestRoom}
+                  maxHeight={Math.max(88, suggestRoom - TAP)}
                   query={typed ? address : ""}
                   history={services.history}
                   bookmarks={services.bookmarks}
