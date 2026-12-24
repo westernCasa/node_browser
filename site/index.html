@@ -26,266 +26,403 @@
 <meta name="twitter:description" content="Map what you read and send the whole trail to the people you research with. Free and open source.">
 <meta name="twitter:image" content="https://noderesearch.app/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "NODE Research Browser", "alternateName": "NODE", "url": "https://noderesearch.app/", "description": "NODE Research Browser is a free desktop browser for Mac, Windows and Linux that maps what you read and lets you share it with the people you research with.", "applicationCategory": "BrowserApplication", "operatingSystem": "macOS, Windows, Linux", "softwareVersion": "0.13.0", "datePublished": "2026-11-27", "license": "https://opensource.org/licenses/MIT", "downloadUrl": "https://github.com/westernCasa/node_browser/releases/latest", "codeRepository": "https://github.com/westernCasa/node_browser", "image": "https://noderesearch.app/og.png", "screenshot": "https://noderesearch.app/img/canvas-shared.webp", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Isaac Sven Manzanarez", "url": "https://productdesign.digital/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Do Chrome extensions work?", "acceptedAnswer": {"@type": "Answer", "text": "No. NODE is built on Electron, which can't run them. Ads and trackers are blocked with uBlock Origin's default lists, built in."}}, {"@type": "Question", "name": "What does NODE send, and to whom?", "acceptedAnswer": {"@type": "Answer", "text": "No account and nothing about what you read. Once a day NODE sends its version and your operating system, with no id; turn it off in Settings → Help. If you pair devices, your trails go to NODE’s sync server encrypted, so it can’t read them. Searches go to the search sources you turn on, and page text goes to Grok only when you ask it something."}}, {"@type": "Question", "name": "Does the other person need NODE?", "acceptedAnswer": {"@type": "Answer", "text": "To open the trail as a canvas and replay it, yes. The file itself is plain Markdown, so anyone can read it in a text editor."}}, {"@type": "Question", "name": "Can I sign in to Google?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Google pages open in a separate window of a Chromium-based browser on your computer, because Google blocks sign-in inside Electron."}}, {"@type": "Question", "name": "Why does Windows show a warning?", "acceptedAnswer": {"@type": "Answer", "text": "The Windows build is not signed yet. Click More info, then Run anyway. The Mac app is signed by Apple."}}, {"@type": "Question", "name": "What happens to my trails if NODE stops?", "acceptedAnswer": {"@type": "Answer", "text": "They stay on your computer as plain Markdown files, and the code is MIT licensed, so your work stays readable without NODE."}}, {"@type": "Question", "name": "Is it free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. No account, no paid plan."}}]}</script>
+<script>(function(){try{var q=new URLSearchParams(location.search).get("mode");if(location.pathname.replace(/\/$/,"")==="/fun"||q==="fun"||location.hash==="#fun")document.documentElement.setAttribute("data-mode","fun")}catch(e){}})();</script>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
+<script defer src="/_vercel/insights/script.js"></script>
 <style>
 @font-face{font-family:"Barlow";font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/barlow-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow";font-weight:600;font-style:normal;font-display:swap;src:url(/fonts/barlow-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow";font-weight:700;font-style:normal;font-display:swap;src:url(/fonts/barlow-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:"JetBrains Mono";font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2")}
-html,body{margin:0}
-:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-</style>
-<style>
-/* Layout: launch page in two columns. Left: lockup, headline and the one primary action, fixed in place. Right: the launch sections in brand order. NODE brand v1.1, dark only. */
+/* NODE brand v1.1: black surfaces, Barlow and JetBrains Mono, one accent (signal violet).
+   The coloured wallpapers sit behind the demos only, like a desktop wallpaper behind the app. */
 :root{
-  --surface:#000000; --surface-raised:#0e0e0f; --line:#2a2a2d;
-  --ink:#ffffff; --ink-muted:#a1a1a6; --signal:#b18cff;
+  --surface:#000;--raised:#0e0e0f;--raised-2:#151517;--line:#2a2a2d;--line-2:#3a3a3e;
+  --ink:#fff;--muted:#a1a1a6;--dim:#6e6e73;--signal:#b18cff;--live:#3ddc84;
   --sans:"Barlow","Helvetica Neue",Arial,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
-  --space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;--space-5:40px;--space-6:64px;--space-7:96px;
-  --radius-sm:2px;--radius-md:4px;
-  --motion-fast:120ms;--ease-move:cubic-bezier(.4,0,.2,1);
+  --ease:cubic-bezier(.4,0,.2,1);--ease-out:cubic-bezier(.2,.8,.2,1);
+  --wrap:1240px;--gut:clamp(16px,4vw,40px);
   color-scheme:dark;
 }
+html[data-mode="fun"]{--signal:#c9a6ff}
 *{box-sizing:border-box}
-body{background:var(--surface);color:var(--ink);font:400 16px/24px var(--sans);-webkit-font-smoothing:antialiased}
-a{color:var(--ink);text-underline-offset:3px}
-a:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
-p{margin:0;max-width:60ch}
-
-/* Type styles from the guideline */
-.hero{font:700 clamp(40px,4.4vw,64px)/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;margin:0;text-wrap:balance}
-.h1{font:700 40px/44px var(--sans);letter-spacing:.04em;text-transform:uppercase;margin:0;text-wrap:balance}
-.h2{font:600 24px/28px var(--sans);letter-spacing:.06em;text-transform:uppercase;margin:0;text-wrap:balance}
-.eyebrow{display:flex;align-items:center;gap:var(--space-2);font:600 13px/16px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted);margin:0}
+html,body{margin:0}
+body{background:var(--surface);color:var(--ink);font:400 17px/26px var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-underline-offset:3px}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+p{margin:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 var(--gut)}
+.tele{font:400 13px/20px var(--mono);color:var(--muted)}
 .label{font:600 12px/16px var(--sans);letter-spacing:.12em;text-transform:uppercase}
-.tele{font:400 13px/20px var(--mono);color:var(--ink-muted);font-variant-numeric:tabular-nums;text-transform:uppercase}
-.muted{color:var(--ink-muted)}
-.mark{width:16px;height:16px;flex:none;fill:currentColor;color:var(--ink)}
+.muted{color:var(--muted)}
+[data-for="fun"]{display:none}
+html[data-mode="fun"] [data-for="fun"]{display:revert}
+html[data-mode="fun"] [data-for="research"]{display:none}
 
-.page{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);max-width:1440px;margin:0 auto;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-@media (min-width:900px){.page{padding-left:max(64px,env(safe-area-inset-left,0px));padding-right:max(64px,env(safe-area-inset-right,0px))}}
+/* Nav */
+.nav{position:sticky;top:0;z-index:20;background:rgba(0,0,0,.72);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid transparent;transition:border-color .2s}
+.nav.stuck{border-bottom-color:var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:24px;height:60px}
+.nav .home{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.lockup{height:16px;width:auto;display:block}
+.nav ul{display:flex;align-items:center;gap:22px;list-style:none;margin:0 0 0 auto;padding:0}
+.nav ul a{text-decoration:none;color:var(--muted)}
+.nav ul a:hover{color:var(--ink)}
+@media (max-width:720px){.nav ul li.opt{display:none}.nav ul{gap:16px}}
 
-/* Left column */
-.side{position:sticky;top:env(safe-area-inset-top,0px);align-self:start;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:clamp(12px,2.4vh,32px);
-  padding-block:clamp(24px,4.4vh,56px);padding-right:var(--space-6);border-right:1px solid var(--line);overflow-y:auto}
-.lockup{display:block;width:160px;height:auto;color:var(--ink)}
-.brand-h1{margin:0;display:flex;flex-direction:column;gap:var(--space-2)}
-.brand-h1 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.brand-h1 .sub-name{font:600 13px/16px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted)}
-.intro{display:flex;flex-direction:column;gap:clamp(8px,1.6vh,16px)}
-.sub{font-size:18px;line-height:26px;max-width:34ch}
-.actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.btn{display:inline-flex;align-items:center;height:44px;padding:0 var(--space-4);border-radius:var(--radius-sm);border:1px solid var(--ink);
-  text-decoration:none;font:600 12px/16px var(--sans);letter-spacing:.12em;text-transform:uppercase;
-  transition:background-color var(--motion-fast) var(--ease-move),color var(--motion-fast) var(--ease-move)}
-.btn.primary{background:var(--ink);color:var(--surface)}
-.btn.secondary{background:transparent;color:var(--ink)}
-.btn.secondary:hover{background:var(--ink);color:var(--surface)}
-nav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4)}
-nav a{text-decoration:none;color:var(--ink-muted);transition:color var(--motion-fast) var(--ease-move)}
-nav a:hover{color:var(--ink)}
-.side footer{margin-top:auto;display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-2)}
-.side footer a{color:var(--ink-muted)}
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:4px;font:600 13px/16px var(--sans);letter-spacing:.12em;text-transform:uppercase;text-decoration:none;border:1px solid var(--line-2);color:var(--ink);background:transparent;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--ink);color:#000;border-color:var(--ink)}
+.btn.primary:hover{background:#e6e6e6}
+.btn.sm{height:34px;padding:0 14px;font-size:12px}
 
-/* Right column */
-main{min-width:0;padding-block:var(--space-6);padding-left:var(--space-6)}
-section{padding-block:var(--space-6);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:var(--space-4)}
-.shot{margin:0;display:flex;flex-direction:column;gap:var(--space-2)}
-.shot img{display:block;width:100%;max-width:100%;height:auto;background:var(--surface)}
-.first{padding-top:0;border-top:0}
+/* Hero */
+.cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:32px}
+.platforms{margin-top:16px}
+.platforms .soon{color:var(--signal)}
 
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4)}
-.stat{border-top:1px solid var(--line);padding-top:var(--space-3);display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
-.stat b{font:400 48px/52px var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}
-.stat span{color:var(--ink-muted)}
+/* Stages: a coloured wallpaper with a live demo on it */
+.stage{position:relative;border-radius:18px;overflow:hidden;isolation:isolate;padding:clamp(14px,3.2vw,44px)}
+.stage::after{content:"";position:absolute;inset:0;z-index:-1;opacity:.22;mix-blend-mode:overlay;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.wp{position:absolute;inset:-20%;z-index:-2;filter:saturate(1.15)}
+.wp-violet{background:radial-gradient(60% 70% at 18% 20%,#8f6bff 0,transparent 60%),radial-gradient(55% 60% at 85% 30%,#ff7ab8 0,transparent 62%),radial-gradient(70% 70% at 60% 95%,#2b4bff 0,transparent 60%),#2a1a6e}
+.wp-teal{background:radial-gradient(60% 70% at 15% 80%,#19c3b1 0,transparent 60%),radial-gradient(60% 60% at 85% 20%,#3d8bff 0,transparent 60%),radial-gradient(50% 50% at 55% 50%,#0f5f73 0,transparent 70%),#082c3d}
+.wp-sunset{background:radial-gradient(55% 65% at 20% 25%,#ff5a8a 0,transparent 60%),radial-gradient(60% 60% at 85% 70%,#ffa63d 0,transparent 60%),radial-gradient(60% 60% at 55% 105%,#7a2bd6 0,transparent 65%),#5a1446}
+.wp-forest{background:radial-gradient(60% 70% at 80% 20%,#b6ff6a 0,transparent 55%),radial-gradient(60% 70% at 15% 85%,#16a37a 0,transparent 60%),radial-gradient(60% 60% at 50% 50%,#0d5a49 0,transparent 70%),#06261f}
+.wp-sky{background:radial-gradient(60% 70% at 20% 15%,#8fd3ff 0,transparent 60%),radial-gradient(55% 60% at 85% 85%,#ffb38a 0,transparent 60%),radial-gradient(60% 60% at 60% 40%,#4a6cff 0,transparent 70%),#1b2a6b}
+.wp-dusk{background:radial-gradient(60% 70% at 80% 15%,#c48bff 0,transparent 60%),radial-gradient(60% 70% at 15% 75%,#ff6f61 0,transparent 55%),radial-gradient(60% 60% at 60% 100%,#2f1fb5 0,transparent 65%),#1d0f3f}
+@media (prefers-reduced-motion:no-preference){.wp{animation:wpdrift 26s ease-in-out infinite alternate}}
+@keyframes wpdrift{to{transform:translate3d(4%,-3%,0) scale(1.06) rotate(2deg)}}
+.fit{position:relative;width:100%}
+.fit>.scene{position:absolute;left:0;top:0;transform-origin:0 0}
 
-.feature{display:flex;flex-direction:column;gap:var(--space-3)}
-.feature + .feature{margin-top:var(--space-5)}
+/* Section rhythm */
+.block{padding:clamp(72px,11vw,150px) 0 0}
+.head{max-width:720px;margin:0 0 clamp(24px,3.4vw,40px)}
+.head.c{margin-left:auto;margin-right:auto;text-align:center}
+.head h2{margin:0;font:700 clamp(32px,4.6vw,60px)/1 var(--sans);letter-spacing:.03em;text-transform:uppercase;text-wrap:balance}
+.head p{margin-top:16px;font-size:clamp(17px,1.7vw,20px);line-height:1.5;color:var(--muted);max-width:46ch}
+.head.c p{margin-left:auto;margin-right:auto}
+.kicker{display:inline-flex;gap:8px;align-items:center;margin-bottom:14px;color:var(--signal)}
+.mark{width:14px;height:14px;fill:currentColor;flex:none}
+.cap{margin-top:14px;text-align:center}
 
-.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.list li{display:grid;grid-template-columns:16px minmax(0,180px) minmax(0,1fr);gap:var(--space-3);align-items:baseline;padding-block:var(--space-3);border-top:1px solid var(--line)}
-.steps li .tele{transform:none;color:var(--ink-muted)}
-.steps li{grid-template-columns:24px minmax(0,180px) minmax(0,1fr)}
-@media (max-width:560px){.steps li{grid-template-columns:24px minmax(0,1fr)}}
-.list li .mark{width:12px;height:12px;transform:translateY(1px)}
+/* ======== NODE UI mockup (design pixels; the scene is scaled to fit) ======== */
+.win{position:absolute;background:#000;border:1px solid #3a3a3e;border-radius:12px;overflow:hidden;box-shadow:0 40px 80px -20px rgba(0,0,0,.55),0 10px 30px rgba(0,0,0,.35);color:#fff;font-family:var(--sans)}
+.win .bar{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#0b0b0c;border-bottom:1px solid #222}
+.win .bar i{width:11px;height:11px;border-radius:50%;background:#3a3a3e}
+.win .bar i:nth-child(1){background:#ff5f57}.win .bar i:nth-child(2){background:#febc2e}.win .bar i:nth-child(3){background:#28c840}
+.win .body{position:absolute;top:30px;left:0;right:0;bottom:0;display:flex}
+.nside{width:236px;flex:none;border-right:1px solid #222;display:flex;flex-direction:column;padding:12px 10px;gap:10px;background:#000}
+.sw{display:flex;align-items:center;gap:8px;padding:2px 4px}
+.sw .mono{width:26px;height:26px;border:1px solid #3a3a3e;border-radius:3px;display:grid;place-items:center;font:600 10px var(--sans);letter-spacing:.06em}
+.sw .k{font:600 9px/11px var(--sans);letter-spacing:.14em;color:#a1a1a6}
+.sw .n{font:700 13px/16px var(--sans);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.addr{height:30px;border:1px solid #2a2a2d;border-radius:3px;display:flex;align-items:center;padding:0 10px;font:400 11px var(--mono);color:#6e6e73;white-space:nowrap;overflow:hidden}
+.sh{display:flex;justify-content:space-between;font:600 9px/12px var(--sans);letter-spacing:.14em;color:#a1a1a6;padding:4px 4px 0}
+.tab{height:28px;border:1px solid transparent;border-radius:3px;display:flex;align-items:center;gap:8px;padding:0 8px;font:400 12px var(--sans);color:#d6d6da;white-space:nowrap;overflow:hidden}
+.tab.cur{border-color:#fff;color:#fff}
+.tab .dot{width:6px;height:6px;border-radius:50%;background:#3a3a3e;flex:none}
+.tab .dot.live{background:var(--live)}
+.tl{flex:1;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+.row{display:flex;gap:8px;align-items:baseline;font:400 11.5px/22px var(--sans);color:#d6d6da;white-space:nowrap;overflow:hidden;transition:opacity .32s var(--ease),transform .32s var(--ease),max-height .32s var(--ease);max-height:24px}
+.row .t{font:400 10px var(--mono);color:#6e6e73;flex:none}
+.row .s{font:400 10px var(--mono);color:#6e6e73;margin-left:auto;flex:none}
+.row.day{font:400 9.5px var(--mono);color:#6e6e73;letter-spacing:.08em}
+.row.new{opacity:0;transform:translateY(-6px);max-height:0}
+.row.ph .s{color:var(--signal)}
+.tools{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;border-top:1px solid #222;padding-top:10px}
+.tools span{height:26px;border:1px solid #2a2a2d;border-radius:3px;display:grid;place-items:center;color:#d6d6da}
+.tools span.on{border-color:#fff}
+.tools svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6}
+.main{position:relative;flex:1;overflow:hidden;background:#000}
+.grid{position:absolute;inset:0;background-image:radial-gradient(#1f1f22 1px,transparent 1.2px);background-size:18px 18px}
+.top{position:absolute;left:0;right:0;top:14px;display:flex;justify-content:center;gap:8px;z-index:3}
+.search{width:360px;height:32px;border:1px solid #2a2a2d;background:#0a0a0b;border-radius:3px;display:flex;align-items:center;padding:0 12px;font:400 12px var(--sans);color:#6e6e73;white-space:nowrap;overflow:hidden}
+.search.typing{color:#fff;border-color:#3a3a3e}
+.search .caret{width:1px;height:14px;background:#fff;margin-left:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.tbtns{position:absolute;right:14px;top:14px;display:flex;gap:6px;z-index:3}
+.tbtn{height:32px;padding:0 12px;border:1px solid #2a2a2d;border-radius:3px;display:grid;place-items:center;font:600 10px var(--sans);letter-spacing:.14em;background:#0a0a0b;transition:border-color .2s,color .2s}
+.tbtn.hot{border-color:var(--signal);color:var(--signal)}
+.grp{position:absolute;border:1px solid #232326;border-radius:3px;transition:opacity .32s var(--ease)}
+.grp .gl{position:absolute;left:0;top:-18px;font:600 9px var(--sans);letter-spacing:.16em;color:#d6d6da;white-space:nowrap}
+.card{position:absolute;width:168px;min-height:96px;background:#0e0e0f;border:1px solid #2a2a2d;border-radius:3px;padding:9px 10px;transition:opacity .32s var(--ease),transform .32s var(--ease-out),border-color .3s,left .32s var(--ease),top .32s var(--ease);z-index:2}
+.card.q{background:#000;border-color:#fff}
+.card .k{font:400 8.5px/12px var(--mono);letter-spacing:.06em;color:#8a8a8f;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .h{font:600 11.5px/15px var(--sans);margin-top:4px}
+.card .b{font:400 10px/14px var(--sans);color:#a1a1a6;margin-top:4px}
+.card .b.it{font-style:italic;color:#d6d6da}
+.card .tags{font:400 8.5px var(--mono);color:#6e6e73;margin-top:8px}
+.card .pic{height:44px;margin:6px 0 0;border-radius:2px;background:linear-gradient(135deg,#2a2a2d,#141416)}
+.card.hide{opacity:0;transform:scale(.92)}
+.card.sel{border-color:var(--signal);box-shadow:0 0 0 1px var(--signal)}
+.card .from{display:inline-block;margin-top:6px;font:400 8.5px var(--mono);color:var(--signal)}
+svg.lines{position:absolute;inset:0;width:100%;height:100%;z-index:1;overflow:visible;pointer-events:none}
+svg.lines path{fill:none;stroke:#8a8a8f;stroke-width:1.2}
+svg.lines path.drawn{stroke:#fff;stroke-width:1.6}
+svg.lines path.dot{stroke-dasharray:2 3}
+svg.lines path.sig{stroke:var(--signal)}
+.ll{position:absolute;z-index:2;font:400 8.5px var(--sans);background:#000;border:1px solid #3a3a3e;border-radius:2px;padding:2px 5px;color:#d6d6da;transition:opacity .3s;white-space:nowrap}
+.key{position:absolute;left:14px;bottom:14px;border:1px solid #2a2a2d;background:#000;border-radius:3px;padding:8px 10px;display:grid;gap:4px;font:400 9.5px var(--sans);color:#a1a1a6;z-index:3}
+.key div{display:flex;align-items:center;gap:8px}
+.key i{display:inline-block;width:18px;border-top:1px solid #8a8a8f}
+.key i.d{border-top:1px dotted #8a8a8f}.key i.w{border-top:2px solid #fff}
+.mini{position:absolute;right:14px;bottom:14px;width:120px;height:72px;border:1px solid #2a2a2d;background:#000;border-radius:3px;z-index:3;padding:6px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.mini i{background:#1c1c1f;border-radius:1px}
+.toast{position:absolute;left:50%;bottom:20px;transform:translate(-50%,12px);opacity:0;background:#0e0e0f;border:1px solid #3a3a3e;border-radius:4px;padding:9px 14px;font:400 11px var(--sans);color:#fff;white-space:nowrap;z-index:6;transition:opacity .25s var(--ease),transform .32s var(--ease-out)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast b{font-weight:600;color:var(--signal)}
+.fade{transition:opacity .32s var(--ease)}
+.off{opacity:0!important}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.6);z-index:4;transition:opacity .25s}
 
-.rows{display:grid;grid-template-columns:max-content minmax(0,1fr);margin:0}
-.rows dt,.rows dd{padding-block:var(--space-3);border-top:1px solid var(--line);margin:0}
-.rows dt{color:var(--ink-muted);padding-right:var(--space-5)}
-.audience{color:var(--ink)}
-.proof{margin:0}
-.faq dt{max-width:24ch}
-.dl-meta{display:flex;flex-direction:column;gap:var(--space-1);margin-top:calc(-0.5 * clamp(12px,2.4vh,32px))}
-.dl-meta a{color:var(--ink-muted)}
-.downloads{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.dl-row{display:flex;align-items:center;gap:var(--space-3);padding-block:var(--space-3);border-top:1px solid var(--line)}
-.dl-row:last-child{border-bottom:1px solid var(--line)}
-.dl-name{display:flex;flex-direction:column;gap:var(--space-1);min-width:0;flex:1}
-.dl-name .tele{text-transform:none;overflow-wrap:anywhere}
-.tag{font:600 12px/16px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted);border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-1) var(--space-2);white-space:nowrap}
-.btn.sm{height:32px;padding:0 var(--space-3);flex:none}
-code{font:400 13px/20px var(--mono)}
-.rows dd.mono{font:400 13px/24px var(--mono);font-variant-numeric:tabular-nums}
+/* Page view */
+.page{position:absolute;background:#f4f2ee;color:#1a1a1a;border-radius:2px;overflow:hidden;transition:left .32s var(--ease),top .32s var(--ease),width .32s var(--ease),height .32s var(--ease),opacity .32s var(--ease),border-color .3s;border:1px solid transparent;z-index:2}
+.page .site{font:600 9px var(--sans);letter-spacing:.14em;color:#8a6a3a;text-transform:uppercase}
+.page .pt{font:700 20px/1.1 Georgia,serif;margin-top:6px}
+.page .ln{height:6px;border-radius:3px;background:#d9d5cc;margin-top:8px}
+.page .im{border-radius:2px;margin-top:10px;background:linear-gradient(135deg,#c9b48d,#8d6e45)}
+.page .in{padding:8% 10%}
+.page.dark{background:#101418;color:#e9eef2}.page.dark .ln{background:#2a3138}.page.dark .site{color:#5fb3ff}.page.dark .im{background:linear-gradient(135deg,#0b3d63,#18a0c9)}
+.page.vid{background:#000}
+.page.vid .v{position:absolute;inset:0;background:linear-gradient(120deg,var(--c1),var(--c2));background-size:200% 200%;animation:vid 6s ease-in-out infinite alternate}
+@keyframes vid{to{background-position:100% 100%}}
+.page.sel{border-color:var(--signal)}
+.page .cap{position:absolute;left:8px;bottom:6px;font:400 9px var(--mono);color:rgba(255,255,255,.8);text-align:left;margin:0}
+.ladder{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;border:1px solid #2a2a2d;border-radius:3px;overflow:hidden;z-index:5;background:#000}
+.ladder span{padding:7px 12px;font:600 9.5px var(--sans);letter-spacing:.14em;color:#6e6e73;transition:color .2s,background .2s}
+.ladder span.on{color:#000;background:#fff}
+.plabel{position:absolute;font:600 9px var(--sans);letter-spacing:.14em;color:#d6d6da;z-index:3;transition:opacity .25s}
 
-@media (min-width:900px){
-  .side .hero{font-size:clamp(32px,min(4.4vw,6.6vh),64px)}
-  .side .sub{font-size:clamp(15px,2.2vh,18px);line-height:1.45}
-  .side .lockup{width:clamp(120px,17vh,160px)}
-}
-@media (min-width:900px) and (max-width:1199px){
-  .page{padding-left:max(40px,env(safe-area-inset-left,0px));padding-right:max(40px,env(safe-area-inset-right,0px))}
-  .side{padding-right:var(--space-5)}
-  main{padding-left:var(--space-5)}
-  .side .btn{padding:0 var(--space-3)}
-  .side .hero{font-size:clamp(30px,min(3.9vw,6.2vh),56px)}
-}
-@media (min-width:900px) and (max-height:760px){
-  .side .btn{height:40px}
-  .side .eyebrow.audience{display:none}
-}
-@media (max-width:899px){
-  .page{grid-template-columns:minmax(0,1fr)}
-  .side{position:static;height:auto;overflow:visible;padding-right:0;border-right:0;padding-block:var(--space-5)}
-  main{padding-left:0;padding-block:0 var(--space-5)}
-  .first{padding-top:var(--space-5);border-top:1px solid var(--line)}
-}
-@media (max-width:560px){
-  .stats{grid-template-columns:minmax(0,1fr)}
-  .list li{grid-template-columns:16px minmax(0,1fr)}
-  .list li p{grid-column:2}
-  .rows{grid-template-columns:minmax(0,1fr)}
-  .rows dd{border-top:0;padding-top:0}
-  .dl-row{flex-wrap:wrap}
-  .dl-name{flex-basis:100%}
-  .h1{font-size:32px;line-height:36px}
-}
-@media (prefers-reduced-motion:reduce){.btn,nav a{transition-duration:var(--motion-fast)}}
-/* Dot field behind the left column */
+/* Mosaic */
+.mos{position:absolute;inset:12px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:8px}
+.tile{position:relative;border:1px solid #2a2a2d;border-radius:3px;overflow:hidden;transition:border-color .2s}
+.tile.on{border-color:#fff}
+.tile .v{position:absolute;inset:0;background:radial-gradient(60% 70% at var(--x,30%) var(--y,40%),var(--c1),transparent 70%),linear-gradient(160deg,var(--c2),#000);animation:drift var(--len,9s) ease-in-out infinite alternate}
+@keyframes drift{from{transform:scale(1)}to{transform:scale(1.16) translate(-4%,3%)}}
+.tile .tt{position:absolute;left:10px;right:10px;top:8px;display:flex;justify-content:space-between;font:400 10px var(--mono);color:#e8e6ef;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.tile .pb{position:absolute;left:10px;right:10px;bottom:12px;height:2px;background:rgba(255,255,255,.22)}
+.tile .pb i{position:absolute;left:0;top:0;bottom:0;background:#fff;animation:play var(--dur,20s) linear infinite;animation-delay:var(--d,0s)}
+@keyframes play{from{width:0}to{width:100%}}
+.tile .loop{position:absolute;bottom:8px;height:10px;border:1px solid var(--signal);background:rgba(177,140,255,.18);border-radius:2px;left:38%;width:22%;opacity:0;transition:opacity .3s}
+.tile.looping .loop{opacity:1}
+.tile.looping .pb i{animation:loopmv 3.2s linear infinite;left:38%;width:2px!important}
+@keyframes loopmv{from{left:38%}to{left:60%}}
+.eq{display:inline-flex;gap:2px;align-items:flex-end;height:10px;visibility:hidden}
+.tile.on .eq{visibility:visible}
+.eq b{width:2px;background:var(--live);animation:eq .8s ease-in-out infinite alternate}
+.eq b:nth-child(2){animation-delay:-.25s}.eq b:nth-child(3){animation-delay:-.5s}
+@keyframes eq{from{height:2px}to{height:10px}}
+.chip{position:absolute;font:400 10px var(--mono);background:#000;border:1px solid var(--signal);color:var(--signal);border-radius:2px;padding:3px 7px;z-index:4;transition:opacity .3s}
+
+/* CommandBar */
+.cmd{position:absolute;left:50%;top:70px;width:520px;transform:translateX(-50%) translateY(-6px);background:#0b0b0c;border:1px solid #3a3a3e;border-radius:4px;z-index:5;opacity:0;transition:opacity .2s,transform .2s var(--ease-out);box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.cmd.on{opacity:1;transform:translateX(-50%)}
+.cmd .in{height:46px;display:flex;align-items:center;padding:0 14px;font:400 15px var(--sans);border-bottom:1px solid #2a2a2d}
+.cmd .grp2{padding:6px}
+.cmd .gh{font:600 9px var(--sans);letter-spacing:.14em;color:#a1a1a6;padding:8px 8px 4px}
+.cmd .it{position:relative;display:flex;gap:10px;align-items:baseline;padding:8px;font:400 12.5px var(--sans);color:#d6d6da;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s}
+.cmd .it.on{opacity:1;transform:none}
+.cmd .it .w{font:400 10px var(--mono);color:#6e6e73;margin-left:auto;white-space:nowrap}
+.cmd .it mark{background:none;color:var(--signal)}
+.cmd .selb{position:absolute;left:6px;right:6px;height:34px;border:1px solid #fff;border-radius:3px;transition:top .12s var(--ease),opacity .2s;opacity:0;pointer-events:none}
+
+/* Share sheet */
+.sheet{position:absolute;right:24px;top:58px;width:330px;background:#0b0b0c;border:1px solid #3a3a3e;border-radius:4px;padding:16px;z-index:5;display:grid;gap:12px;opacity:0;transform:translateY(-6px);transition:opacity .2s,transform .25s var(--ease-out);box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.sheet.on{opacity:1;transform:none}
+.sheet .tt{font:600 10px var(--sans);letter-spacing:.14em}
+.sheet .fl{font:600 8.5px var(--sans);letter-spacing:.14em;color:#a1a1a6;margin-bottom:5px}
+.sheet .ta{min-height:54px;border:1px solid #2a2a2d;border-radius:3px;padding:8px;font:400 12px/17px var(--sans)}
+.sheet .sel2{height:30px;border:1px solid #2a2a2d;border-radius:3px;padding:0 8px;display:flex;align-items:center;font:400 12px var(--sans)}
+.sheet .ck{display:flex;gap:8px;align-items:center;font:400 11.5px var(--sans);color:#d6d6da}
+.sheet .ck i{width:12px;height:12px;border:1px solid #6e6e73;border-radius:2px;display:inline-grid;place-items:center}
+.sheet .ck i.y::after{content:"";width:6px;height:6px;background:#fff}
+.sheet .go{justify-self:end;height:32px;padding:0 14px;background:#fff;color:#000;border-radius:3px;display:grid;place-items:center;font:600 10px var(--sans);letter-spacing:.14em;transition:transform .12s}
+.sheet .go.press{transform:scale(.95)}
+.file{position:absolute;z-index:7;display:flex;align-items:center;gap:10px;background:#0e0e0f;border:1px solid var(--signal);border-radius:4px;padding:10px 14px;font:400 12px var(--mono);color:#fff;white-space:nowrap;opacity:0;transition:left 1.1s var(--ease),top 1.1s var(--ease),opacity .3s}
+.file svg{width:16px;height:16px;stroke:var(--signal);fill:none;stroke-width:1.6}
+.ro{border:1px solid #2a2a2d;border-radius:3px;padding:10px;display:grid;gap:6px}
+.ro .a{font:600 9px var(--sans);letter-spacing:.14em}.ro .a span{font:400 10px var(--mono);color:#a1a1a6;letter-spacing:0;margin-left:6px}
+.ro .m{font:400 11.5px/16px var(--sans)}
+.rcap{position:absolute;left:14px;right:150px;bottom:14px;border:1px solid #2a2a2d;background:#000;border-radius:3px;padding:10px 12px;z-index:4}
+.rcap .s{font:400 9.5px var(--mono);color:var(--signal);letter-spacing:.06em}
+.rcap .c{font:400 12px/17px var(--sans);margin-top:4px;min-height:17px}
+
+/* Phone */
+.phone{position:absolute;background:#000;border-radius:44px;border:9px solid #1b1b1d;box-shadow:0 0 0 1px #3a3a3e,0 40px 80px -20px rgba(0,0,0,.6);overflow:hidden;color:#fff}
+.phone .notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:92px;height:26px;border-radius:14px;background:#000;z-index:9}
+.phone .stat{position:absolute;top:12px;left:24px;right:24px;display:flex;justify-content:space-between;font:600 12px var(--sans);z-index:8}
+.phone .scr{position:absolute;inset:0}
+.phone .pg{position:absolute;left:0;right:0;top:44px;bottom:0;background:#f4f2ee;color:#1a1a1a;padding:20px 18px}
+.phone .pg .site{font:600 9px var(--sans);letter-spacing:.14em;color:#8a6a3a}
+.phone .pg .pt{font:700 21px/1.15 Georgia,serif;margin-top:8px}
+.phone .pg .ln{height:7px;border-radius:3px;background:#d9d5cc;margin-top:9px}
+.phone .pg .q{margin-top:14px;padding:8px 10px;border-left:3px solid #8a6a3a;font:italic 13px/1.35 Georgia,serif;transition:background .3s}
+.phone .pg .q.hl{background:rgba(177,140,255,.28)}
+.phone .glass{position:absolute;left:12px;right:12px;bottom:18px;height:54px;border-radius:27px;background:rgba(20,20,22,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;gap:8px;padding:0 8px 0 16px;z-index:7}
+.phone .glass .u{flex:1;font:400 11px var(--mono);color:#a1a1a6;white-space:nowrap;overflow:hidden}
+.phone .glass .b{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.18);display:grid;place-items:center;transition:background .15s,transform .15s}
+.phone .glass .b.press{background:rgba(255,255,255,.2);transform:scale(.92)}
+.phone .glass svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:1.6}
+.phone .flash{position:absolute;inset:0;border:4px solid var(--signal);border-radius:34px;opacity:0;z-index:8;pointer-events:none}
+.phone .flash.go{animation:flash .5s ease-out}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
+.phone .ptoast{position:absolute;left:16px;right:16px;bottom:84px;background:#0e0e0f;border:1px solid #3a3a3e;border-radius:14px;padding:10px 12px;font:400 12px/16px var(--sans);display:flex;gap:10px;align-items:center;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .3s var(--ease-out);z-index:8}
+.phone .ptoast.on{opacity:1;transform:none}
+.phone .ptoast .th{width:34px;height:44px;border-radius:4px;background:linear-gradient(#f4f2ee,#d9d5cc);flex:none}
+.phone .ptoast b{color:var(--signal);font-weight:600}
+.phone .dk{position:absolute;left:0;right:0;top:44px;bottom:0;background:#000;padding:14px}
+.phone .dk .hd{display:flex;justify-content:space-between;align-items:center}
+.phone .dk .hd .n{font:700 14px var(--sans);letter-spacing:.06em;text-transform:uppercase}
+.phone .dk .hd .k{font:600 9px var(--sans);letter-spacing:.14em;color:#a1a1a6}
+.phone .ptile{position:relative;height:150px;margin-top:10px;border:1px solid #2a2a2d;border-radius:6px;overflow:hidden}
+.phone .ptile.on{border-color:#fff}
+.phone .pcard{margin-top:10px;border:1px solid #2a2a2d;border-radius:6px;padding:10px;background:#0e0e0f;transition:opacity .3s,transform .3s var(--ease-out)}
+.phone .pcard .k{font:400 9px var(--mono);color:#8a8a8f;text-transform:uppercase}
+.phone .pcard .h{font:600 13px/17px var(--sans);margin-top:4px}
+.phone .sync{display:flex;align-items:center;gap:6px;font:400 10px var(--mono);color:#a1a1a6;margin-top:12px}
+.phone .sync i{width:6px;height:6px;border-radius:50%;background:var(--live)}
+
+/* Features grid */
+.feats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.feat{background:var(--surface);padding:24px 22px 26px;min-height:150px}
+.feat .label{display:block;margin-bottom:10px}
+.feat p{color:var(--muted);font-size:15px;line-height:22px}
+@media (max-width:980px){.feats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.feats{grid-template-columns:minmax(0,1fr)}.feat{min-height:0}}
+
+/* Privacy, FAQ, downloads */
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,72px);align-items:start}
+@media (max-width:1280px){.split{grid-template-columns:minmax(0,1fr)}}
+.rows{margin:0;border-top:1px solid var(--line)}
+.rows>div{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.rows dt{margin:0}.rows dd{margin:0;color:var(--muted);font-size:15px;line-height:22px}
+@media (max-width:560px){.rows>div{grid-template-columns:minmax(0,1fr);gap:6px}}
+details{border-bottom:1px solid var(--line)}
+details:first-of-type{border-top:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:16px;padding:18px 0;font:600 15px/22px var(--sans)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:400 20px/22px var(--mono);color:var(--muted);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding:0 0 20px;color:var(--muted);font-size:15px;line-height:23px;max-width:62ch}
+.downloads{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.dl-row{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.dl-name{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.dl-name .tele{overflow-wrap:anywhere}
+.tag{font:600 10px/14px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--signal);border:1px solid var(--signal);border-radius:2px;padding:2px 6px}
+.store{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.store span{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:1px dashed var(--line-2);border-radius:4px;font:600 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.store span em{font-style:normal;color:var(--signal);font:400 11px var(--mono);letter-spacing:0;text-transform:none}
+.final{padding:clamp(90px,13vw,170px) 0 clamp(60px,8vw,100px);text-align:center}
+.final h2{margin:0;font:700 clamp(36px,6vw,80px)/1 var(--sans);letter-spacing:.03em;text-transform:uppercase}
+footer.site{border-top:1px solid var(--line);padding:28px 0 calc(28px + env(safe-area-inset-bottom,0px))}
+footer.site .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+footer.site ul{display:flex;flex-wrap:wrap;gap:8px 20px;list-style:none;margin:0;padding:0}
+footer.site a{text-decoration:none;color:var(--muted)}
+footer.site a:hover{color:var(--ink)}
+code{font:400 13px var(--mono)}
+
+/* Fun mode: Mosaic and Loop first, warmer wallpaper */
+.sections{display:flex;flex-direction:column}
+html[data-mode="fun"] #mosaic{order:-2}
+html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 25%,#ff5a8a 0,transparent 60%),radial-gradient(60% 60% at 85% 70%,#ffa63d 0,transparent 60%),radial-gradient(60% 60% at 55% 105%,#7a2bd6 0,transparent 65%),#5a1446}
+
+/* Two columns: the left column stays in place (lockup, headline, download, sections); the right column scrolls. */
+.layout{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);max-width:1680px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+@media (min-width:900px){.layout{padding-left:max(56px,env(safe-area-inset-left,0px));padding-right:max(40px,env(safe-area-inset-right,0px))}}
+.side{position:sticky;top:0;align-self:start;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:clamp(12px,2.4vh,30px);padding-block:clamp(24px,4.4vh,56px);padding-right:clamp(24px,3vw,48px);border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:none}
+.side::-webkit-scrollbar{display:none}
+.brand-h1{margin:0;display:flex;flex-direction:column;gap:8px}
+.brand-h1 .lockup{width:clamp(120px,17vh,160px);height:auto}
+.brand-h1 .sub-name{font:600 13px/16px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.intro{display:flex;flex-direction:column;gap:clamp(10px,1.8vh,18px)}
+.side .hero{margin:0;font:700 clamp(34px,min(3.9vw,6.6vh),64px)/.98 var(--sans);letter-spacing:.02em;text-transform:uppercase;text-wrap:balance}
+.side .hero .soft{display:block;color:var(--muted)}
+.side .lede{font-size:clamp(16px,2.2vh,19px);line-height:1.45;color:var(--muted);max-width:30ch}
+.side .cta{justify-content:flex-start;margin:0}
+.dl-meta{display:flex;flex-direction:column;gap:2px;margin-top:-6px}
+.dl-meta a{color:var(--muted)}
+.dl-meta .soon{color:var(--signal)}
+.dl-meta a.soon{color:var(--signal)}
+.store a.app{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ink);border-radius:4px;background:var(--ink);color:#000;font:600 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;text-decoration:none}
+.store a.app:hover{background:#e6e6e6}
+.store a.app svg{width:14px;height:14px;fill:currentColor}
+.side nav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px}
+.side nav a{text-decoration:none;color:var(--muted);transition:color .12s}
+.side nav a:hover{color:var(--ink)}
+.side footer{margin-top:auto;display:flex;flex-wrap:wrap;gap:4px 8px}
+.side footer a{color:var(--muted)}
+main{min-width:0;padding:clamp(24px,4.4vh,56px) 0 0 clamp(24px,3vw,48px)}
+main .wrap{max-width:none;padding:0}
+main .block{padding-top:clamp(64px,9vw,120px)}
+main .head h2{font-size:clamp(30px,3.4vw,52px)}
+main .final{text-align:left;padding:clamp(80px,10vw,140px) 0 clamp(48px,6vw,80px)}
+main .final .cta{justify-content:flex-start}
+main footer.site .wrap{padding:0}
 #dots{position:fixed;left:0;top:0;z-index:0;pointer-events:none}
-.page{position:relative;z-index:1}
-@media (max-width:899px){#dots{position:absolute}}
-/* Modes: Research (default) and Fun. Fun makes purple the main colour. */
-.mode-row{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-3);flex-wrap:wrap}
-.mode{display:inline-flex;align-self:flex-start;border:1px solid var(--line);border-radius:var(--radius-sm);padding:2px;gap:2px}
-.mode button{appearance:none;background:transparent;border:0;border-radius:var(--radius-sm);height:28px;padding:0 var(--space-3);cursor:pointer;
-  font:600 11px/16px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-muted);transition:background-color var(--motion-fast) var(--ease-move),color var(--motion-fast) var(--ease-move)}
-.mode button:hover{color:var(--ink)}
-.mode button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
-.mode button:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
-[data-for="fun"]{display:none !important}
-html[data-mode="fun"] [data-for="research"]{display:none !important}
-html[data-mode="fun"] [data-for="fun"]{display:revert !important}
-html[data-mode="fun"] .intro[data-for="fun"],html[data-mode="fun"] section[data-for="fun"],html[data-mode="fun"] .actions[data-for="fun"]{display:flex !important}
-html[data-mode="fun"] ul.label[data-for="fun"]{display:flex !important}
-html[data-mode="fun"] .btn[data-for="fun"]{display:inline-flex !important}
-html[data-mode="fun"]{--main:#9a6bff;--signal:#9a6bff}
-html[data-mode="fun"] .btn.primary{background:var(--main);border-color:var(--main);color:#000}
-html[data-mode="fun"] .btn.secondary{border-color:var(--main)}
-html[data-mode="fun"] .btn.secondary:hover{background:var(--main);color:#000}
-html[data-mode="fun"] .mode button[aria-pressed="true"]{background:var(--main);color:#000}
-html[data-mode="fun"] .eyebrow .mark,html[data-mode="fun"] .list .mark{color:var(--main)}
-html[data-mode="fun"] .hero em{font-style:normal;color:var(--main)}
-html[data-mode="fun"] .stat b{color:var(--main)}
-
-/* Fun mode visuals, drawn in HTML */
-.mosaic{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:var(--surface-raised);border:1px solid var(--line);padding:6px;border-radius:var(--radius-md)}
-.tile{position:relative;aspect-ratio:16/10;overflow:hidden;border-radius:var(--radius-sm);background:#0b0a10;border:1px solid var(--line)}
-.tile.on{border-color:var(--main,#9a6bff)}
-.tile .pic{position:absolute;inset:0;background:radial-gradient(120% 90% at var(--x,30%) var(--y,40%),var(--c1) 0%,transparent 60%),radial-gradient(90% 80% at 80% 90%,var(--c2) 0%,transparent 55%),#07060b;
-  animation:drift 9s ease-in-out infinite alternate;animation-delay:var(--d,0s)}
-.tile:nth-child(1){--c1:#4b2a9a;--c2:#1b1240}
-.tile:nth-child(2){--c1:#2a1f5c;--c2:#5b2f8f;--d:-3s}
-.tile:nth-child(3){--c1:#3a2370;--c2:#18113a;--d:-6s}
-.tile:nth-child(4){--c1:#5a2f9c;--c2:#22164a;--d:-1.5s}
-@keyframes drift{0%{--x:20%;--y:30%;transform:scale(1)}100%{--x:70%;--y:60%;transform:scale(1.12) translate(-3%,2%)}}
-.tile .top,.tile .bot{position:absolute;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;font:400 11px/14px var(--mono);color:#d8d3e6;text-transform:none}
-.tile .top{top:7px}.tile .bot{bottom:8px}
-.tile .bar{position:absolute;left:8px;right:8px;bottom:26px;height:2px;background:rgba(255,255,255,.16)}
-.tile .bar i{position:absolute;left:0;top:0;bottom:0;background:#fff;width:0;animation:play var(--len,14s) linear infinite;animation-delay:var(--d,0s)}
-.tile.on .bar i{background:var(--main,#9a6bff)}
-@keyframes play{to{width:100%}}
-.eq{display:inline-flex;gap:2px;align-items:flex-end;height:10px}
-.eq span{width:2px;background:currentColor;animation:eq 0.9s ease-in-out infinite alternate}
-.eq span:nth-child(2){animation-delay:-.3s}.eq span:nth-child(3){animation-delay:-.6s}
-@keyframes eq{0%{height:2px}100%{height:10px}}
-.loopbox{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-raised);padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3)}
-.track{position:relative;height:6px;background:#26232f;border-radius:3px}
-.track .sec{position:absolute;left:28%;width:34%;top:-6px;bottom:-6px;border:1px solid var(--main,#9a6bff);border-radius:var(--radius-sm);background:rgba(154,107,255,.14)}
-.track .head{position:absolute;top:-5px;width:2px;height:16px;background:#fff;left:28%;animation:loophead 4.2s linear infinite}
-@keyframes loophead{from{left:28%}to{left:62%}}
-.loopmeta{display:flex;justify-content:space-between;font:400 13px/20px var(--mono);color:var(--ink-muted)}
-.loopmeta b{font-weight:400;color:var(--main,#9a6bff)}
-.menu{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;font:400 13px/20px var(--mono)}
-.menu li{padding:var(--space-2) var(--space-3);border-top:1px solid var(--line);color:var(--ink-muted)}
-.menu li:first-child{border-top:0}
-.menu li.on{color:#000;background:var(--main,#9a6bff)}
-.vcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
-.vcard{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-raised);padding:var(--space-3);display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
-.vcard .k{font:600 11px/16px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--main,#9a6bff)}
-.vcard .t{font:600 15px/20px var(--sans);overflow-wrap:anywhere}
-.vcard .m{font:400 12px/18px var(--mono);color:var(--ink-muted)}
-.tile .bot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.tile .bot span:last-child{flex:none}
-@media (max-width:560px){.vcards{grid-template-columns:minmax(0,1fr)}.mosaic{gap:4px;padding:4px}.tile .top span+span{display:none}.tile:not(.on) .bot span:last-child{display:none}.tile .top,.tile .bot{font-size:10px}}
-@media (prefers-reduced-motion:reduce){.tile .pic,.tile .bar i,.eq span,.track .head{animation:none}.tile .bar i{width:40%}}
+@media (min-width:900px) and (max-width:1199px){.side .btn{padding:0 14px}.feats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:900px) and (max-height:760px){.side .btn{height:40px}.side nav{display:none}}
+@media (max-width:899px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;overflow:visible;padding-right:0;border-right:0;padding-block:28px 40px}
+  main{padding:0}
+  #dots{position:absolute}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Do Chrome extensions work?", "acceptedAnswer": {"@type": "Answer", "text": "No. NODE is built on Electron, which can't run them. Ads and trackers are blocked with uBlock Origin's default lists, built in."}}, {"@type": "Question", "name": "What does NODE send, and to whom?", "acceptedAnswer": {"@type": "Answer", "text": "No account and nothing about what you read. Once a day NODE sends its version and your operating system, with no id; turn it off in Settings → Help. If you pair devices, your trails go to NODE’s sync server encrypted, so it can’t read them. Searches go to the search sources you turn on, and page text goes to Grok only when you ask it something."}}, {"@type": "Question", "name": "Does the other person need NODE?", "acceptedAnswer": {"@type": "Answer", "text": "To open the trail as a canvas and replay it, yes. The file itself is plain Markdown, so anyone can read it in a text editor."}}, {"@type": "Question", "name": "Can I sign in to Google?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Google pages open in a separate window of a Chromium-based browser on your computer, because Google blocks sign-in inside Electron."}}, {"@type": "Question", "name": "Why does Windows show a warning?", "acceptedAnswer": {"@type": "Answer", "text": "The Windows build is not signed yet. Click More info, then Run anyway. The Mac app is signed by Apple."}}, {"@type": "Question", "name": "What happens to my trails if NODE stops?", "acceptedAnswer": {"@type": "Answer", "text": "They stay on your computer as plain Markdown files, and the code is MIT licensed, so your work stays readable without NODE."}}, {"@type": "Question", "name": "Is it free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. No account, no paid plan."}}]}</script>
-<script>(function(){try{var q=new URLSearchParams(location.search).get("mode");if(location.pathname.replace(/\/$/,"")==="/fun"||q==="fun"||location.hash==="#fun")document.documentElement.setAttribute("data-mode","fun")}catch(e){}})();</script>
-<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
-<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="m" viewBox="0 0 24 24"><path transform="matrix(1.20193,0,0,1.20193,-1.2237,-2.42319)" d="M10.004,12.998L1.067,12.998C1.035,12.67 1.018,12.337 1.018,12C1.018,11.663 1.035,11.33 1.067,11.002L8.593,11.002L3.273,5.682C3.696,5.166 4.169,4.693 4.684,4.271L10.004,9.591L10.004,2.065C10.332,2.033 10.665,2.016 11.002,2.016C11.339,2.016 11.672,2.033 12,2.065L12,11.002L20.937,11.002C20.969,11.33 20.986,11.663 20.986,12C20.986,12.337 20.969,12.67 20.937,12.998L13.411,12.998L18.731,18.318C18.309,18.834 17.836,19.307 17.32,19.729L12,14.409L12,21.935C11.672,21.967 11.339,21.984 11.002,21.984C10.665,21.984 10.332,21.967 10.004,21.935L10.004,12.998Z"/></symbol>
+  <symbol id="i-mos" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 16 16"><path d="M2 5h3l1.5-2h3L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.5"/></symbol>
+  <symbol id="i-sug" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10"/><path d="M10 3v10"/></symbol>
+  <symbol id="i-snd" viewBox="0 0 16 16"><path d="M3 6h3l3-3v10l-3-3H3z"/><path d="M11.5 5.5a3.5 3.5 0 010 5"/></symbol>
+  <symbol id="i-prv" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/></symbol>
+  <symbol id="i-opn" viewBox="0 0 16 16"><circle cx="4" cy="12" r="1.6"/><circle cx="12" cy="4" r="1.6"/><path d="M5.2 10.8l5.6-5.6"/></symbol>
+  <symbol id="i-his" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+  <symbol id="i-men" viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h10M3 11.5h10"/></symbol>
+  <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.5h5l3 3v10H4z"/><path d="M9 1.5v3h3"/></symbol>
 </svg>
 
+
 <canvas id="dots" aria-hidden="true"></canvas>
-<div class="page">
+<div class="layout">
   <aside class="side">
     <h1 class="brand-h1"><svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 647 140" class="lockup" aria-hidden="true"><g fill="currentColor"><g transform="translate(100,100) scale(5.83333)"><path transform="matrix(1.20193,0,0,1.20193,-1.2237,-2.42319)" d="M10.004,12.998L1.067,12.998C1.035,12.67 1.018,12.337 1.018,12C1.018,11.663 1.035,11.33 1.067,11.002L8.593,11.002L3.273,5.682C3.696,5.166 4.169,4.693 4.684,4.271L10.004,9.591L10.004,2.065C10.332,2.033 10.665,2.016 11.002,2.016C11.339,2.016 11.672,2.033 12,2.065L12,11.002L20.937,11.002C20.969,11.33 20.986,11.663 20.986,12C20.986,12.337 20.969,12.67 20.937,12.998L13.411,12.998L18.731,18.318C18.309,18.834 17.836,19.307 17.32,19.729L12,14.409L12,21.935C11.672,21.967 11.339,21.984 11.002,21.984C10.665,21.984 10.332,21.967 10.004,21.935L10.004,12.998Z"></path></g><path d="M407.85714285714283 120.0H424.57142857142856Q425.2857142857143 120.0 425.7857142857143 120.5Q426.2857142857143 121.0 426.2857142857143 121.71428571428572V218.28571428571428Q426.2857142857143 219.0 425.7857142857143 219.5Q425.2857142857143 220.0 424.57142857142856 220.0H408.42857142857144Q407.0 220.0 406.42857142857144 218.85714285714286L369.42857142857144 157.71428571428572Q369.14285714285717 157.28571428571428 368.8571428571429 157.35714285714286Q368.57142857142856 157.42857142857144 368.57142857142856 158.0L368.85714285714283 218.28571428571428Q368.85714285714283 219.0 368.35714285714283 219.5Q367.85714285714283 220.0 367.14285714285717 220.0H350.42857142857144Q349.7142857142857 220.0 349.2142857142857 219.5Q348.7142857142857 219.0 348.7142857142857 218.28571428571428V121.71428571428572Q348.7142857142857 121.0 349.2142857142857 120.5Q349.7142857142857 120.0 350.42857142857144 120.0H366.57142857142856Q368.0 120.0 368.57142857142856 121.14285714285715L405.42857142857144 182.0Q405.7142857142857 182.42857142857144 406.0 182.35714285714286Q406.2857142857143 182.28571428571428 406.2857142857143 181.71428571428572L406.1428571428571 121.71428571428572Q406.1428571428571 121.0 406.6428571428571 120.5Q407.1428571428571 120.0 407.85714285714283 120.0Z M458.85714285714283 185.28571428571428V154.71428571428572Q458.85714285714283 144.14285714285717 463.57142857142856 136.0Q468.2857142857143 127.85714285714286 476.7857142857142 123.35714285714286Q485.2857142857142 118.85714285714286 496.4285714285714 118.85714285714286Q507.71428571428567 118.85714285714286 516.2142857142857 123.35714285714286Q524.7142857142857 127.85714285714286 529.4285714285713 136.0Q534.1428571428571 144.14285714285717 534.1428571428571 154.71428571428572V185.28571428571428Q534.1428571428571 196.0 529.4285714285713 204.28571428571428Q524.7142857142857 212.57142857142858 516.2142857142857 217.07142857142858Q507.71428571428567 221.57142857142858 496.4285714285714 221.57142857142858Q485.2857142857142 221.57142857142858 476.7857142857142 217.0Q468.2857142857143 212.42857142857142 463.57142857142856 204.21428571428572Q458.85714285714283 196.0 458.85714285714283 185.28571428571428ZM514.0 186.0V154.57142857142856Q514.0 146.28571428571428 509.21428571428567 141.21428571428572Q504.4285714285714 136.14285714285717 496.4285714285714 136.14285714285717Q488.57142857142856 136.14285714285717 483.7857142857142 141.21428571428572Q478.99999999999994 146.28571428571428 478.99999999999994 154.57142857142856V186.0Q478.99999999999994 194.28571428571428 483.7857142857142 199.28571428571428Q488.57142857142856 204.28571428571428 496.4285714285714 204.28571428571428Q504.2857142857142 204.28571428571428 509.1428571428571 199.28571428571428Q514.0 194.28571428571428 514.0 186.0Z M566.7142857142857 218.28571428571428V121.71428571428572Q566.7142857142857 121.0 567.2142857142857 120.5Q567.7142857142857 120.0 568.4285714285714 120.0H604.1428571428571Q614.8571428571429 120.0 622.9285714285714 123.78571428571429Q631.0 127.57142857142858 635.4285714285714 134.42857142857144Q639.8571428571429 141.28571428571428 639.8571428571429 150.28571428571428V189.71428571428572Q639.8571428571429 198.71428571428572 635.4285714285714 205.57142857142856Q631.0 212.42857142857142 622.9285714285714 216.21428571428572Q614.8571428571429 220.0 604.1428571428571 220.0H568.4285714285714Q567.7142857142857 220.0 567.2142857142857 219.5Q566.7142857142857 219.0 566.7142857142857 218.28571428571428ZM587.5714285714286 202.71428571428572H604.8571428571429Q611.4285714285714 202.71428571428572 615.5 198.28571428571428Q619.5714285714286 193.85714285714286 619.7142857142857 186.42857142857144V153.57142857142856Q619.7142857142857 146.14285714285717 615.6428571428571 141.71428571428572Q611.5714285714286 137.28571428571428 604.7142857142857 137.28571428571428H587.5714285714286Q586.8571428571429 137.28571428571428 586.8571428571429 138.0V202.0Q586.8571428571429 202.71428571428572 587.5714285714286 202.71428571428572Z M739.8571428571429 137.28571428571428H693.0Q692.2857142857143 137.28571428571428 692.2857142857143 138.0V160.14285714285714Q692.2857142857143 160.85714285714286 693.0 160.85714285714286H723.7142857142858Q724.4285714285714 160.85714285714286 724.9285714285714 161.35714285714286Q725.4285714285714 161.85714285714286 725.4285714285714 162.57142857142858V176.42857142857144Q725.4285714285714 177.14285714285714 724.9285714285714 177.64285714285714Q724.4285714285714 178.14285714285714 723.7142857142858 178.14285714285714H693.0Q692.2857142857143 178.14285714285714 692.2857142857143 178.85714285714286V202.0Q692.2857142857143 202.71428571428572 693.0 202.71428571428572H739.8571428571429Q740.5714285714286 202.71428571428572 741.0714285714286 203.21428571428572Q741.5714285714286 203.71428571428572 741.5714285714286 204.42857142857142V218.28571428571428Q741.5714285714286 219.0 741.0714285714286 219.5Q740.5714285714286 220.0 739.8571428571429 220.0H673.8571428571429Q673.1428571428571 220.0 672.6428571428571 219.5Q672.1428571428571 219.0 672.1428571428571 218.28571428571428V121.71428571428572Q672.1428571428571 121.0 672.6428571428571 120.5Q673.1428571428571 120.0 673.8571428571429 120.0H739.8571428571429Q740.5714285714286 120.0 741.0714285714286 120.5Q741.5714285714286 121.0 741.5714285714286 121.71428571428572V135.57142857142856Q741.5714285714286 136.28571428571428 741.0714285714286 136.78571428571428Q740.5714285714286 137.28571428571428 739.8571428571429 137.28571428571428Z"></path></g></svg><span class="vh">NODE </span><span class="sub-name">Research Browser</span></h1>
-    <div class="mode-row">
     <p class="tele">0.13.0 // <span data-for="research">Release</span><span data-for="fun">Fun mode</span></p>
+    <div class="intro">
+      <p class="hero" data-for="research">Meet NODE.<span class="soft">Research, shared.</span></p>
+      <p class="hero" data-for="fun">Play four at once.<span class="soft">Loop the best part.</span></p>
+      <p class="lede" data-for="research">Share what you found and how you got there.</p>
+      <p class="lede" data-for="fun">Four tabs playing together. Save the moment, send the playlist.</p>
     </div>
-    <div class="intro" data-for="research">
-      <p class="eyebrow audience">For people who research together</p>
-      <p class="hero">Share what you found and how you got there.</p>
-      <p class="sub">NODE maps what you read on a canvas, and you send the whole map to a friend or a group as one file.</p>
-    </div>
-    <div class="intro" data-for="fun">
-      <p class="eyebrow audience">For watching and listening with friends</p>
-      <p class="hero">Play four at once. <em>Loop the best part.</em></p>
-      <p class="sub">NODE plays up to four tabs together, loops and saves the best moments, and keeps your favourites on a trail you can send to friends.</p>
-    </div>
-    <div class="actions">
+    <div class="cta">
       <a class="btn primary" id="dl-main" href="#downloads">Download</a>
-      <a class="btn secondary" href="/sample" data-track="hero-sample" data-for="research">Open a sample trail</a>
-      <a class="btn secondary" href="#fun-mosaic" data-track="hero-mosaic" data-for="fun">See Mosaic</a>
+      <a class="btn" href="/sample" data-track="hero-sample">Sample trail</a>
     </div>
     <div class="dl-meta">
-      <p class="tele" id="dl-file">Free · macOS · Windows · Linux</p>
+      <p class="tele" id="dl-file">Free · macOS · Windows · Linux · <a class="soon" href="https://apps.apple.com/app/node-research-browser/id6839624539" data-track="app-store-side">iPhone and iPad</a> · Android soon</p>
       <p class="tele"><a href="#downloads" id="dl-other">All downloads</a> · <a href="https://github.com/westernCasa/node_browser/releases/tag/v0.13.0">Release notes</a></p>
     </div>
     <nav aria-label="Sections">
-      <ul class="label" data-for="fun">
-        <li><a href="#fun-mosaic">Mosaic</a></li>
-        <li><a href="#fun-autoplay">Autoplay</a></li>
-        <li><a href="#fun-loop">Loop</a></li>
-        <li><a href="#fun-keep">Keep</a></li>
-        <li><a href="#fun-share">Share</a></li>
-        <li><a href="#faq">Questions</a></li>
-        <li><a href="/blog">Blog</a></li>
-        <li><a href="#available">Available</a></li>
-      </ul>
-      <ul class="label" data-for="research">
-        <li><a href="#principle">Principle</a></li>
-        <li><a href="#network">How it works</a></li>
+      <ul class="label">
+        <li><a href="#trail">Trail</a></li>
+        <li><a href="#mosaic">Mosaic</a></li>
+        <li><a href="#recall">Recall</a></li>
+        <li><a href="#send">Share</a></li>
+        <li><a href="#phone">Phone</a></li>
         <li><a href="#features">Features</a></li>
-        <li><a href="/sample">Sample trail</a></li>
         <li><a href="#privacy">Privacy</a></li>
         <li><a href="#faq">Questions</a></li>
         <li><a href="/blog">Blog</a></li>
-        <li><a href="#available">Available</a></li>
+        <li><a href="#available">Download</a></li>
       </ul>
     </nav>
     <footer class="tele">
@@ -294,284 +431,405 @@ html[data-mode="fun"] .stat b{color:var(--main)}
     </footer>
   </aside>
 
-  <main>
-    <section data-for="research" class="first" aria-label="NODE screen">
-      <figure class="shot">
-        <img src="/img/canvas-shared.webp" width="1440" height="900" alt="NODE showing a trail Sven sent: three groups of cards linked on a canvas, with his note and a Start here question in the sidebar.">
-        <figcaption class="tele">A trail from Sven · read only · Start here</figcaption>
-      </figure>
-      <div class="stats">
-        <div class="stat"><b>0</b><span class="label">Accounts needed</span></div>
-        <div class="stat"><b>4</b><span class="label">Ways to link cards</span></div>
-        <div class="stat"><b>1</b><span class="label">File per trail</span></div>
-      </div>
-      <p class="tele proof">Open source · MIT licence · Mac app signed by Apple · No account</p>
-    </section>
-
-    <section data-for="research" id="principle" aria-labelledby="h-principle">
-      <p class="eyebrow"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Principle</p>
-      <h2 class="h1" id="h-principle">Shell for behaviour</h2>
-      <p>NODE treats research as a behaviour you share with the people you research with.</p>
-    </section>
-
-    <section data-for="research" id="network" aria-labelledby="h-network">
-      <p class="eyebrow"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Knowledge networking</p>
-      <h2 class="h1" id="h-network">From your trail to theirs</h2>
-      <p>Research moves between people as a trail, so they see what you read, how it connects and what is still open.</p>
-      <ol class="list steps" aria-label="How sharing a trail works">
-        <li><span class="tele">01</span><span class="label">Read</span><p class="muted">Pages you spend time on become cards on your trail’s canvas.</p></li>
-        <li><span class="tele">02</span><span class="label">Map</span><p class="muted">Group the cards and link them as Supports, Contradicts, Answers or Raises.</p></li>
-        <li><span class="tele">03</span><span class="label">Send</span><p class="muted">Share the trail as one file, with a note and a question to start from.</p></li>
-        <li><span class="tele">04</span><span class="label">Open</span><p class="muted">They open it in NODE, read only, with your note and the question beside the canvas.</p></li>
-        <li><span class="tele">05</span><span class="label">Continue</span><p class="muted">They replay how you built it, then save it as their own trail and keep going.</p></li>
-      </ol>
-      <figure class="shot">
-        <img src="/img/canvas-replay.webp" width="1440" height="900" loading="lazy" alt="Replay of a shared trail at step 10 of 24, with the current card in violet and the caption: Sven wrote a note.">
-        <figcaption class="tele">Replay · step 10 of 24</figcaption>
-      </figure>
-      <div class="actions"><a class="btn secondary" href="/sample" data-track="network-sample">Open a sample trail</a></div>
-    </section>
-
-    <section data-for="research" id="features" aria-labelledby="h-features">
-      <p class="eyebrow"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Features</p>
-      <h2 class="h1" id="h-features">Find the next source</h2>
-
-      <div class="feature">
-        <h3 class="h2">Every trail is a canvas.</h3>
-        <p class="muted">Pages become cards by themselves, next to the page they came from.</p>
-        <figure class="shot">
-          <img src="/img/canvas-copy.webp" width="1440" height="900" loading="lazy" alt="Your own copy of a trail on the canvas, with the tools Select, Hand, Group, Link, Question and Note along the bottom.">
-          <figcaption class="tele">Canvas · Select · Hand · Group · Link · Question · Note</figcaption>
-        </figure>
-      </div>
-
-      <div class="feature">
-        <h3 class="h2">Cards keep a picture of the page.</h3>
-        <p class="muted">When a page becomes a card, NODE takes a picture of it, and the picture stays on your computer.</p>
-      </div>
-
-      <div class="feature">
-        <h3 class="h2">Make a card as big as you need.</h3>
-        <p class="muted">Drag a card's corner to resize it, and a big page card also shows the page's excerpt, authors, date and DOI.</p>
-      </div>
-
-      <div class="feature">
-        <h3 class="h2">Your trails on every computer.</h3>
-        <p class="muted">Pair a device with a code and your trails sync both ways, encrypted on your computer first, with no account.</p>
-      </div>
-
-      <div class="feature">
-        <h3 class="h2">Cite what you read.</h3>
-        <p class="muted">Export a trail's pages as BibTeX or CSL-JSON for Zotero or Overleaf, with authors, dates and DOIs read from each page.</p>
-      </div>
-
-      <div class="feature">
-        <h3 class="h2">Find it again by what you remember.</h3>
-        <p class="muted">Search every trail with words like “the video after the Discogs page, last Tuesday”, and it runs on your computer with no AI.</p>
-      </div>
-
-      <div class="feature">
-        <h3 class="h2">The next search, already typed.</h3>
-        <p class="muted">Suggestions come from the page you are reading, not from an ad auction.</p>
-      </div>
-
-      <div class="feature">
-        <h3 class="h2">Ask the trail. Local or cloud.</h3>
-        <p class="muted">Ask AI about a page or a whole trail with a local model or Grok, and page text is sent only when you ask.</p>
-      </div>
-
-      <ul class="list" aria-label="Also in NODE">
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">How you got there</span><p class="muted">Each page card shows the link, search or suggestion that brought you to it.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Saved copies</span><p class="muted">Keep a copy of a page as it looks now, with a fingerprint that shows if it ever changed.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Media moments</span><p class="muted">Save a part of a video or podcast as a card, with its captions, and play it on a loop.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Loop screenshots</span><p class="muted">Saving a video loop as a moment also puts a screenshot of that point on the canvas.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Questions</span><p class="muted">Put open questions on the canvas and mark them resolved with a conclusion.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Move several cards</span><p class="muted">Shift-click cards or drag a box around them, then move them together.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Trails name themselves</span><p class="muted">A new trail takes its name from your first search in it, or from its first page.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Trail menu</span><p class="muted">The … next to a trail opens Rename, Keep copies, Export citations and Delete, with Undo.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Compact sidebar</span><p class="muted">Smaller rows show about 40% more of your timeline.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Switch trails</span><p class="muted">Swipe sideways with two fingers on the sidebar to go through your trails.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Mosaic</span><p class="muted">Up to 4 tabs on screen at once, with media playing in all of them.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Private tabs</span><p class="muted">A private tab goes in no trail and leaves no history.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Research agent</span><p class="muted">Ask a question and get a short report with numbered sources.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Talk</span><p class="muted">See the Hacker News and Bluesky posts that link to the page you are reading.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Site rules</span><p class="muted">Set autoplay, sound, Mosaic and blocking for each site.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Passwords</span><p class="muted">Save and fill logins, encrypted by your computer's own secure storage.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Agents</span><p class="muted">Claude Code, Codex and Cursor can search and read through NODE, read-only.</p></li>
-      </ul>
-    </section>
-
-    <section data-for="research" id="privacy" aria-labelledby="h-privacy">
-      <p class="eyebrow"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Privacy</p>
-      <h2 class="h1" id="h-privacy">What NODE sends</h2>
-      <dl class="rows">
-        <dt class="label">Stays here</dt><dd>History, trails, passwords and the local model stay on your computer.</dd>
-        <dt class="label">One count a day</dt><dd>NODE sends its version and your operating system once a day, with no id, so we know how many people use it. Turn it off in Settings → Help.</dd>
-        <dt class="label">Sync, if you pair</dt><dd>Your trails are encrypted on your computer before they go to NODE’s sync server, which can’t read them and deletes each change within 30 days. Without pairing, nothing is sent.</dd>
-        <dt class="label">Sent when you ask</dt><dd>Page text goes to Grok only when you ask it something.</dd>
-        <dt class="label">Blocked</dt><dd>Ads and trackers are blocked with uBlock Origin's default lists.</dd>
-        <dt class="label">Never read</dt><dd>Sign-in, banking and payment pages are never read or sent.</dd>
-        <dt class="label">Never shared</dt><dd>Sign-in pages, private parts of addresses, tracking codes and screenshots never go in a shared trail.</dd>
-        <dt class="label">Checked first</dt><dd>Before you share, NODE lists any email addresses and phone numbers in the trail so you can leave them out.</dd>
-      </dl>
-    </section>
-
-    <section class="first" data-for="fun" aria-label="Mosaic in fun mode">
-      <figure class="shot">
-        <div class="mosaic" role="img" aria-label="Mosaic: four tabs playing at once, one of them looping a section from 0:12 to 0:40.">
-          <div class="tile on" style="--len:16s"><div class="pic"></div><div class="top"><span>youtube.com</span><span class="eq" aria-hidden="true"><span></span><span></span><span></span></span></div><div class="bar"><i></i></div><div class="bot"><span>Live set · 1:02:14</span><span>↻ 0:12–0:40</span></div></div>
-          <div class="tile" style="--len:22s"><div class="pic"></div><div class="top"><span>vimeo.com</span><span class="eq" aria-hidden="true"><span></span><span></span><span></span></span></div><div class="bar"><i></i></div><div class="bot"><span>Short film</span><span>Playing</span></div></div>
-          <div class="tile" style="--len:12s"><div class="pic"></div><div class="top"><span>bandcamp.com</span><span class="eq" aria-hidden="true"><span></span><span></span><span></span></span></div><div class="bar"><i></i></div><div class="bot"><span>Album · track 3</span><span>Playing</span></div></div>
-          <div class="tile" style="--len:18s"><div class="pic"></div><div class="top"><span>dailymotion.com</span><span class="eq" aria-hidden="true"><span></span><span></span><span></span></span></div><div class="bar"><i></i></div><div class="bot"><span>Match highlights</span><span>Playing</span></div></div>
+<main>
+  <div class="wrap">
+    <div class="stage" id="hero-stage" aria-label="Animation: a trail grows on the NODE canvas while a phone saves a quote to it.">
+      <div class="wp wp-violet"></div>
+      <div class="fit" data-w="1320" data-h="800">
+        <div class="scene" id="d-hero">
+          <div class="win" style="left:0;top:0;width:1120px;height:720px">
+            <div class="bar"><i></i><i></i><i></i></div>
+            <div class="body">
+              <div class="nside">
+                <div class="sw"><span class="mono">SS</span><span><span class="k">TRAIL</span><br><span class="n">Sourdough starters</span></span></div>
+                <div class="addr">Search or enter address</div>
+                <div class="sh"><span>TABS</span><span>+</span></div>
+                <div class="tab cur"><span class="dot"></span>Canvas</div>
+                <div class="tab" data-tab1><span class="dot"></span>Keeping a starter in a cold…</div>
+                <div class="sh" style="margin-top:6px"><span>TIMELINE</span><span data-count>1</span></div>
+                <div class="tl" data-tl>
+                  <div class="row day">NOV 5 · DESKTOP</div>
+                  <div class="row" data-r="q"><span class="t">02:02</span>Why do starters fail in winter?</div>
+                </div>
+                <div class="tools"><span class="on"><svg><use href="#i-mos"/></svg></span><span><svg><use href="#i-cap"/></svg></span><span><svg><use href="#i-sug"/></svg></span><span><svg><use href="#i-snd"/></svg></span><span><svg><use href="#i-prv"/></svg></span><span><svg><use href="#i-opn"/></svg></span><span><svg><use href="#i-his"/></svg></span><span><svg><use href="#i-men"/></svg></span></div>
+              </div>
+              <div class="main">
+                <div class="grid"></div>
+                <div class="top"><div class="search" data-search>Search or enter an address</div></div>
+                <div class="tbtns"><span class="tbtn">REPLAY</span><span class="tbtn" data-share>SHARE</span></div>
+                <div class="grp" style="left:32px;top:96px;width:520px;height:330px"><span class="gl">TEMPERATURE</span></div>
+                <div class="grp fade" data-g2 style="left:580px;top:96px;width:280px;height:330px"><span class="gl">HYDRATION</span></div>
+                <svg class="lines" data-lines></svg>
+                <div class="card q" data-c="q" style="left:56px;top:124px"><div class="k">Question · open · 0 replies</div><div class="h">Why do starters fail in winter?</div><div class="b">No replies yet.</div></div>
+                <div class="card" data-c="p1" style="left:340px;top:124px"><div class="k">Page · kingarthurbaking.com</div><div class="h">Keeping a starter in a cold kitchen</div><div class="pic"></div><div class="tags">temperature · proofing</div></div>
+                <div class="card" data-c="p2" style="left:340px;top:282px"><div class="k">Page · ncbi.nlm.nih.gov</div><div class="h">Microbial ecology of sourdough</div><div class="b">What changes in the yeast and bacteria when it's cold.</div></div>
+                <div class="card" data-c="c1" style="left:56px;top:282px"><div class="k">Capture · reddit.com/r/sourdough</div><div class="b it">“Below 24 °C activity slows by half”</div><span class="from">FROM YOUR PHONE</span></div>
+                <div class="card" data-c="n1" style="left:604px;top:124px"><div class="k">Note</div><div class="b" style="color:#fff">80% felt easier to handle in winter. I need a source before I trust it.</div><div class="tags">— Sven</div></div>
+                <div class="card q" data-c="q2" style="left:604px;top:282px"><div class="k">Question · open</div><div class="h">Does 100% hydration matter?</div></div>
+                <span class="ll" data-l="sup" style="left:520px;top:200px">Raises</span>
+                <div class="grp" style="left:32px;top:462px;width:520px;height:120px;opacity:.55"><span class="gl">RYE VS WHEAT · RESOLVED</span></div>
+                <div class="card" style="left:56px;top:484px;min-height:0;opacity:.55"><div class="k">Question · resolved</div><div class="h">Rye or wheat for a new starter?</div></div>
+                <div class="card" style="left:340px;top:484px;min-height:0;opacity:.55"><div class="k">Page · reddit.com</div><div class="h">Rye vs wheat for a new starter</div></div>
+                <div class="key"><div><i></i>Opened from</div><div><i class="d"></i>Captured from</div><div><i class="w"></i>Drawn by you</div></div>
+                <div class="toast" data-toast><b>sourdough-starters.trail.md</b> · saved, ready to send</div>
+              </div>
+            </div>
+          </div>
+          <div class="phone" style="left:1040px;top:190px;width:280px;height:580px">
+            <div class="notch"></div><div class="stat"><span>9:41</span><span>●●●</span></div>
+            <div class="scr">
+              <div class="pg">
+                <div class="site">REDDIT.COM/R/SOURDOUGH</div>
+                <div class="pt">My starter stalls every January</div>
+                <div class="ln"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:92%"></div>
+                <div class="q" data-pq>“Below 24 °C activity slows by half. Move it next to the oven light.”</div>
+                <div class="ln"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:86%"></div><div class="ln" style="width:60%"></div>
+              </div>
+              <div class="flash" data-pflash></div>
+              <div class="ptoast" data-ptoast><span class="th"></span><span>Saved to <b>Sourdough starters</b>. On your computer in a moment.</span></div>
+              <div class="glass"><span class="u">reddit.com/r/sourdough</span><span class="b" data-pcap><svg><use href="#i-cap"/></svg></span><span class="b"><svg><use href="#i-men"/></svg></span></div>
+            </div>
+          </div>
         </div>
-        <figcaption class="tele">Mosaic · 4 playing · Sound: all</figcaption>
-      </figure>
-      <div class="stats">
-        <div class="stat"><b>4</b><span class="label">Tabs playing at once</span></div>
-        <div class="stat"><b>0</b><span class="label">Clicks to start a video</span></div>
-        <div class="stat"><b>1</b><span class="label">File to send your favourites</span></div>
       </div>
-      <p class="tele proof">Free · Open source · No account · Ads blocked</p>
-    </section>
+    </div>
+    <p class="cap tele" style="text-align:left">Live preview. NODE for iPhone and iPad is on the <a href="https://apps.apple.com/app/node-research-browser/id6839624539" data-track="app-store-hero">App Store</a>.</p>
+  </div>
 
-    <section id="fun-mosaic" data-for="fun" aria-labelledby="h-fun-mosaic">
-      <p class="eyebrow"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Mosaic</p>
-      <h2 class="h1" id="h-fun-mosaic">Four tabs, all playing</h2>
-      <p>Tile your tabs in a grid and up to four play together, with sound from all of them if you want it.</p>
-      <ul class="list" aria-label="Mosaic">
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Sound: all</span><p class="muted">Hear every tile at once, or only the one you clicked.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Centre on click</span><p class="muted">Click a video and it scrolls to the middle of its tile.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">A fifth tab</span><p class="muted">The tab that started playing first pauses and is marked ⏸ in the tab bar.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Picture in picture</span><p class="muted">Pop a video, or a YouTube or Vimeo player, into a floating window.</p></li>
-      </ul>
-    </section>
+  <div class="sections">
+  <section class="block" id="trail" aria-labelledby="h-trail">
+    <div class="wrap">
+      <div class="head">
+        <p class="kicker label"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>The trail</p>
+        <h2 id="h-trail">Every page becomes a card.</h2>
+        <p>Read for a while and NODE puts the page on your trail. Pinch out to see all of it.</p>
+      </div>
+      <div class="stage" aria-label="Animation: pinching out from a page to Mosaic, the Gallery and the trail canvas.">
+        <div class="wp wp-teal"></div>
+        <div class="fit" data-w="1120" data-h="700">
+          <div class="scene" id="d-ladder">
+            <div class="win" style="left:0;top:0;width:1120px;height:700px">
+              <div class="bar"><i></i><i></i><i></i></div>
+              <div class="body"><div class="main" style="flex:1">
+                <div class="grid fade off" data-lgrid></div>
+                <div class="ladder" data-ladder><span>PAGE</span><span>MOSAIC</span><span>GALLERY</span><span>CANVAS</span></div>
+                <svg class="lines" data-lines></svg>
+                <div class="page" data-p="0"><div class="in"><div class="site">kingarthurbaking.com</div><div class="pt">Keeping a starter in a cold kitchen</div><div class="ln"></div><div class="ln" style="width:85%"></div><div class="im" style="height:34%"></div><div class="ln"></div><div class="ln" style="width:70%"></div></div></div>
+                <div class="page dark" data-p="1"><div class="in"><div class="site">ncbi.nlm.nih.gov</div><div class="pt">Microbial ecology of sourdough</div><div class="ln"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:75%"></div><div class="im" style="height:28%"></div></div></div>
+                <div class="page vid" data-p="2" style="--c1:#0f8b8d;--c2:#1b1f4b"><div class="v"></div><p class="cap">youtube.com · Hydration explained</p></div>
+                <div class="page" data-p="3"><div class="in"><div class="site">theperfectloaf.com</div><div class="pt">Levain basics</div><div class="ln"></div><div class="ln" style="width:65%"></div><div class="ln" style="width:88%"></div></div></div>
+                <div class="page dark" data-p="4"><div class="in"><div class="site">duckduckgo.com</div><div class="pt">sourdough winter</div><div class="ln"></div><div class="ln" style="width:80%"></div></div></div>
+                <div class="page vid" data-p="5" style="--c1:#7a2bd6;--c2:#16113a"><div class="v"></div><p class="cap">vimeo.com · Night proof</p></div>
+                <div class="toast" data-ltoast>Pages you spent time on are cards. Quick visits stay in the timeline.</div>
+              </div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-    <section id="fun-autoplay" data-for="fun" aria-labelledby="h-fun-autoplay">
-      <p class="eyebrow"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Autoplay</p>
-      <h2 class="h1" id="h-fun-autoplay">It plays when it opens</h2>
-      <p>The main video or song on a page starts as soon as the page loads, including YouTube, Vimeo and Dailymotion players.</p>
+  <section class="block" id="mosaic" aria-labelledby="h-mosaic">
+    <div class="wrap">
+      <div class="head">
+        <p class="kicker label"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Mosaic</p>
+        <h2 id="h-mosaic">Four tabs, all playing.</h2>
+        <p>Videos start when the page opens. Sound follows the tile you pick. Loop the part you want again.</p>
+      </div>
+      <div class="stage" aria-label="Animation: four videos playing at once in Mosaic, with sound moving between tiles and a loop being set.">
+        <div class="wp wp-sunset"></div>
+        <div class="fit" data-w="1120" data-h="680">
+          <div class="scene" id="d-mosaic">
+            <div class="win" style="left:0;top:0;width:1120px;height:680px">
+              <div class="bar"><i></i><i></i><i></i></div>
+              <div class="body"><div class="main" style="flex:1">
+                <div class="mos">
+                  <div class="tile" data-t="0" style="--c1:#ff5a8a;--c2:#3a0d2e;--len:8s;--dur:24s"><div class="v"></div><div class="tt"><span>abyssalnotes.tv · Jellyfish at 900 m</span><span class="eq"><b></b><b></b><b></b></span></div><div class="pb"><i></i></div></div>
+                  <div class="tile" data-t="1" style="--c1:#ffa63d;--c2:#3b1a05;--len:10s;--dur:30s;--d:-9s"><div class="v"></div><div class="tt"><span>nighttape.fm · Live set, part 2</span><span class="eq"><b></b><b></b><b></b></span></div><div class="pb"><i></i></div><div class="loop"></div></div>
+                  <div class="tile" data-t="2" style="--c1:#7a5cff;--c2:#120a3a;--len:9s;--dur:26s;--d:-4s"><div class="v"></div><div class="tt"><span>youtube.com · Hydration explained</span><span class="eq"><b></b><b></b><b></b></span></div><div class="pb"><i></i></div></div>
+                  <div class="tile" data-t="3" style="--c1:#19c3b1;--c2:#052a2a;--len:11s;--dur:22s;--d:-15s"><div class="v"></div><div class="tt"><span>vimeo.com · Glass blowing, slow</span><span class="eq"><b></b><b></b><b></b></span></div><div class="pb"><i></i></div></div>
+                </div>
+                <span class="chip off" data-mchip style="left:760px;top:272px">LOOP 40:42–41:12</span>
+                <div class="toast" data-mtoast><b>Moment saved</b> · 40:42–41:12, with the captions</div>
+              </div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="recall" aria-labelledby="h-recall">
+    <div class="wrap">
+      <div class="head">
+        <p class="kicker label"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Recall</p>
+        <h2 id="h-recall">Find it by what you remember.</h2>
+        <p>The order, the day, a word. NODE searches your trails on your computer.</p>
+      </div>
+      <div class="stage" aria-label="Animation: typing 'after the deep-sea article' in the CommandBar finds the right card.">
+        <div class="wp wp-forest"></div>
+        <div class="fit" data-w="1120" data-h="640">
+          <div class="scene" id="d-recall">
+            <div class="win" style="left:0;top:0;width:1120px;height:640px">
+              <div class="bar"><i></i><i></i><i></i></div>
+              <div class="body"><div class="main" style="flex:1">
+                <div class="grid"></div>
+                <div class="grp" style="left:40px;top:70px;width:500px;height:240px"><span class="gl">DEEP SEA</span></div>
+                <div class="grp" style="left:580px;top:70px;width:500px;height:240px"><span class="gl">SOUNDS</span></div>
+                <div class="grp" style="left:40px;top:350px;width:1040px;height:220px"><span class="gl">LATER</span></div>
+                <div class="card" style="left:64px;top:96px"><div class="k">Page · oceanexplorer.noaa.gov</div><div class="h">Bioluminescence below 200 m</div><div class="pic"></div></div>
+                <div class="card" data-rt style="left:300px;top:96px"><div class="k">Video · abyssalnotes.tv</div><div class="h">Jellyfish glow, filmed at 900 m</div><div class="pic" style="background:linear-gradient(135deg,#0b3d63,#18a0c9)"></div></div>
+                <div class="card" style="left:604px;top:96px"><div class="k">Moment · nighttape.fm</div><div class="h">40:42–41:12</div><div class="b">“that synth at the end”</div></div>
+                <div class="card" style="left:840px;top:96px"><div class="k">Page · discogs.com</div><div class="h">Night Tape – discography</div></div>
+                <div class="card" style="left:64px;top:376px"><div class="k">Page · wikipedia.org</div><div class="h">Hadal zone</div></div>
+                <div class="card" style="left:300px;top:376px"><div class="k">Question · open</div><div class="h">Which camera can work at 900 m?</div></div>
+                <div class="scrim off" data-scrim></div>
+                <div class="cmd" data-cmd>
+                  <div class="in" data-cin><span data-ctext></span><span class="caret" style="width:1px;height:18px;background:#fff;display:inline-block;margin-left:1px;animation:blink 1s steps(1) infinite"></span></div>
+                  <div class="grp2" style="position:relative">
+                    <div class="selb" data-csel></div>
+                    <div class="gh">IN YOUR TRAILS</div>
+                    <div class="it"><span>Bioluminescence below 200 m</span><span class="w">Deep sea · the deep-sea article</span></div>
+                    <div class="it"><span>Jellyfish glow, filmed at 900 m</span><span class="w"><mark>after</mark> the deep-sea article · 2 Dec</span></div>
+                    <div class="it"><span>Hadal zone</span><span class="w">Later · 3 Dec</span></div>
+                    <div class="gh">SEARCH</div>
+                    <div class="it"><span>Search: after the deep-sea article</span><span class="w">Open results from Brave</span></div>
+                  </div>
+                </div>
+              </div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="send" aria-labelledby="h-send">
+    <div class="wrap">
+      <div class="head">
+        <p class="kicker label"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Share</p>
+        <h2 id="h-send">Send the whole trail.</h2>
+        <p>One file. Your friend replays what you found, in the order you found it.</p>
+      </div>
+      <div class="stage" aria-label="Animation: a trail is saved as one file, sent, and replayed step by step on a friend's computer.">
+        <div class="wp wp-sky"></div>
+        <div class="fit" data-w="1320" data-h="760">
+          <div class="scene" id="d-send">
+            <div class="win fade" data-sender style="left:0;top:0;width:820px;height:560px">
+              <div class="bar"><i></i><i></i><i></i></div>
+              <div class="body"><div class="main" style="flex:1">
+                <div class="grid"></div>
+                <div class="tbtns"><span class="tbtn">REPLAY</span><span class="tbtn" data-sbtn>SHARE</span></div>
+                <div class="grp" style="left:30px;top:80px;width:470px;height:300px"><span class="gl">TEMPERATURE</span></div>
+                <div class="card q" style="left:52px;top:106px"><div class="k">Question · open</div><div class="h">Why do starters fail in winter?</div></div>
+                <div class="card" style="left:300px;top:106px"><div class="k">Page · kingarthurbaking.com</div><div class="h">Keeping a starter in a cold kitchen</div></div>
+                <div class="card" style="left:52px;top:240px"><div class="k">Capture · reddit.com</div><div class="b it">“Below 24 °C activity slows by half”</div></div>
+                <div class="card" style="left:300px;top:240px"><div class="k">Note</div><div class="b" style="color:#fff">80% felt easier to handle in winter.</div></div>
+                <div class="sheet" data-sheet>
+                  <div class="tt">SHARE TRAIL</div>
+                  <div><div class="fl">NOTE</div><div class="ta"><span data-snote></span></div></div>
+                  <div><div class="fl">START HERE</div><div class="sel2">Does 100% hydration matter?</div></div>
+                  <div class="ck"><i class="y"></i>Timeline</div>
+                  <div class="ck"><i></i>Open tabs</div>
+                  <div class="go" data-sgo>SAVE FILE</div>
+                </div>
+              </div></div>
+            </div>
+            <div class="file" data-file style="left:520px;top:300px"><svg><use href="#i-file"/></svg>sourdough-starters.trail.md</div>
+            <div class="win fade off" data-friend style="left:420px;top:200px;width:900px;height:560px">
+              <div class="bar"><i></i><i></i><i></i></div>
+              <div class="body">
+                <div class="nside">
+                  <div class="sw"><span class="mono">SS</span><span><span class="k">TRAIL</span><br><span class="n">Sourdough starters</span></span></div>
+                  <div class="ro"><div class="a">READ ONLY<span>from Sven</span></div><div class="m">Winter is solved. Still stuck on hydration. Anything on 100% vs 80%?</div></div>
+                  <div class="ro"><div class="a">START HERE</div><div class="m">Does 100% hydration matter?</div></div>
+                  <div class="sh"><span>REPLAY</span><span data-step>0 / 4</span></div>
+                  <div class="tl" data-ftl></div>
+                </div>
+                <div class="main">
+                  <div class="grid"></div>
+                  <div class="tbtns"><span class="tbtn hot">REPLAY</span><span class="tbtn">SHARE</span></div>
+                  <div class="grp" style="left:30px;top:70px;width:470px;height:300px"><span class="gl">TEMPERATURE</span></div>
+                  <svg class="lines" data-lines></svg>
+                  <div class="card q hide" data-f="0" style="left:52px;top:96px"><div class="k">Question · open</div><div class="h">Why do starters fail in winter?</div></div>
+                  <div class="card hide" data-f="1" style="left:300px;top:96px"><div class="k">Page · kingarthurbaking.com</div><div class="h">Keeping a starter in a cold kitchen</div></div>
+                  <div class="card hide" data-f="2" style="left:52px;top:230px"><div class="k">Capture · reddit.com</div><div class="b it">“Below 24 °C activity slows by half”</div></div>
+                  <div class="card hide" data-f="3" style="left:300px;top:230px"><div class="k">Note</div><div class="b" style="color:#fff">80% felt easier to handle in winter.</div></div>
+                  <div class="rcap"><div class="s" data-rs>STEP 0 OF 4</div><div class="c" data-rc></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="cap tele" style="text-align:left">The file is plain Markdown. Anyone can read it in a text editor.</p>
+    </div>
+  </section>
+
+  <section class="block" id="phone" aria-labelledby="h-phone">
+    <div class="wrap">
+      <div class="head">
+        <p class="kicker label"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>iPhone and iPad</p>
+        <h2 id="h-phone">NODE for your phone.</h2>
+        <p>Save a quote on the bus. It's on your trail when you sit down at your computer.</p>
+      </div>
+      <div class="stage" aria-label="Animation: two phones. One saves a quote to a trail, the other plays two videos and shows the synced trail.">
+        <div class="wp wp-dusk"></div>
+        <div class="fit" data-w="1100" data-h="640">
+          <div class="scene" id="d-phone">
+            <div class="phone" style="left:230px;top:20px;width:290px;height:600px">
+              <div class="notch"></div><div class="stat"><span>9:41</span><span>●●●</span></div>
+              <div class="scr">
+                <div class="pg">
+                  <div class="site">THEPERFECTLOAF.COM</div>
+                  <div class="pt">Levain basics</div>
+                  <div class="ln"></div><div class="ln" style="width:84%"></div><div class="ln" style="width:92%"></div>
+                  <div class="q" data-pq>“A levain is a small piece of your starter, fed for one bake.”</div>
+                  <div class="ln"></div><div class="ln" style="width:72%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:64%"></div><div class="ln" style="width:80%"></div>
+                </div>
+                <div class="flash" data-pflash></div>
+                <div class="ptoast" data-ptoast><span class="th"></span><span>Saved to <b>Sourdough starters</b></span></div>
+                <div class="glass"><span class="u">theperfectloaf.com</span><span class="b" data-pcap><svg><use href="#i-cap"/></svg></span><span class="b"><svg><use href="#i-men"/></svg></span></div>
+              </div>
+            </div>
+            <div class="phone" style="left:580px;top:20px;width:290px;height:600px">
+              <div class="notch"></div><div class="stat"><span>9:41</span><span>●●●</span></div>
+              <div class="scr"><div class="dk">
+                <div class="hd"><span><span class="k">TRAIL</span><br><span class="n">Sourdough starters</span></span><span class="k">MOSAIC · 2</span></div>
+                <div class="ptile on" style="--c1:#ff5a8a;--c2:#3a0d2e"><div class="tile" style="position:absolute;inset:0;border:0"><div class="v"></div><div class="tt"><span>youtube.com</span><span class="eq" style="visibility:visible"><b></b><b></b><b></b></span></div><div class="pb"><i></i></div></div></div>
+                <div class="ptile" style="--c1:#19c3b1;--c2:#052a2a"><div class="tile" style="position:absolute;inset:0;border:0"><div class="v" style="animation-duration:11s"></div><div class="tt"><span>vimeo.com</span></div><div class="pb"><i style="animation-delay:-8s"></i></div></div></div>
+                <div class="pcard" data-pnew style="opacity:0;transform:translateY(8px)"><div class="k">Capture · theperfectloaf.com</div><div class="h">“A levain is a small piece of your starter…”</div></div>
+                <div class="sync"><i></i>Synced with your Mac · encrypted</div>
+              </div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="store"><a class="app" href="https://apps.apple.com/app/node-research-browser/id6839624539" data-track="app-store-phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.37 1.43c0 1.14-.42 2.2-1.25 3.16-.99 1.14-2.19 1.8-3.49 1.7a3.5 3.5 0 01-.03-.43c0-1.09.47-2.26 1.31-3.21.42-.48.95-.88 1.6-1.2.64-.31 1.25-.48 1.83-.52.02.17.03.33.03.5zm4.4 16.06c-.36.84-.79 1.6-1.29 2.31-.68.97-1.24 1.64-1.67 2.01-.67.61-1.38.93-2.15.94-.55 0-1.22-.16-1.99-.47-.78-.32-1.49-.47-2.15-.47-.69 0-1.43.15-2.22.47-.79.32-1.43.48-1.92.5-.74.03-1.47-.3-2.2-.97-.47-.4-1.05-1.1-1.75-2.08-.75-1.05-1.37-2.27-1.85-3.66-.52-1.5-.78-2.95-.78-4.36 0-1.61.35-3 1.04-4.17a6.1 6.1 0 012.18-2.2 5.86 5.86 0 012.95-.83c.58 0 1.34.18 2.28.53.94.35 1.54.53 1.8.53.2 0 .87-.21 2.02-.62 1.08-.39 2-.55 2.75-.49 2.03.16 3.56.97 4.57 2.42-1.82 1.1-2.72 2.65-2.7 4.63.02 1.55.58 2.83 1.68 3.86.5.47 1.05.84 1.66 1.1-.13.39-.27.76-.42 1.12z"/></svg>Download on the App Store</a><span>Android <em>coming soon</em></span></div>
+    </div>
+  </section>
+  </div>
+
+  <section class="block" id="features" aria-labelledby="h-features">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="h-features">And the rest.</h2>
+      </div>
+      <div class="feats">
+        <div class="feat"><span class="label">Suggestions</span><p>Keywords from the page you're on, and the next pages to read.</p></div>
+        <div class="feat"><span class="label">Autoplay</span><p>Video plays when the page opens. Up to four tabs at once.</p></div>
+        <div class="feat"><span class="label">Moments</span><p>Save the last 30 seconds, or mark a start and an end.</p></div>
+        <div class="feat"><span class="label">Saved copies</span><p>Keep a copy of a page, with a hash, in case it changes.</p></div>
+        <div class="feat"><span class="label">Citations</span><p>Export BibTeX or CSL-JSON for Zotero and Overleaf.</p></div>
+        <div class="feat"><span class="label">Sync</span><p>Pair your devices with a QR code. Encrypted, no account.</p></div>
+        <div class="feat"><span class="label">Ad blocking</span><p>uBlock Origin's default filter lists, built in.</p></div>
+        <div class="feat"><span class="label">Open source</span><p>MIT licensed. Trails are plain Markdown files you keep.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="privacy" aria-labelledby="h-privacy">
+    <div class="wrap split">
+      <div class="head">
+        <h2 id="h-privacy">What NODE sends.</h2>
+        <p>No account. Nothing about what you read.</p>
+      </div>
       <dl class="rows">
-        <dt class="label">Paused stays paused</dt><dd>Pause something and NODE leaves it paused.</dd>
-        <dt class="label">Per site</dt><dd>Set autoplay on, muted or off for each site.</dd>
-        <dt class="label">Ads</dt><dd>Ads and trackers are blocked with uBlock Origin's default lists.</dd>
+        <div><dt class="label">One count a day</dt><dd>Version and operating system, with no id. Off in Settings → Help.</dd></div>
+        <div><dt class="label">Searches</dt><dd>To the search sources you turn on.</dd></div>
+        <div><dt class="label">Ask</dt><dd>Page text goes to your AI only when you ask it something.</dd></div>
+        <div><dt class="label">Sync, if you pair</dt><dd>Trails go to NODE's sync server encrypted, so it can't read them.</dd></div>
+        <div><dt class="label">Shared trails</dt><dd>Screenshots and sign-in pages stay out unless you tick them.</dd></div>
       </dl>
-    </section>
+    </div>
+  </section>
 
-    <section id="fun-loop" data-for="fun" aria-labelledby="h-fun-loop">
-      <p class="eyebrow"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Loop</p>
-      <h2 class="h1" id="h-fun-loop">Loop the best part</h2>
-      <p>Pick a section of any video and it plays again and again until you stop it.</p>
-      <div class="loopbox" role="img" aria-label="A video timeline with a loop from 0:12 to 0:40 and the playhead moving inside it.">
-        <div class="loopmeta"><span>youtube.com · Live set</span><b>↻ 0:12–0:40</b></div>
-        <div class="track"><div class="sec"></div><div class="head"></div></div>
-        <div class="loopmeta"><span>0:00</span><span>1:02:14</span></div>
+  <section class="block" id="faq" aria-labelledby="h-faq">
+    <div class="wrap split">
+      <div class="head"><h2 id="h-faq">Questions.</h2></div>
+      <div>
+        <details><summary>Do Chrome extensions work?</summary><p>No. NODE is built on Electron, which can't run them. Ads and trackers are blocked with uBlock Origin's default lists, built in.</p></details>
+        <details><summary>What does NODE send, and to whom?</summary><p>No account and nothing about what you read. Once a day NODE sends its version and your operating system, with no id; turn it off in Settings → Help. If you pair devices, your trails go to NODE’s sync server encrypted, so it can’t read them. Searches go to the search sources you turn on, and page text goes to Grok only when you ask it something.</p></details>
+        <details><summary>Does the other person need NODE?</summary><p>To open the trail as a canvas and replay it, yes. The file itself is plain Markdown, so anyone can read it in a text editor.</p></details>
+        <details><summary>Can I sign in to Google?</summary><p>Yes. Google pages open in a separate window of a Chromium-based browser on your computer, because Google blocks sign-in inside Electron.</p></details>
+        <details><summary>Why does Windows show a warning?</summary><p>The Windows build is not signed yet. Click More info, then Run anyway. The Mac app is signed by Apple.</p></details>
+        <details><summary>What happens to my trails if NODE stops?</summary><p>They stay on your computer as plain Markdown files, and the code is MIT licensed, so your work stays readable without NODE.</p></details>
+        <details><summary>Is it free?</summary><p>Yes. No account, no paid plan.</p></details>
       </div>
-      <ul class="menu" aria-label="Loop Section menu">
-        <li>Loop the Next 30 Seconds</li>
-        <li>Loop the Next Minute</li>
-        <li>Loop the Next 5 Minutes</li>
-        <li class="on">Start Loop Here · End Loop Here</li>
-        <li>Stop Looping</li>
-      </ul>
-      <p class="muted">Right-click a video, or use Capture → Loop Section. Click ↻ in the tab to stop. With a loop set, ⌘⇧K saves it as a moment.</p>
-    </section>
+    </div>
+  </section>
 
-    <section id="fun-keep" data-for="fun" aria-labelledby="h-fun-keep">
-      <p class="eyebrow"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Keep</p>
-      <h2 class="h1" id="h-fun-keep">Keep your favourites</h2>
-      <p>Save the moments you love as you watch, and NODE keeps them on your trail, ready to play again.</p>
-      <div class="vcards" aria-label="Video cards on a trail">
-        <div class="vcard"><span class="k">Video</span><span class="t">Live set, rooftop</span><span class="m">Saved at 4:12 of 1:02:14</span></div>
-        <div class="vcard"><span class="k">Moment</span><span class="t">The drop</span><span class="m">41:02–41:32 · Play loops it</span></div>
-        <div class="vcard"><span class="k">Capture</span><span class="t">Album cover</span><span class="m">Shot · S</span></div>
+  <section class="block" id="available" aria-labelledby="h-available">
+    <div class="wrap split">
+      <div class="head">
+        <h2 id="h-available">NODE 0.13.0 is live</h2>
+        <p>Free for Mac, Windows, Linux, iPhone and iPad.</p>
+        <div class="store"><a class="app" href="https://apps.apple.com/app/node-research-browser/id6839624539" data-track="app-store-downloads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.37 1.43c0 1.14-.42 2.2-1.25 3.16-.99 1.14-2.19 1.8-3.49 1.7a3.5 3.5 0 01-.03-.43c0-1.09.47-2.26 1.31-3.21.42-.48.95-.88 1.6-1.2.64-.31 1.25-.48 1.83-.52.02.17.03.33.03.5zm4.4 16.06c-.36.84-.79 1.6-1.29 2.31-.68.97-1.24 1.64-1.67 2.01-.67.61-1.38.93-2.15.94-.55 0-1.22-.16-1.99-.47-.78-.32-1.49-.47-2.15-.47-.69 0-1.43.15-2.22.47-.79.32-1.43.48-1.92.5-.74.03-1.47-.3-2.2-.97-.47-.4-1.05-1.1-1.75-2.08-.75-1.05-1.37-2.27-1.85-3.66-.52-1.5-.78-2.95-.78-4.36 0-1.61.35-3 1.04-4.17a6.1 6.1 0 012.18-2.2 5.86 5.86 0 012.95-.83c.58 0 1.34.18 2.28.53.94.35 1.54.53 1.8.53.2 0 .87-.21 2.02-.62 1.08-.39 2-.55 2.75-.49 2.03.16 3.56.97 4.57 2.42-1.82 1.1-2.72 2.65-2.7 4.63.02 1.55.58 2.83 1.68 3.86.5.47 1.05.84 1.66 1.1-.13.39-.27.76-.42 1.12z"/></svg>App Store</a><span>Android <em>soon</em></span></div>
       </div>
-      <ul class="list" aria-label="Ways to keep">
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Moments</span><p class="muted">⌘⇧J saves the last 30 seconds. ⌘⇧K marks a start, then an end. The moment becomes a card with the captions from that part.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Loop screenshots</span><p class="muted">Save a loop as a moment and a screenshot of that point goes on the canvas too.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Ask for ID</span><p class="muted">Add “ID at 41:12?” to a moment so friends can name the track.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Media</span><p class="muted">Download the video or image in view as a file (streamed video such as YouTube can't be saved as one file).</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Shot</span><p class="muted">Press S to save a screenshot to a folder, with a link back to the page.</p></li>
-        <li><svg class="mark" aria-hidden="true"><use href="#m"/></svg><span class="label">Video cards</span><p class="muted">Videos you watch become cards on your trail, with the time you stopped.</p></li>
-      </ul>
-    </section>
-
-    <section id="fun-share" data-for="fun" aria-labelledby="h-fun-share">
-      <p class="eyebrow"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Share</p>
-      <h2 class="h1" id="h-fun-share">Send the whole playlist</h2>
-      <p>Send your trail of videos and pages to a friend as one file, and they open it in NODE with your note on top.</p>
-      <ol class="list steps" aria-label="How sharing works in fun mode">
-        <li><span class="tele">01</span><span class="label">Watch</span><p class="muted">Videos and pages you spend time on land on your trail.</p></li>
-        <li><span class="tele">02</span><span class="label">Send</span><p class="muted">Share the trail as one file with a note.</p></li>
-        <li><span class="tele">03</span><span class="label">Replay</span><p class="muted">Your friend steps through what you found, in the order you found it.</p></li>
-      </ol>
-      <p class="muted">Screenshots and sign-in pages never go in a shared trail.</p>
-    </section>
-
-    <section id="faq" aria-labelledby="h-faq">
-      <p class="eyebrow"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Questions</p>
-      <h2 class="h1" id="h-faq">Before you switch</h2>
-      <dl class="rows faq">
-        <dt class="label">Do Chrome extensions work?</dt><dd>No. NODE is built on Electron, which can't run them. Ads and trackers are blocked with uBlock Origin's default lists, built in.</dd>
-        <dt class="label">What does NODE send, and to whom?</dt><dd>No account and nothing about what you read. Once a day NODE sends its version and your operating system, with no id; turn it off in Settings → Help. If you pair devices, your trails go to NODE’s sync server encrypted, so it can’t read them. Searches go to the search sources you turn on, and page text goes to Grok only when you ask it something.</dd>
-        <dt class="label">Does the other person need NODE?</dt><dd>To open the trail as a canvas and replay it, yes. The file itself is plain Markdown, so anyone can read it in a text editor.</dd>
-        <dt class="label">Can I sign in to Google?</dt><dd>Yes. Google pages open in a separate window of a Chromium-based browser on your computer, because Google blocks sign-in inside Electron.</dd>
-        <dt class="label">Why does Windows show a warning?</dt><dd>The Windows build is not signed yet. Click More info, then Run anyway. The Mac app is signed by Apple.</dd>
-        <dt class="label">What happens to my trails if NODE stops?</dt><dd>They stay on your computer as plain Markdown files, and the code is MIT licensed, so your work stays readable without NODE.</dd>
-        <dt class="label">Is it free?</dt><dd>Yes. No account, no paid plan.</dd>
-      </dl>
-    </section>
-
-    <section id="available" aria-labelledby="h-available">
-      <p class="eyebrow"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Available today</p>
-      <h2 class="h1" id="h-available">NODE 0.13.0 is live</h2>
-      <p>Download it and send your first trail to someone you research with.</p>
-      <ul class="downloads" id="downloads" aria-label="Downloads">
-        <li class="dl-row" data-key="mac-arm64">
-          <div class="dl-name"><span class="label">macOS · Apple chip</span><span class="tele">NODE-0.13.0-mac-arm64.dmg · 133 MB</span></div>
-          <span class="tag" hidden>This computer</span>
-          <a class="btn secondary sm" href="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/NODE-0.13.0-mac-arm64.dmg" aria-label="Download for macOS · Apple chip">Download</a>
-        </li>
-        <li class="dl-row" data-key="mac-x64">
-          <div class="dl-name"><span class="label">macOS · Intel</span><span class="tele">NODE-0.13.0-mac-x64.dmg · 140 MB</span></div>
-          <span class="tag" hidden>This computer</span>
-          <a class="btn secondary sm" href="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/NODE-0.13.0-mac-x64.dmg" aria-label="Download for macOS · Intel">Download</a>
-        </li>
-        <li class="dl-row" data-key="win-x64">
-          <div class="dl-name"><span class="label">Windows</span><span class="tele">NODE-0.13.0-win-x64.exe · 122 MB</span></div>
-          <span class="tag" hidden>This computer</span>
-          <a class="btn secondary sm" href="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/NODE-0.13.0-win-x64.exe" aria-label="Download for Windows">Download</a>
-        </li>
-        <li class="dl-row" data-key="linux-appimage">
-          <div class="dl-name"><span class="label">Linux · AppImage</span><span class="tele">NODE-0.13.0-linux-x86_64.AppImage · 129 MB</span></div>
-          <span class="tag" hidden>This computer</span>
-          <a class="btn secondary sm" href="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/NODE-0.13.0-linux-x86_64.AppImage" aria-label="Download for Linux · AppImage">Download</a>
-        </li>
-        <li class="dl-row" data-key="linux-deb">
-          <div class="dl-name"><span class="label">Linux · Debian, Ubuntu</span><span class="tele">NODE-0.13.0-linux-amd64.deb · 102 MB</span></div>
-          <span class="tag" hidden>This computer</span>
-          <a class="btn secondary sm" href="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/NODE-0.13.0-linux-amd64.deb" aria-label="Download for Linux · Debian, Ubuntu">Download</a>
-        </li>
-      </ul>
-      <dl class="rows">
-        <dt class="label">Install on Mac</dt><dd>Drag NODE into Applications. It is signed by Apple and opens like any other app.</dd>
-        <dt class="label">First open on Windows</dt><dd>If "Windows protected your PC" appears, click More info, then Run anyway.</dd>
-        <dt class="label">First open on Linux</dt><dd>Make the AppImage executable with <code>chmod +x</code>, then open it.</dd>
-      </dl>
-      <dl class="rows">
-        <dt class="label">Version</dt><dd class="mono">0.13.0 · 27 Nov 2026</dd>
-        <dt class="label">Price</dt><dd class="mono">Free</dd>
-                <dt class="label">Updates</dt><dd class="mono">Automatic on Mac and Windows</dd>
-        <dt class="label">Source</dt><dd class="mono"><a href="https://github.com/westernCasa/node_browser">westernCasa/node_browser</a></dd>
-      </dl>
-      <div class="actions">
-        <a class="btn secondary" href="https://github.com/westernCasa/node_browser">View on GitHub</a>
-        <a class="btn secondary" href="https://github.com/westernCasa/node_browser/issues">Report a problem</a>
+      <div>
+        <ul class="downloads" id="downloads" aria-label="Downloads">
+          <li class="dl-row" data-key="mac-arm64">
+            <div class="dl-name"><span class="label">macOS · Apple chip</span><span class="tele">NODE-0.13.0-mac-arm64.dmg · 133 MB</span></div>
+            <span class="tag" hidden>This computer</span>
+            <a class="btn sm" href="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/NODE-0.13.0-mac-arm64.dmg" aria-label="Download for macOS · Apple chip">Download</a>
+          </li>
+          <li class="dl-row" data-key="mac-x64">
+            <div class="dl-name"><span class="label">macOS · Intel</span><span class="tele">NODE-0.13.0-mac-x64.dmg · 140 MB</span></div>
+            <span class="tag" hidden>This computer</span>
+            <a class="btn sm" href="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/NODE-0.13.0-mac-x64.dmg" aria-label="Download for macOS · Intel">Download</a>
+          </li>
+          <li class="dl-row" data-key="win-x64">
+            <div class="dl-name"><span class="label">Windows</span><span class="tele">NODE-0.13.0-win-x64.exe · 122 MB</span></div>
+            <span class="tag" hidden>This computer</span>
+            <a class="btn sm" href="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/NODE-0.13.0-win-x64.exe" aria-label="Download for Windows">Download</a>
+          </li>
+          <li class="dl-row" data-key="linux-appimage">
+            <div class="dl-name"><span class="label">Linux · AppImage</span><span class="tele">NODE-0.13.0-linux-x86_64.AppImage · 129 MB</span></div>
+            <span class="tag" hidden>This computer</span>
+            <a class="btn sm" href="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/NODE-0.13.0-linux-x86_64.AppImage" aria-label="Download for Linux · AppImage">Download</a>
+          </li>
+          <li class="dl-row" data-key="linux-deb">
+            <div class="dl-name"><span class="label">Linux · Debian, Ubuntu</span><span class="tele">NODE-0.13.0-linux-amd64.deb · 102 MB</span></div>
+            <span class="tag" hidden>This computer</span>
+            <a class="btn sm" href="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/NODE-0.13.0-linux-amd64.deb" aria-label="Download for Linux · Debian, Ubuntu">Download</a>
+          </li>
+          <li class="dl-row" data-key="ios">
+            <div class="dl-name"><span class="label">iPhone and iPad</span><span class="tele">App Store · iOS 16.4 or later</span></div>
+            <span class="tag" hidden>This device</span>
+            <a class="btn sm" href="https://apps.apple.com/app/node-research-browser/id6839624539" aria-label="Get NODE on the App Store" data-track="app-store-row">App Store</a>
+          </li>
+        </ul>
+        <dl class="rows" style="margin-top:28px">
+          <div><dt class="label">Version</dt><dd class="tele">0.13.0 · 27 Nov 2026</dd></div>
+          <div><dt class="label">Mac</dt><dd>Drag NODE into Applications. Signed by Apple. Updates itself.</dd></div>
+          <div><dt class="label">Windows</dt><dd>If "Windows protected your PC" appears, click More info, then Run anyway.</dd></div>
+          <div><dt class="label">Linux</dt><dd>Make the AppImage executable with <code>chmod +x</code>, then open it.</dd></div>
+        </dl>
       </div>
-    </section>
-  </main>
+    </div>
+  </section>
+
+  <section class="final wrap" aria-labelledby="h-final">
+    <h2 id="h-final">Start a trail.</h2>
+    <div class="cta"><a class="btn primary" href="#downloads" data-track="final-download">Download NODE</a><a class="btn" href="https://github.com/westernCasa/node_browser">View on GitHub</a></div>
+  </section>
+<footer class="site">
+  <div class="wrap">
+    <p class="tele">Built by <a href="https://productdesign.digital/">Isaac Sven Manzanarez</a> · Open source, MIT</p>
+    <ul class="tele">
+      <li><a href="/blog">Blog</a></li>
+      <li><a href="/sample">Sample trail</a></li>
+      <li><a href="https://github.com/westernCasa/node_browser/releases">Releases</a></li>
+      <li><a href="https://github.com/westernCasa/node_browser/issues">Report a problem</a></li>
+      <li><a href="https://westerncasa.github.io/node_browser/privacy/">Privacy</a></li>
+    </ul>
+  </div>
+</footer>
+</main>
 </div>
 
 <script>
+/* Downloads: point the main button at this computer's file. */
 (function(){
   var B="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/";
   var files={
@@ -588,49 +846,34 @@ html[data-mode="fun"] .stat b{color:var(--main)}
   else if(/mac/i.test(plat+ua)) os="mac";
   else if(/win/i.test(plat+ua)) os="win";
   else if(/linux|x11|cros/i.test(plat+ua)) os="linux";
-
   function macGpuIsIntel(){
-    try{
-      var gl=document.createElement("canvas").getContext("webgl");
-      var ext=gl&&gl.getExtension("WEBGL_debug_renderer_info");
-      var r=ext?String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)):"";
-      if(/apple m\d|apple gpu/i.test(r)) return false;
-      if(/intel|amd|radeon/i.test(r)) return true;
-    }catch(e){}
+    try{var gl=document.createElement("canvas").getContext("webgl");var ext=gl&&gl.getExtension("WEBGL_debug_renderer_info");var r=ext?String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)):"";
+      if(/apple m\d|apple gpu/i.test(r)) return false; if(/intel|amd|radeon/i.test(r)) return true;}catch(e){}
     return null;
   }
-
   function apply(key){
     var f=files[key]; if(!f) return;
     var main=document.getElementById("dl-main");
-    main.href=B+f.file;
-    main.textContent="Download for "+f.name;
-    document.getElementById("dl-file").textContent=f.detail+" · "+f.size+" · Free";
+    main.href=B+f.file; main.textContent="Download for "+f.name;
+    document.getElementById("dl-file").innerHTML=f.detail+" · "+f.size+" · Free · <a class=\"soon\" href=\"https://apps.apple.com/app/node-research-browser/id6839624539\">iPhone and iPad</a> · Android soon";
     document.getElementById("dl-other").textContent="Other platforms";
-    var row=document.querySelector('.dl-row[data-key="'+key+'"]');
-    if(row){row.querySelector(".tag").hidden=false;}
+    var row=document.querySelector('.dl-row[data-key="'+key+'"]'); if(row){row.querySelector(".tag").hidden=false;}
   }
-
   if(os==="win") apply("win-x64");
   else if(os==="linux") apply("linux-appimage");
   else if(os==="mac"){
-    var intel=macGpuIsIntel();
-    apply(intel?"mac-x64":"mac-arm64");
-    if(uad&&uad.getHighEntropyValues){
-      uad.getHighEntropyValues(["architecture"]).then(function(v){
-        if(v&&v.architecture==="x86"&&!intel){
-          var old=document.querySelector('.dl-row[data-key="mac-arm64"] .tag'); if(old) old.hidden=true;
-          apply("mac-x64");
-        }
-      }).catch(function(){});
-    }
+    var intel=macGpuIsIntel(); apply(intel?"mac-x64":"mac-arm64");
+    if(uad&&uad.getHighEntropyValues){uad.getHighEntropyValues(["architecture"]).then(function(v){if(v&&v.architecture==="x86"&&!intel){var old=document.querySelector('.dl-row[data-key="mac-arm64"] .tag');if(old)old.hidden=true;apply("mac-x64")}}).catch(function(){})}
+  }
+  else if(os==="mobile"&&(/iphone|ipad|ipod/i.test(ua)||(/mac/i.test(plat+ua)&&touch))){
+    var ab=document.getElementById("dl-main");ab.href="https://apps.apple.com/app/node-research-browser/id6839624539";ab.textContent="Download on the App Store";
+    document.getElementById("dl-file").innerHTML="Free · iPhone and iPad · also on Mac, Windows and Linux";
+    var ir=document.querySelector('.dl-row[data-key="ios"] .tag');if(ir)ir.hidden=false;
   }
   else if(os==="mobile"){
     var mainBtn=document.getElementById("dl-main"), info=document.getElementById("dl-file");
-    info.textContent="NODE runs on Mac, Windows and Linux. Send this page to your computer.";
-    mainBtn.textContent="Send to my computer";
-    mainBtn.href="#";
-    mainBtn.removeAttribute("data-track");
+    info.innerHTML="NODE runs on Mac, Windows, Linux, iPhone and iPad. <span class=\"soon\">Android is coming soon.</span>";
+    mainBtn.textContent="Send to my computer"; mainBtn.href="#";
     mainBtn.addEventListener("click",function(e){
       e.preventDefault();
       var url="https://noderesearch.app/?ref=phone-send";
@@ -642,12 +885,164 @@ html[data-mode="fun"] .stat b{color:var(--main)}
   }
   document.querySelectorAll(".dl-row a, #dl-main").forEach(function(a){a.addEventListener("click",function(){if(a.getAttribute("href")==="#")return;var n=(a.getAttribute("href")||"").split("/").pop();window.va("event",{name:"download",data:{file:n,from:a.id==="dl-main"?"hero":"list"}})})});
   document.querySelectorAll("[data-track]").forEach(function(a){a.addEventListener("click",function(){window.va("event",{name:a.getAttribute("data-track")})})});
+  if(document.documentElement.getAttribute("data-mode")==="fun")window.va("event",{name:"fun-mode"});
 })();
 </script>
 <script>
-/* Fun mode opens only from its link (noderesearch.app/fun). Log the visit. */
+/* Live demos. Each scene is drawn at a fixed design size and scaled to fit its stage.
+   A demo plays while it is on screen and loops; with reduced motion it shows its end state. */
 (function(){
-  if(document.documentElement.getAttribute("data-mode")==="fun")window.va("event",{name:"fun-mode"});
+  var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function fit(){document.querySelectorAll(".fit").forEach(function(f){
+    var w=+f.dataset.w,h=+f.dataset.h,s=f.clientWidth/w;f.style.height=(h*s)+"px";f.firstElementChild.style.transform="scale("+s+")";})}
+  addEventListener("resize",fit);fit();
+  var $=function(r,s){return r.querySelector(s)},$$=function(r,s){return Array.prototype.slice.call(r.querySelectorAll(s))};
+  function center(main,el,side){var m=main.getBoundingClientRect(),b=el.getBoundingClientRect(),k=m.width/main.offsetWidth;
+    var x=(b.left-m.left)/k,y=(b.top-m.top)/k,w=b.width/k,h=b.height/k;
+    return side==="r"?[x+w,y+h/2]:side==="l"?[x,y+h/2]:side==="b"?[x+w/2,y+h]:side==="t"?[x+w/2,y]:[x+w/2,y+h/2];}
+  function line(svg,a,b,cls){var p=document.createElementNS("http://www.w3.org/2000/svg","path");
+    var mx=(a[0]+b[0])/2;p.setAttribute("d",Math.abs(a[1]-b[1])<4?"M"+a+"L"+b:"M"+a[0]+","+a[1]+" C"+mx+","+a[1]+" "+mx+","+b[1]+" "+b[0]+","+b[1]);
+    if(cls)p.setAttribute("class",cls);svg.appendChild(p);
+    if(!reduce&&!/dot/.test(cls||"")){var L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;p.getBoundingClientRect();p.style.transition="stroke-dashoffset .32s cubic-bezier(.4,0,.2,1)";p.style.strokeDashoffset=0;}
+    else if(!reduce){p.style.opacity=0;p.style.transition="opacity .32s";p.getBoundingClientRect();p.style.opacity=1}
+    return p;}
+  function typer(el,text,ms,T,t0){for(var i=1;i<=text.length;i++)(function(i){T.at(t0+i*ms,function(){el.textContent=text.slice(0,i)})})(i);return t0+text.length*ms;}
+  function Demo(root,build,total){
+    var timers=[],on=false;
+    var T={at:function(t,f){if(reduce){f();return}timers.push(setTimeout(f,t))}};
+    function stop(){timers.forEach(clearTimeout);timers=[];on=false}
+    function play(){stop();on=true;build(T,root);if(!reduce)timers.push(setTimeout(play,total))}
+    if(reduce){play();return}
+    new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){if(!on)play()}else stop()})},{threshold:.25}).observe(root);
+    document.addEventListener("visibilitychange",function(){if(document.hidden)stop()});
+  }
+
+  /* 1. Hero: a trail grows; the phone saves a quote into it. */
+  var H=document.getElementById("d-hero");
+  Demo(H,function(T,r){
+    var main=$(r,".main"),svg=$(r,"[data-lines]"),s=$(r,"[data-search]"),tl=$(r,"[data-tl]"),cnt=$(r,"[data-count]");
+    var c=function(k){return $(r,'[data-c="'+k+'"]')};
+    svg.innerHTML="";$$(r,".card").forEach(function(e){e.classList.add("hide");e.classList.remove("sel")});
+    $$(tl,".row").forEach(function(e,i){if(i>1)e.remove()});cnt.textContent="1";
+    $(r,'[data-r="q"]').classList.add("new");$(r,"[data-tab1]").style.display="none";
+    $(r,"[data-g2]").classList.add("off");$(r,'[data-l="sup"]').classList.add("off");
+    $(r,"[data-toast]").classList.remove("on");$(r,"[data-share]").classList.remove("hot");
+    $(r,"[data-ptoast]").classList.remove("on");$(r,"[data-pq]").classList.remove("hl");
+    s.classList.add("typing");s.textContent="";
+    function addRow(t,txt,cls){var d=document.createElement("div");d.className="row new "+(cls||"");d.innerHTML='<span class="t">'+t+'</span><span>'+txt+'</span>'+(cls?'<span class="s">PHONE</span>':"");tl.appendChild(d);d.getBoundingClientRect();d.classList.remove("new");cnt.textContent=String(tl.querySelectorAll(".row:not(.day)").length)}
+    var t=typer(s,"why do starters fail in winter",45,T,300);
+    T.at(t+300,function(){s.classList.remove("typing");s.textContent="Search or enter an address";c("q").classList.remove("hide");$(r,'[data-r="q"]').classList.remove("new")});
+    T.at(t+1300,function(){c("p1").classList.remove("hide");line(svg,center(main,c("q"),"r"),center(main,c("p1"),"l"));addRow("02:05","Keeping a starter in a cold…");$(r,"[data-tab1]").style.display=""});
+    T.at(t+2500,function(){c("p2").classList.remove("hide");line(svg,center(main,c("p1"),"b"),center(main,c("p2"),"t"));addRow("02:11","Microbial ecology of sourdough")});
+    T.at(t+3600,function(){$(r,"[data-pq]").classList.add("hl")});
+    T.at(t+4300,function(){var b=$(r,"[data-pcap]");b.classList.add("press");$(r,"[data-pflash]").classList.remove("go");void $(r,"[data-pflash]").offsetWidth;$(r,"[data-pflash]").classList.add("go")});
+    T.at(t+4500,function(){$(r,"[data-pcap]").classList.remove("press");$(r,"[data-ptoast]").classList.add("on")});
+    T.at(t+5400,function(){c("c1").classList.remove("hide");line(svg,center(main,c("p1"),"l"),center(main,c("c1"),"r"),"dot");addRow("02:14","“Below 24 °C activity…”","ph")});
+    T.at(t+6600,function(){$(r,"[data-ptoast]").classList.remove("on");$(r,"[data-g2]").classList.remove("off");c("n1").classList.remove("hide")});
+    T.at(t+7400,function(){c("q2").classList.remove("hide");line(svg,center(main,c("n1"),"b"),center(main,c("q2"),"t"),"drawn");});
+    T.at(t+7800,function(){var l=$(r,'[data-l="sup"]'),a=center(main,c("n1"),"b"),b=center(main,c("q2"),"t");l.style.left=(a[0]+8)+"px";l.style.top=((a[1]+b[1])/2-8)+"px";l.classList.remove("off")});
+    T.at(t+9000,function(){$(r,"[data-share]").classList.add("hot")});
+    T.at(t+9500,function(){$(r,"[data-toast]").classList.add("on")});
+    T.at(t+12200,function(){$(r,"[data-toast]").classList.remove("on");$(r,"[data-share]").classList.remove("hot")});
+  },14200);
+
+  /* 2. Zoom ladder: page, Mosaic, Gallery, canvas, and back. */
+  var L=document.getElementById("d-ladder");
+  var W=1118,Hh=668;
+  var LV={
+    page:   [[0,0,W,Hh,1]],
+    mosaic: [[12,12,541,316,1],[565,12,541,316,1],[12,340,541,316,1],[565,340,541,316,1]],
+    gallery:[[60,120,230,144,1],[310,120,230,144,1],[560,120,230,144,1],[810,120,230,144,1],[60,290,230,144,1],[310,290,230,144,1]],
+    canvas: [[70,110,180,112,1],[330,110,180,112,1],[330,290,180,112,1],[600,110,180,112,1],[600,290,180,112,0],[70,290,180,112,0]]
+  };
+  var ORDER={page:[0],mosaic:[0,1,2,3],gallery:[0,1,2,3,4,5],canvas:[0,1,2,3,4,5]};
+  Demo(L,function(T,r){
+    var ps=$$(r,".page"),lad=$$(r,"[data-ladder] span"),svg=$(r,"[data-lines]"),g=$(r,"[data-lgrid]"),toast=$(r,"[data-ltoast]");
+    function go(lv,fast){
+      lad.forEach(function(s,i){s.classList.toggle("on",["page","mosaic","gallery","canvas"][i]===lv)});
+      ps.forEach(function(p,i){var k=ORDER[lv].indexOf(i),v=k<0?null:LV[lv][k];
+        p.style.transitionDuration=fast?"200ms":"320ms";
+        if(!v){p.style.opacity=0;return}
+        p.style.left=v[0]+"px";p.style.top=v[1]+"px";p.style.width=v[2]+"px";p.style.height=v[3]+"px";p.style.opacity=v[4];});
+      g.classList.toggle("off",lv!=="canvas");svg.innerHTML="";toast.classList.remove("on");
+    }
+    ps.forEach(function(p){p.style.transitionDuration="0ms"});go("page",true);
+    ps.forEach(function(p,i){if(i)p.style.opacity=0});
+    T.at(1600,function(){go("mosaic")});
+    T.at(3300,function(){go("gallery")});
+    T.at(5000,function(){go("canvas")});
+    T.at(5450,function(){var m=$(r,".main");line(svg,center(m,ps[0],"r"),center(m,ps[1],"l"));line(svg,center(m,ps[1],"b"),center(m,ps[2],"t"));line(svg,center(m,ps[1],"r"),center(m,ps[3],"l"),"drawn")});
+    T.at(5900,function(){toast.classList.add("on")});
+    T.at(8600,function(){go("gallery",true)});
+    T.at(9000,function(){go("mosaic",true)});
+    T.at(9400,function(){go("page",true)});
+  },11000);
+
+  /* 3. Mosaic: sound follows the tile you pick; a loop is set and saved. */
+  var M=document.getElementById("d-mosaic");
+  Demo(M,function(T,r){
+    var ts=$$(r,".tile"),chip=$(r,"[data-mchip]"),toast=$(r,"[data-mtoast]");
+    function pick(i){ts.forEach(function(t,j){t.classList.toggle("on",i===j)})}
+    ts.forEach(function(t){t.classList.remove("looping")});chip.classList.add("off");toast.classList.remove("on");pick(0);
+    T.at(2400,function(){pick(2)});
+    T.at(4600,function(){pick(1)});
+    T.at(5600,function(){ts[1].classList.add("looping");chip.classList.remove("off")});
+    T.at(8200,function(){toast.classList.add("on")});
+    T.at(10600,function(){toast.classList.remove("on")});
+    T.at(11200,function(){pick(3)});
+  },13600);
+
+  /* 4. Recall: the CommandBar finds a card by its order in the trail. */
+  var R=document.getElementById("d-recall");
+  Demo(R,function(T,r){
+    var cmd=$(r,"[data-cmd]"),tx=$(r,"[data-ctext]"),its=$$(r,".cmd .it"),sel=$(r,"[data-csel]"),scrim=$(r,"[data-scrim]"),target=$(r,"[data-rt]");
+    tx.textContent="";its.forEach(function(i){i.classList.remove("on")});sel.style.opacity=0;cmd.classList.remove("on");scrim.classList.add("off");target.classList.remove("sel");
+    function selAt(i){sel.style.top=(its[i].offsetTop-1)+"px";sel.style.opacity=1}
+    T.at(700,function(){cmd.classList.add("on");scrim.classList.remove("off")});
+    var t=typer(tx,"after the deep-sea article",55,T,1200);
+    T.at(t+150,function(){its[0].classList.add("on")});T.at(t+230,function(){its[1].classList.add("on")});T.at(t+310,function(){its[2].classList.add("on")});T.at(t+390,function(){its[3].classList.add("on");selAt(0)});
+    T.at(t+1200,function(){selAt(1)});
+    T.at(t+2100,function(){cmd.classList.remove("on");scrim.classList.add("off");target.classList.add("sel")});
+  },10500);
+
+  /* 5. Share: save one file, send it, the friend replays it. */
+  var S=document.getElementById("d-send");
+  Demo(S,function(T,r){
+    var snd=$(r,"[data-sender]");snd.style.filter="";snd.style.transition="filter .32s";var sheet=$(r,"[data-sheet]"),note=$(r,"[data-snote]"),go=$(r,"[data-sgo]"),btn=$(r,"[data-sbtn]"),file=$(r,"[data-file]"),fr=$(r,"[data-friend]");
+    var fc=$$(r,"[data-f]"),svg=$(fr,"[data-lines]"),fm=$(fr,".main"),rs=$(r,"[data-rs]"),rc=$(r,"[data-rc]"),step=$(r,"[data-step]"),ftl=$(r,"[data-ftl]");
+    sheet.classList.remove("on");note.textContent="";btn.classList.remove("hot");fr.classList.add("off");file.style.transition="none";file.style.opacity=0;file.style.left="520px";file.style.top="300px";
+    fc.forEach(function(c){c.classList.add("hide");c.classList.remove("sel")});svg.innerHTML="";rs.textContent="STEP 0 OF 4";rc.textContent="";step.textContent="0 / 4";ftl.innerHTML="";
+    T.at(600,function(){btn.classList.add("hot");sheet.classList.add("on")});
+    var t=typer(note,"Winter is solved. Still stuck on hydration. Anything on 100% vs 80%?",32,T,1100);
+    T.at(t+400,function(){go.classList.add("press")});
+    T.at(t+550,function(){go.classList.remove("press");sheet.classList.remove("on");btn.classList.remove("hot");file.style.opacity=1});
+    T.at(t+900,function(){file.style.transition="";file.style.left="880px";file.style.top="150px"});
+    T.at(t+2100,function(){file.style.opacity=0;fr.classList.remove("off");snd.style.filter="brightness(.4)"});
+    var caps=["Sven asked: “Why do starters fail in winter?”","Sven opened “Keeping a starter in a cold kitchen”","Sven saved a quote from reddit.com, on his phone","Sven wrote a note: “80% felt easier to handle in winter.”"];
+    var rows=["Why do starters fail in winter?","Keeping a starter in a cold kitchen","“Below 24 °C activity slows…”","80% felt easier to handle in…"];
+    var t2=t+2900;
+    caps.forEach(function(cap,i){
+      T.at(t2+i*1500,function(){fc.forEach(function(c){c.classList.remove("sel")});fc[i].classList.remove("hide");fc[i].classList.add("sel");
+        rs.textContent="STEP "+(i+1)+" OF 4 · NOV 5";step.textContent=(i+1)+" / 4";
+        var d=document.createElement("div");d.className="row new";d.innerHTML='<span class="t">'+(i+1)+'</span><span>'+rows[i]+'</span>';ftl.appendChild(d);d.getBoundingClientRect();d.classList.remove("new");
+        if(i===1)line(svg,center(fm,fc[0],"r"),center(fm,fc[1],"l"));
+        if(i===2)line(svg,center(fm,fc[1],"l"),center(fm,fc[2],"r"),"dot");
+        if(i===3)line(svg,center(fm,fc[2],"r"),center(fm,fc[3],"l"),"drawn sig");});
+      typer(rc,cap,18,T,t2+i*1500+120);
+    });
+  },17500);
+
+  /* 6. Phones: capture on one, it shows up on the synced trail. */
+  var P=document.getElementById("d-phone");
+  Demo(P,function(T,r){
+    var q=$(r,"[data-pq]"),b=$(r,"[data-pcap]"),f=$(r,"[data-pflash]"),toast=$(r,"[data-ptoast]"),nw=$(r,"[data-pnew]");
+    q.classList.remove("hl");toast.classList.remove("on");nw.style.opacity=0;nw.style.transform="translateY(8px)";
+    T.at(1000,function(){q.classList.add("hl")});
+    T.at(2000,function(){b.classList.add("press");f.classList.remove("go");void f.offsetWidth;f.classList.add("go")});
+    T.at(2200,function(){b.classList.remove("press");toast.classList.add("on")});
+    T.at(3400,function(){nw.style.opacity=1;nw.style.transform="none"});
+    T.at(5600,function(){toast.classList.remove("on")});
+  },8000);
 })();
 </script>
 <script>
