@@ -57,6 +57,11 @@ ASK AI (OPTIONAL)
 • Ask questions about the page you're reading. Use the built-in demo, your own Grok key, or your own model server.
 • NODE asks before sending any page text to an AI service.
 
+## What's new (1.0.1)
+• Paste works in the address field again.
+• Address suggestions show each page once.
+• On Android, the address field stays above the keyboard.
+
 ## What's new (1.0.0)
 First release.
 

@@ -59,3 +59,7 @@ eas build -p all --profile production
 - Check in Play Console that the app shows as registered for Android developer verification.
 - Apply to Apple for the default browser setting (`com.apple.developer.web-browser`). It needs the App Store link.
 - Before August 2027: move to Android target SDK 37. That adds the local network permission and the large-screen rules.
+
+## After a version is approved
+
+Apple closes a version number once it is approved. Before the next store build, raise `expo.version` in `mobile/app.json` (1.0.0 → 1.0.1 for fixes, 1.1.0 for new features). Build numbers count up on their own (`appVersionSource: remote`, `autoIncrement`). Uploading with the old version fails with ITMS-90186 and ITMS-90062 (2026-12-24, build 8).
