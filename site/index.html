@@ -349,6 +349,10 @@ html[data-mode="fun"] #hero-stage .wp{background:radial-gradient(55% 65% at 20% 
 .dl-meta{display:flex;flex-direction:column;gap:2px;margin-top:-6px}
 .dl-meta a{color:var(--muted)}
 .dl-meta .soon{color:var(--signal)}
+.dl-meta a.soon{color:var(--signal)}
+.store a.app{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ink);border-radius:4px;background:var(--ink);color:#000;font:600 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;text-decoration:none}
+.store a.app:hover{background:#e6e6e6}
+.store a.app svg{width:14px;height:14px;fill:currentColor}
 .side nav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px}
 .side nav a{text-decoration:none;color:var(--muted);transition:color .12s}
 .side nav a:hover{color:var(--ink)}
@@ -404,7 +408,7 @@ main footer.site .wrap{padding:0}
       <a class="btn" href="/sample" data-track="hero-sample">Sample trail</a>
     </div>
     <div class="dl-meta">
-      <p class="tele" id="dl-file">Free · macOS · Windows · Linux · <span class="soon">iPhone and Android soon</span></p>
+      <p class="tele" id="dl-file">Free · macOS · Windows · Linux · <a class="soon" href="https://apps.apple.com/app/node-research-browser/id6839624539" data-track="app-store-side">iPhone and iPad</a> · Android soon</p>
       <p class="tele"><a href="#downloads" id="dl-other">All downloads</a> · <a href="https://github.com/westernCasa/node_browser/releases/tag/v0.13.0">Release notes</a></p>
     </div>
     <nav aria-label="Sections">
@@ -489,7 +493,7 @@ main footer.site .wrap{padding:0}
         </div>
       </div>
     </div>
-    <p class="cap tele" style="text-align:left">Live preview. The phone app is coming to iPhone and Android.</p>
+    <p class="cap tele" style="text-align:left">Live preview. NODE for iPhone and iPad is on the <a href="https://apps.apple.com/app/node-research-browser/id6839624539" data-track="app-store-hero">App Store</a>.</p>
   </div>
 
   <div class="sections">
@@ -665,7 +669,7 @@ main footer.site .wrap{padding:0}
   <section class="block" id="phone" aria-labelledby="h-phone">
     <div class="wrap">
       <div class="head">
-        <p class="kicker label"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>Coming soon</p>
+        <p class="kicker label"><svg class="mark" aria-hidden="true"><use href="#m"/></svg>iPhone and iPad</p>
         <h2 id="h-phone">NODE for your phone.</h2>
         <p>Save a quote on the bus. It's on your trail when you sit down at your computer.</p>
       </div>
@@ -701,7 +705,7 @@ main footer.site .wrap{padding:0}
           </div>
         </div>
       </div>
-      <div class="store"><span>iPhone and iPad <em>coming soon</em></span><span>Android <em>coming soon</em></span></div>
+      <div class="store"><a class="app" href="https://apps.apple.com/app/node-research-browser/id6839624539" data-track="app-store-phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.37 1.43c0 1.14-.42 2.2-1.25 3.16-.99 1.14-2.19 1.8-3.49 1.7a3.5 3.5 0 01-.03-.43c0-1.09.47-2.26 1.31-3.21.42-.48.95-.88 1.6-1.2.64-.31 1.25-.48 1.83-.52.02.17.03.33.03.5zm4.4 16.06c-.36.84-.79 1.6-1.29 2.31-.68.97-1.24 1.64-1.67 2.01-.67.61-1.38.93-2.15.94-.55 0-1.22-.16-1.99-.47-.78-.32-1.49-.47-2.15-.47-.69 0-1.43.15-2.22.47-.79.32-1.43.48-1.92.5-.74.03-1.47-.3-2.2-.97-.47-.4-1.05-1.1-1.75-2.08-.75-1.05-1.37-2.27-1.85-3.66-.52-1.5-.78-2.95-.78-4.36 0-1.61.35-3 1.04-4.17a6.1 6.1 0 012.18-2.2 5.86 5.86 0 012.95-.83c.58 0 1.34.18 2.28.53.94.35 1.54.53 1.8.53.2 0 .87-.21 2.02-.62 1.08-.39 2-.55 2.75-.49 2.03.16 3.56.97 4.57 2.42-1.82 1.1-2.72 2.65-2.7 4.63.02 1.55.58 2.83 1.68 3.86.5.47 1.05.84 1.66 1.1-.13.39-.27.76-.42 1.12z"/></svg>Download on the App Store</a><span>Android <em>coming soon</em></span></div>
     </div>
   </section>
   </div>
@@ -759,8 +763,8 @@ main footer.site .wrap{padding:0}
     <div class="wrap split">
       <div class="head">
         <h2 id="h-available">NODE 0.13.0 is live</h2>
-        <p>Free for Mac, Windows and Linux.</p>
-        <div class="store"><span>iPhone and iPad <em>soon</em></span><span>Android <em>soon</em></span></div>
+        <p>Free for Mac, Windows, Linux, iPhone and iPad.</p>
+        <div class="store"><a class="app" href="https://apps.apple.com/app/node-research-browser/id6839624539" data-track="app-store-downloads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.37 1.43c0 1.14-.42 2.2-1.25 3.16-.99 1.14-2.19 1.8-3.49 1.7a3.5 3.5 0 01-.03-.43c0-1.09.47-2.26 1.31-3.21.42-.48.95-.88 1.6-1.2.64-.31 1.25-.48 1.83-.52.02.17.03.33.03.5zm4.4 16.06c-.36.84-.79 1.6-1.29 2.31-.68.97-1.24 1.64-1.67 2.01-.67.61-1.38.93-2.15.94-.55 0-1.22-.16-1.99-.47-.78-.32-1.49-.47-2.15-.47-.69 0-1.43.15-2.22.47-.79.32-1.43.48-1.92.5-.74.03-1.47-.3-2.2-.97-.47-.4-1.05-1.1-1.75-2.08-.75-1.05-1.37-2.27-1.85-3.66-.52-1.5-.78-2.95-.78-4.36 0-1.61.35-3 1.04-4.17a6.1 6.1 0 012.18-2.2 5.86 5.86 0 012.95-.83c.58 0 1.34.18 2.28.53.94.35 1.54.53 1.8.53.2 0 .87-.21 2.02-.62 1.08-.39 2-.55 2.75-.49 2.03.16 3.56.97 4.57 2.42-1.82 1.1-2.72 2.65-2.7 4.63.02 1.55.58 2.83 1.68 3.86.5.47 1.05.84 1.66 1.1-.13.39-.27.76-.42 1.12z"/></svg>App Store</a><span>Android <em>soon</em></span></div>
       </div>
       <div>
         <ul class="downloads" id="downloads" aria-label="Downloads">
@@ -788,6 +792,11 @@ main footer.site .wrap{padding:0}
             <div class="dl-name"><span class="label">Linux · Debian, Ubuntu</span><span class="tele">NODE-0.13.0-linux-amd64.deb · 102 MB</span></div>
             <span class="tag" hidden>This computer</span>
             <a class="btn sm" href="https://github.com/westernCasa/node_browser/releases/download/v0.13.0/NODE-0.13.0-linux-amd64.deb" aria-label="Download for Linux · Debian, Ubuntu">Download</a>
+          </li>
+          <li class="dl-row" data-key="ios">
+            <div class="dl-name"><span class="label">iPhone and iPad</span><span class="tele">App Store · iOS 16.4 or later</span></div>
+            <span class="tag" hidden>This device</span>
+            <a class="btn sm" href="https://apps.apple.com/app/node-research-browser/id6839624539" aria-label="Get NODE on the App Store" data-track="app-store-row">App Store</a>
           </li>
         </ul>
         <dl class="rows" style="margin-top:28px">
@@ -846,7 +855,7 @@ main footer.site .wrap{padding:0}
     var f=files[key]; if(!f) return;
     var main=document.getElementById("dl-main");
     main.href=B+f.file; main.textContent="Download for "+f.name;
-    document.getElementById("dl-file").innerHTML=f.detail+" · "+f.size+" · Free · <span class=\"soon\">iPhone and Android soon</span>";
+    document.getElementById("dl-file").innerHTML=f.detail+" · "+f.size+" · Free · <a class=\"soon\" href=\"https://apps.apple.com/app/node-research-browser/id6839624539\">iPhone and iPad</a> · Android soon";
     document.getElementById("dl-other").textContent="Other platforms";
     var row=document.querySelector('.dl-row[data-key="'+key+'"]'); if(row){row.querySelector(".tag").hidden=false;}
   }
@@ -856,9 +865,14 @@ main footer.site .wrap{padding:0}
     var intel=macGpuIsIntel(); apply(intel?"mac-x64":"mac-arm64");
     if(uad&&uad.getHighEntropyValues){uad.getHighEntropyValues(["architecture"]).then(function(v){if(v&&v.architecture==="x86"&&!intel){var old=document.querySelector('.dl-row[data-key="mac-arm64"] .tag');if(old)old.hidden=true;apply("mac-x64")}}).catch(function(){})}
   }
+  else if(os==="mobile"&&(/iphone|ipad|ipod/i.test(ua)||(/mac/i.test(plat+ua)&&touch))){
+    var ab=document.getElementById("dl-main");ab.href="https://apps.apple.com/app/node-research-browser/id6839624539";ab.textContent="Download on the App Store";
+    document.getElementById("dl-file").innerHTML="Free · iPhone and iPad · also on Mac, Windows and Linux";
+    var ir=document.querySelector('.dl-row[data-key="ios"] .tag');if(ir)ir.hidden=false;
+  }
   else if(os==="mobile"){
     var mainBtn=document.getElementById("dl-main"), info=document.getElementById("dl-file");
-    info.innerHTML="NODE runs on Mac, Windows and Linux. <span class=\"soon\">The phone app is coming soon.</span>";
+    info.innerHTML="NODE runs on Mac, Windows, Linux, iPhone and iPad. <span class=\"soon\">Android is coming soon.</span>";
     mainBtn.textContent="Send to my computer"; mainBtn.href="#";
     mainBtn.addEventListener("click",function(e){
       e.preventDefault();
