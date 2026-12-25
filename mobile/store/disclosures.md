@@ -32,6 +32,8 @@ Everything else: not collected.
 
 The data is processed when the user asks for it. It is not used for analytics, ads, marketing or fraud prevention.
 
+Checked again 2026-12-24 for the features added since: the Paste row reads the clipboard only when tapped, and the text stays in the address field; downloads are saved on the phone; the lock uses the phone's own fingerprint, face or screen lock. None of these send data off the phone, so the table above doesn't change.
+
 ## Account deletion
 
 NODE has no accounts, so Apple 5.1.1(v) and Google's account deletion rule don't apply. The privacy policy says so.
