@@ -5372,7 +5372,7 @@ function shareSnapshot() {
 }
 function openTabCards(snap) {
   const urls = new Set(trailTabUrls());
-  return snap.cards.filter((c) => c.url && urls.has(c.url)).map((c) => c.id);
+  return snap.cards.filter((c) => c.url && c.kind !== "tab" && urls.has(c.url)).map((c) => c.id); // B156: a tab card is the tab itself
 }
 function shareFileInfo() {
   const snap = shareSnapshot();
