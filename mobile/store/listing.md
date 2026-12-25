@@ -80,3 +80,25 @@ Sizes:
 - Android phone: 1080×1920 or larger
 - Android tablet 7″ and 10″
 - Google feature graphic: 1024×500
+
+
+## Google Play (prepared 2026-12-24)
+
+**App name (30):** NODE Research Browser
+
+**Short description (80):** A research browser that keeps a trail of what you read, with notes and exports.
+
+**Full description (4,000):** the Description above, with these two lines changed for Android:
+- "The lock button hides your tabs and mutes sound right away. Coming back needs your fingerprint, face or screen lock."
+- "Your trails stay on your phone. If you pair NODE on your computer, they sync end-to-end encrypted."
+
+**Release notes (500), first release:**
+First release of NODE for Android. Search to start a trail, or pick up one you already started. Pages you read become cards on a canvas. Leave a note on where you left off. Export trails to Obsidian, Zotero or Notion.
+
+**Category:** Productivity. **Tags:** Browser, Productivity, Education. **Contact email:** sven@western.casa. **Website:** https://westerncasa.github.io/node_browser/
+
+**Graphics** (made 2026-12-24 from the real app, demo trails on the fictional Abyssal Notes site):
+- App icon 512×512 (from `assets/icon.png`).
+- Feature graphic 1024×500.
+- Phone screenshots 1080×2160 (Play allows up to 2:1), same six captions as the App Store set.
+- Tablet screenshots: optional. The 13-inch iPad set (2064×2752) fits Play's 10-inch slot if wanted.
