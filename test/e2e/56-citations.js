@@ -83,7 +83,7 @@ fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ firstRun
   await app.evaluate((_e, f) => global.nodeTest.openSharedTrail(f), file);
   await sleep(2500);
   const opened = await ui.evaluate(() => window.scout.trailGet());
-  const oc = opened.cards.find((x) => /paper\.html/.test(x.url || ""));
+  const oc = opened.cards.find((x) => x.kind === "page" && /paper\.html/.test(x.url || "")); // B156: not the tab card
   check("opening the file brings the details back", opened.trail.readonly === true && oc?.cite?.doi === "10.1016/j.jcs.2024.01.002", JSON.stringify(oc?.cite));
   const bib2 = path.join(OUT, "Opened.bib");
   await app.evaluate((_e, f) => global.nodeTest.setCitationSavePath(f), bib2);

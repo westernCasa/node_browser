@@ -33,7 +33,7 @@ fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ firstRun
   let card = null;
   for (let i = 0; i < 20 && !card?.shot; i++) {
     await sleep(300);
-    card = (await ui.evaluate(() => window.scout.trailGet())).cards.find((c) => c.url === url);
+    card = (await ui.evaluate(() => window.scout.trailGet())).cards.find((c) => c.kind === "page" && c.url === url);
   }
   const trail = (await ui.evaluate(() => window.scout.trailGet())).trail.id;
   const file = card?.shot && path.join(userData, "trails", trail, "files", card.shot.file);

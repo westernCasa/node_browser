@@ -64,7 +64,7 @@ fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ firstRun
   await sleep(1200);
   const kind = await ui.evaluate((u) => {
     const snap = trailCanvas.data;
-    const c = snap.cards.find((x) => x.url === u);
+    const c = snap.cards.find((x) => x.kind === "page" && x.url === u); // B156: not the tab card
     return document.querySelector(`#canvas .cv-card[data-id="${c?.id}"] .cv-card-kind`)?.textContent || "";
   }, two);
   check("its card says Reminder", /Reminder/.test(kind), kind);

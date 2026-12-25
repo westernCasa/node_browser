@@ -37,7 +37,7 @@ const PAGE = "http://127.0.0.1:8765/article.html";
   await ui.evaluate(() => refreshCanvasData());
   await sleep(600);
   let s = await snap();
-  const page = s.cards.find((c) => c.url === PAGE);
+  const page = s.cards.find((c) => c.kind === "page" && c.url === PAGE); // B156: not the tab card
   check("the page is a card", Boolean(page));
 
   check("the canvas has a Resume note button", await ui.evaluate(() => [...document.querySelectorAll(".cv-act")].some((b) => b.textContent === "Resume note" && !b.hidden)));
