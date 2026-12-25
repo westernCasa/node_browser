@@ -151,7 +151,7 @@
     return `${d.getDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   };
   const secsText = (s) => String(s).split(":").reduce((n, p) => n * 60 + Number(p), 0);
-  const KIND_LABEL = { page: "Page", video: "Video", capture: "Capture", report: "Report", question: "Question", note: "Note", voice: "Voice", search: "Search", media: "Media", moment: "Moment" };
+  const KIND_LABEL = { page: "Page", video: "Video", capture: "Capture", report: "Report", question: "Question", note: "Note", voice: "Voice", search: "Search", media: "Media", moment: "Moment", tab: "Tab" };
   const MEDIA_LABEL = { image: "Image", screenshot: "Screenshot", video: "Video", audio: "Audio" };
   // B124: cards can be resized from their corner, within these limits; at
   // BIG_W × BIG_H or more a page card shows its details too.
@@ -719,7 +719,13 @@
       });
       vp.addEventListener("dblclick", (e) => {
         const name = e.target.closest?.(".cv-group-name");
-        if (name && !this.readonly) this.openRename(name.closest(".cv-group").dataset.id);
+        if (name && !this.readonly) return this.openRename(name.closest(".cv-group").dataset.id);
+        // B156: a double-click on an empty part of the canvas opens a new tab card there.
+        const under = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+        if (this.readonly || this.replay || !this.hooks.tabNew || under.closest?.(".cv-card, .cv-line-label, .cv-edit, .cv-menu, button, input, textarea")) return;
+        if (this.tool !== "select" && this.tool !== "hand") return;
+        e.preventDefault();
+        this.openTabEditor(world(e));
       });
       // Put on canvas by dragging a timeline row here (B104).
       // B114: a Library item dragged from the Library, or image, video and
@@ -1072,7 +1078,7 @@
       if (pv) el.classList.add("open");
 
       const head = h("div", "cv-card-head");
-      const icon = c.url && ["page", "video", "moment", "media", "capture"].includes(c.kind) ? siteIcon(c.url, "site-icon cv-site-icon") : null;
+      const icon = c.url && ["page", "video", "moment", "media", "capture", "tab"].includes(c.kind) ? siteIcon(c.url, "site-icon cv-site-icon") : null;
       if (icon) head.append(icon);
       const label = [c.kind === "media" ? MEDIA_LABEL[c.media] || "Media" : KIND_LABEL[c.kind] || "Card"];
       if (c.kind === "media" && c.url) label.push(hostOf(c.url));
@@ -1085,8 +1091,14 @@
         label.push(c.status === "resolved" ? "Resolved" : "Open", `${n} ${n === 1 ? "reply" : "replies"}`);
       }
       if (c.kind === "report" && c.sources?.length) label.push(`${c.sources.length} sources`);
+      // B156: a tab card: its site, Open or Closed, and how many pages.
+      const tf = c.kind === "tab" && root.NodeTabCard ? root.NodeTabCard.face(c, c.history) : null;
+      if (tf) label.push(tf.host, tf.count);
       head.append(h("span", "cv-card-kind", label.filter(Boolean).join(" · ")));
-      if (pv) head.append(h("span", "cv-tab-mark", "Tab"));
+      if (tf) {
+        el.classList.toggle("closed", c.closed === true);
+        head.append(h("span", `cv-tab-state${c.closed ? " closed" : ""}`, tf.state));
+      } else if (pv) head.append(h("span", "cv-tab-mark", "Tab"));
       el.append(head);
 
       const md = mediaOf(c, this.data?.trail?.id);
@@ -1108,11 +1120,12 @@
         el.append(img);
       }
       const title =
-        c.kind === "note" ? "" : c.kind === "capture" && c.quote ? `“${c.quote}”` : c.title || c.text || (c.url ? hostOf(c.url) : KIND_LABEL[c.kind]);
+        tf ? tf.title : c.kind === "note" ? "" : c.kind === "capture" && c.quote ? `“${c.quote}”` : c.title || c.text || (c.url ? hostOf(c.url) : KIND_LABEL[c.kind]);
       // B153: a note shows its formatting and font; long ones scroll inside.
       if (c.kind === "note") el.append(noteBody(c.text, c.font));
       else el.append(h("div", "cv-card-title", title || ""));
       if (c.kind === "question" && c.points?.length) el.append(this.pointsEl(c)); // B154
+      if (tf) el.append(this.tabPagesEl(c, tf)); // B156
       if (c.kind === "moment") el.append(...this.momentParts(c));
       const sub = md || c.kind === "moment" ? "" : this.cardSub(c);
       // B124: a card made bigger shows more: the excerpt even with a picture,
@@ -1178,8 +1191,31 @@
         grip.title = "Drag to resize";
         el.append(grip);
       }
-      el.setAttribute("aria-label", `${KIND_LABEL[c.kind] || "Card"}: ${title || ""}${pv ? ", open in a tab" : ""}`);
+      el.setAttribute("aria-label", `${KIND_LABEL[c.kind] || "Card"}: ${title || ""}${tf ? `, ${tf.state.toLowerCase()}${tf.count ? `, ${tf.count}` : ""}` : pv ? ", open in a tab" : ""}`);
       return el;
+    }
+
+    // B156: a tab card's pages, newest first (the page it shows now first).
+    // Clicking one opens it in the card's tab.
+    tabPagesEl(c, tf) {
+      const list = h("ol", "cv-tab-pages");
+      list.setAttribute("aria-label", "Pages in this tab");
+      tf.pages.forEach((p, i) => {
+        const li = h("li", `cv-tab-page${i === 0 ? " now" : ""}`);
+        const b = h("button", "cv-tab-page-btn cv-media-ctl");
+        b.type = "button";
+        b.title = p.url;
+        b.append(siteIcon(p.url, "site-icon"), h("span", "cv-tab-page-title", p.title));
+        b.addEventListener("pointerdown", (e) => e.stopPropagation());
+        b.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (!this.replay) this.hooks.tabOpen?.(c.id, i === 0 ? "" : p.url);
+        });
+        li.append(b);
+        list.append(li);
+      });
+      if (tf.more) list.append(h("li", "cv-tab-more", `${tf.more} more`));
+      return list;
     }
 
     // B88: a moment's times (click to change them), the captions shown
@@ -1492,6 +1528,39 @@
         } else if (e.key === "Escape") finish(false);
       });
       box.addEventListener("blur", () => finish(true));
+      this.el.append(box);
+      box.focus();
+    }
+
+    // B156: the new tab card's address field, where the person double-clicked.
+    // Enter opens the address or search in a tab tied to a new card; Esc or
+    // an empty field keeps nothing.
+    openTabEditor(p) {
+      this.closeMenu();
+      const at = this.toScreen(p.x, p.y);
+      const box = h("input", "cv-edit cv-edit-tab");
+      box.type = "text";
+      box.placeholder = "Search or enter address";
+      box.setAttribute("aria-label", "New tab: search or enter address");
+      box.spellcheck = false;
+      box.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px) translate(-50%, -50%)`;
+      let done = false;
+      const finish = async (keep) => {
+        if (done) return;
+        done = true;
+        const v = box.value.trim();
+        box.remove();
+        if (keep && v) this.apply(await this.hooks.tabNew?.({ x: p.x, y: p.y, text: v }));
+        else this.vp.focus({ preventScroll: true });
+      };
+      box.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") {
+          e.preventDefault();
+          finish(true);
+        } else if (e.key === "Escape") finish(false);
+      });
+      box.addEventListener("blur", () => finish(false));
       this.el.append(box);
       box.focus();
     }
@@ -2233,6 +2302,7 @@
 
     openCard(id) {
       const c = this.data?.cards.find((k) => k.id === id);
+      if (c?.kind === "tab") return this.hooks.tabOpen?.(c.id, ""); // B156: its tab, or reopens it
       if (!c?.url) return;
       this.hooks.open?.(c, this.previews[c.url] || null);
     }

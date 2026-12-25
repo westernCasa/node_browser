@@ -518,7 +518,7 @@ function merge(base, incoming, answers = {}) {
 // payment pages, screenshots (only the capture's text and source go in).
 
 const FORMAT_V2 = 2;
-const SIZE_V2 = { page: [260, 200], video: [260, 220], capture: [260, 210], report: [260, 240], question: [260, 170], note: [260, 150], voice: [260, 170], search: [260, 140], media: [300, 240], moment: [280, 190] };
+const SIZE_V2 = { page: [260, 200], video: [260, 220], capture: [260, 210], report: [260, 240], question: [260, 170], note: [260, 150], voice: [260, 170], search: [260, 140], media: [300, 240], moment: [280, 190], tab: [300, 290] }; // B156: tab
 // Saved copies (B87): "7 Nov 2026 21:40".
 const copyTime = (t) => {
   const d = new Date(t);
@@ -568,6 +568,8 @@ function cardHeading(c) {
       return `### [${mdText(c.title || c.url)}](${c.url}) · video`;
     case "search":
       return `### [${mdText(c.title || `Search: ${c.query || ""}`)}](${c.url}) · search`;
+    case "tab": // B156
+      return c.url ? `### [${mdText(c.title || c.url)}](${c.url}) · tab` : `### Tab: ${mdText(c.title || "New tab")}`;
     case "moment":
       return `### [${mdText(c.title || c.url)}](${c.url}) · moment ${clockOf(c.a)}–${clockOf(c.b)}`;
     case "capture":
@@ -636,6 +638,12 @@ function cardBody(c, packed = {}) {
       if (c.cite) out.push(Cite.citeLine(c.cite));
       // B135: the page's picture, in the package.
       if (packLink("page picture", pk.picture)) out.push(`Picture: ${packLink("page picture", pk.picture)}`);
+      break;
+    }
+    case "tab": {
+      // B156: "Closed", then the tab's pages, newest first.
+      if (c.closed) out.push("Closed");
+      for (const p of (c.history || []).slice(0, 200)) if (cleanUrl(p.url) && !isSensitiveUrl(p.url)) out.push(`- [${mdText(p.title || p.url)}](${p.url})`);
       break;
     }
     case "video":
@@ -928,6 +936,7 @@ function guessKind(head) {
   if (/^Voice note/i.test(head)) return "voice";
   if (/^\[.*\]\(.*\)\s*·\s*video$/.test(head)) return "video";
   if (/^\[.*\]\(.*\)\s*·\s*search$/.test(head)) return "search";
+  if (/^\[.*\]\(.*\)\s*·\s*tab$/.test(head) || /^Tab:\s/.test(head)) return "tab"; // B156
   if (/^\[.*\]\(.*\)\s*·\s*moment \d/.test(head)) return "moment";
   if (/^\[.*\]\(.*\)/.test(head)) return "page";
   return "note";
@@ -980,6 +989,14 @@ function readCard(raw) {
     case "search":
       c.query = (c.title || "").replace(/^Search:\s*/, "");
       break;
+    case "tab": {
+      // B156: its pages, newest first, kept on the card (a file has no events).
+      if (!link) c.title = raw.head.replace(/^Tab:\s*/, "");
+      c.closed = b.includes("Closed");
+      c.history = b.map((l) => /^- \[(.*)\]\((https?:\/\/\S+)\)$/.exec(l)).filter(Boolean).slice(0, 200).map((m) => ({ url: m[2], title: m[1] }));
+      if (!c.url) c.url = "";
+      break;
+    }
     case "moment": {
       const m = raw.head.match(/·\s*moment ([\d:]+)–([\d:]+)\s*$/);
       if (m) Object.assign(c, { a: secsOf(m[1]), b: secsOf(m[2]) });

@@ -45,6 +45,9 @@ Status: draft, Nov 5 2026 (media cards added the same day, B114). Replaces the v
 | media, video or audio from the web | `### [Title](media address) · video clip` (or `· audio`) | `From [site](page address)` |
 | media, screenshot or a file from the computer | `### Screenshot: Title` (or `Image:`, `Video:`, `Audio:`) | `From [site](page address)` if any, then `Spot: …` for a screenshot (B134), then `The file stayed on the sender's computer.` (a screenshot with a spot adds `NODE draws it again from the page.`) |
 | moment | `### [Title](page address) · moment 41:12–42:30` | `> captions shown during the moment`, if the site had captions |
+| tab | `### [Title](url) · tab` (`### Tab: New tab` before its first page) | `Closed` if the tab was closed, then one line per page it showed, newest first: `- [Title](url)` (200 at most) |
+
+Tab cards (B156, added 2026-12-25) keep `node-trail: 2`: the layout comment says `type:tab`. Sign-in, account and payment pages are never in a tab's list. Readers that don't know tab cards see a page card with a list of links.
 
 Offline items (B96, added 2026-12-03) keep `node-trail: 2`: a media card (a photo, scan or recording) can have the line `Archive: <archive or library> · Box <box> · Folder <folder> · Page <page>`, each part only when known, the archive's name first and unlabelled. The phone's own copy of the file never goes in the trail file.
 

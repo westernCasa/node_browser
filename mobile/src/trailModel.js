@@ -6,6 +6,7 @@ const ResearchExport = require("../../core/research-export");
 const Replay = require("../../core/replay");
 const { isSensitiveUrl } = require("../../core/urls");
 const ResumeNote = require("../../core/resume-note");
+const TabCard = require("../../core/tab-card");
 
 const FILE_MAX = 5 * 1024 * 1024; // same limit as desktop
 const NOTE_MAX = 300;
@@ -65,10 +66,16 @@ function hostOf(url) {
   return m ? m[1].replace(/^www\./, "") : "";
 }
 
-const KIND_LABEL = { page: "page", video: "video", capture: "capture", report: "report", question: "question", note: "note", voice: "voice note", search: "search", media: "media" };
+const KIND_LABEL = { page: "page", video: "video", capture: "capture", report: "report", question: "question", note: "note", voice: "voice note", search: "search", media: "media", tab: "tab" };
 
 // What a card shows: a kicker, a title and up to a few lines of text.
 function cardFace(c) {
+  // B156: a tab card: its page now, Open or Closed, and the pages before it.
+  if (c.kind === "tab") {
+    const tf = TabCard.face(c, c.history);
+    const before = tf.pages.slice(1).map((p) => p.title);
+    return { kicker: ["tab", tf.host, tf.state.toLowerCase(), tf.count].filter(Boolean).join(" · "), title: tf.title, text: before.length ? `Before: ${before.join(" · ")}` : "", tab: tf };
+  }
   const title = TrailFile.cardTitle(c);
   let text = "";
   if (c.kind === "capture") text = c.quote ? `“${c.quote}”` : "";

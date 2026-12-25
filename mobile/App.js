@@ -21,6 +21,7 @@ const { spotUrl, goToSpotScript } = require("../core/spot");
 const PageMessages = require("./src/pageMessages");
 const SiteIconStore = require("./src/siteIconStore");
 const { createEngagement } = require("./src/engagement");
+const { createTabCards } = require("./src/tabCards");
 import { autoplayCall, CENTER_ON_TAP, extractCall, MUTE_ALL, PAUSE_FOR_LIMIT, readCall, RESUME, UNMUTE } from "./src/bridge";
 import { colors, ui, GLASS, MONO, TAP } from "./src/theme";
 import TabView from "./src/components/TabView";
@@ -295,6 +296,12 @@ function Browser({ services }) {
       },
     });
   }
+  // B156: every tab in a trail is a card on its canvas (src/tabCards.js).
+  const tabCards = useRef(null);
+  if (!tabCards.current) tabCards.current = createTabCards({ store: services.trails, onChange: () => setTrailVersion((v) => v + 1) });
+  useEffect(() => {
+    tabCards.current.start(); // phone tabs are not kept between runs
+  }, []);
   const onScreenRef = useRef([]); // tab ids on screen now, for time on page
   useEffect(() => {
     let front = AppState.currentState === "active";
@@ -485,6 +492,10 @@ function Browser({ services }) {
     if (!nav.loading && nav.url) {
       engagement.current.started(tabId, nav.url, { title: nav.title, openedFrom: before?.openedFrom || "" });
       engagement.current.title(tabId, nav.title);
+      // B156: the page goes on the tab's card.
+      const cid = tabCards.current.page(before, nav.url, nav.title);
+      tabCards.current.title(tabId, nav.url, nav.title);
+      if (cid && before?.card !== cid) updateTab(tabId, { card: cid });
     }
     // Single-page sites (m.youtube.com and similar) change address without a
     // new load, so onLoadEnd does not run: start the new page's media here.
@@ -648,11 +659,13 @@ function Browser({ services }) {
     [controller, services]
   );
 
-  const addTab = (url, activate = true, { fromTrail = false } = {}) => {
+  const addTab = (url, activate = true, { fromTrail = false, card = "", fromCard = false } = {}) => {
     // The page this tab was opened from: where its card goes (B104). Opened
     // from the trail screen: no source page.
     const from = fromTrail ? "" : tabById(activeRef.current)?.url || "";
-    const t = { ...newTab(url, services.research.current.id), openedFrom: /^https?:/i.test(from) ? from : "" };
+    // B156: the tab's card: one it reopens (card), or a new one near the
+    // card of the tab it was opened from.
+    const t = { ...newTab(url, services.research.current.id), openedFrom: /^https?:/i.test(from) ? from : "", ...(card ? { card } : {}), ...(!fromTrail && !fromCard && activeRef.current ? { openedFromTab: activeRef.current } : {}) };
     setTabs((list) => [...list, t]);
     if (activate) switchTo(t.id);
     return t.id;
@@ -724,6 +737,7 @@ function Browser({ services }) {
 
   const closeTab = (id) => {
     engagement.current.closed(id);
+    tabCards.current.closed(id); // B156: its card stays, marked Closed
     refs.current.delete(id);
     playback.closed(id);
     setTabs((list) => {
@@ -1011,6 +1025,22 @@ function Browser({ services }) {
               onSearch={(q) => {
                 setHome(false);
                 addTab(normalizeUrl(q), true, { fromTrail: true });
+              }}
+              onOpenTab={(card, page) => {
+                // B156: a tab card: its tab if open, else the tab opens again
+                // (a card still open on another device opens as a new tab).
+                const trail = services.research.current.id;
+                const open = tabCards.current.tabFor(trail, card.id);
+                setHome(false);
+                if (open && tabById(open)) {
+                  switchTo(open);
+                  if (page) refs.current.get(open)?.injectJavaScript(`window.location.href = ${JSON.stringify(page)}; true;`);
+                  return;
+                }
+                const url = page || card.url;
+                if (!url) return;
+                if (tabCards.current.canReopen(trail, card.id)) addTab(url, true, { card: card.id, fromCard: true });
+                else addTab(url, true, { fromTrail: true });
               }}
             />
           </SafeAreaView>
