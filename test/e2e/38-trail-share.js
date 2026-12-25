@@ -47,7 +47,8 @@ const saved = path.join(OUT, "Sourdough.trail.md");
   // Wait until the open tab's page is in the trail too (4 pages).
   for (let i = 0; i < 40 && (await ui.evaluate(async () => (await window.scout.researchGet()).trail.length)) < 4; i++) await sleep(250);
 
-  // B156: the open tab is a card too (6 cards in all).
+  // B156: the open tab is a card too; B157: the page with a note and a
+  // question on it (rye) is a card too (7 cards in all).
   // Two pages on the canvas, one with a token and tracking codes in its address.
   await ui.evaluate(async () => {
     await window.scout.trailPlace({ url: "https://example.com/starters?utm_source=x&page=2" });
@@ -57,9 +58,9 @@ const saved = path.join(OUT, "Sourdough.trail.md");
   await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.find((m) => m.label === "File").submenu.items.find((i) => i.label === "Share Trail…").click());
   await sleep(1200);
   check("File → Share Trail… opens the sheet in Menu → Trail", (await ui.isVisible("#share-sheet")) && (await ui.isVisible("#trail-pane")));
-  check("it says what always goes in: cards, groups and links", /^Always: 6 cards, 0 groups and \d+ links?\.$/.test(await ui.textContent("#share-always")), await ui.textContent("#share-always"));
+  check("it says what always goes in: cards, groups and links", /^Always: 7 cards, 0 groups and \d+ links?\.$/.test(await ui.textContent("#share-always")), await ui.textContent("#share-always"));
   check("Start here: the open question is chosen", (await ui.$eval("#share-start", (s) => s.options[s.selectedIndex].textContent)) === "Why do starters fail in winter?");
-  check("the timeline is on, with the pages not on the canvas counted", (await ui.isChecked("#share-timeline")) && /4 pages read, 1 of them not on the canvas/.test(await ui.textContent("#share-timeline-label")), await ui.textContent("#share-timeline-label"));
+  check("the timeline is on, with its pages counted (B157: all four are on the canvas)", (await ui.isChecked("#share-timeline")) && /^Timeline: 4 pages read$/.test(await ui.textContent("#share-timeline-label")), await ui.textContent("#share-timeline-label"));
   check("open tabs are off by default", !(await ui.isChecked("#share-tabs")) && /\(1\)/.test(await ui.textContent("#share-tabs-label")), await ui.textContent("#share-tabs-label"));
   check("without the share server, the share link part is hidden", !(await ui.isVisible("#share-link-box")) && (await ui.isVisible("#share-save")));
   await ui.fill("#share-note", "Winter is solved. Still stuck on hydration.");
@@ -68,14 +69,14 @@ const saved = path.join(OUT, "Sourdough.trail.md");
   check("the preview shows the file with the note", /^Winter is solved\. Still stuck on hydration\.$/m.test(await ui.textContent("#share-preview-text")));
   await ui.click("#share-save");
   await sleep(800);
-  check("Save File writes the file and says what is in it", fs.existsSync(saved) && /^Saved: Sourdough\.trail\.md · 6 cards, \d+ links?\./.test(await ui.textContent("#share-msg")), await ui.textContent("#share-msg"));
+  check("Save File writes the file and says what is in it", fs.existsSync(saved) && /^Saved: Sourdough\.trail\.md · 7 cards, \d+ links?\./.test(await ui.textContent("#share-msg")), await ui.textContent("#share-msg"));
 
   const text = fs.readFileSync(saved, "utf8");
   const back = T.parseTrailMd(text);
   check("the file is node-trail v2 with the name, sender, note and Start here", /^node-trail: 2$/m.test(text) && back.trail.name === "Sourdough" && back.trail.by === "Sven" && /Winter is solved/.test(back.trail.note) && back.cards.find((c) => c.id === back.trail.startHere)?.kind === "question");
   check("tracking codes and private tokens are removed", !text.includes("utm_source") && !text.includes("SECRET123") && back.cards.some((c) => c.url === "https://example.com/private?id=4"));
   check("the question goes in with its latest reply", /^### \? Why do starters fail in winter\?$/m.test(text) && /^Status: open · 2 replies · sourced$/m.test(text) && /^- Sven: Rye flour helps\.$/m.test(text), text.match(/Status:.*\n.*/)?.[0]);
-  check("the timeline lists the pages, the ones not on the canvas marked", /^## Timeline$/m.test(text) && /Rye and enzymes \(timeline only\)/.test(text));
+  check("the timeline lists the pages (rye is on the canvas now: it has a note)", /^## Timeline$/m.test(text) && /Rye and enzymes/.test(text.split(/^## Timeline$/m)[1] || "") && !/Rye and enzymes \(timeline only\)/.test(text));
   check("open tabs are left out unless ticked", !/^## Open tabs$/m.test(text));
   await ui.check("#share-tabs");
   await sleep(400);

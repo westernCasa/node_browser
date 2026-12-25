@@ -18,7 +18,7 @@
 const { isSensitiveUrl, hostOf } = require("./urls");
 const { cleanSpot } = require("./spot");
 const Prov = require("./provenance");
-const { placeNear } = require("./placement");
+const { placeInFlow } = require("./flow"); // B157: new cards go in a flow map
 const Cite = require("./citations");
 const NoteText = require("./note-text");
 const Resume = require("./resume-note");
@@ -536,10 +536,35 @@ class TrailStore {
   }
   // B126: a free spot for a w × h card next to another card (as B104 places
   // pages): { x, y }.
+  // B157: in the flow map, to the right of source (core/flow.js).
   spotNear(id, source, w, h) {
+    return this.flowSpot(id, source, w, h);
+  }
+  // B157: where a new w × h card goes in the flow: right of parent (the card
+  // it came from), below parent's other cards; with no parent, at the left
+  // edge under everything. { x, y }.
+  flowSpot(id, parent, w, h, { near } = {}) {
     const d = this.get(id);
     if (!d) return {};
-    return placeNear({ cards: d.cards.filter((c) => !c.removed), groups: d.groups }, source && !source.removed ? source : null, w, h, { near: this.below(id, w) });
+    return placeInFlow({ cards: d.cards.filter((c) => !c.removed), groups: d.groups, lines: d.lines }, parent && !parent.removed ? parent : null, w, h, { near });
+  }
+  // B157: the tab card that last showed a page (core/tab-card.js), or null.
+  tabCardFor(id, url) {
+    const t = this.load(id);
+    if (!t || !url) return null;
+    const e = t.events.findLast((x) => x.type === "navigated" && x.data?.url === url && this.card(id, x.card)?.kind === "tab");
+    const c = e && this.card(id, e.card);
+    return c && !c.removed ? c : null;
+  }
+  // B157: a page the person saved from, searched from, wrote about or asked
+  // about becomes a card (if it isn't one), in the flow after its tab card.
+  // Returns its card (a removed one stays removed), or null.
+  ensurePage(id, url, reason = "") {
+    if (!url || !isReading(url)) return null;
+    const have = this.pageCard(id, url);
+    if (have) return have.removed ? null : have;
+    const row = this.pageRows(id).find((r) => r.url === url);
+    return this.placePage(id, url, { title: row?.title || "", reason });
   }
   // A free spot under all cards, left-aligned. Used until B104 places cards.
   below(id, w = 260) {
@@ -623,26 +648,18 @@ class TrailStore {
   // with its lines. near: the middle of the screen, in world units, used when
   // there is no source card. reason: what made it a card (dwell, scroll,
   // capture, link, ask, tab-open, put). Returns the card, or null.
-  placePage(id, url, { title = "", keywords = [], from = "", via = null, played = false, near, reason = "", at = this.now(), x, y } = {}) {
+  placePage(id, url, { title = "", keywords = [], from = "", via = null, played = false, near, reason = "", at = this.now(), x, y, tab = "" } = {}) {
     const d = this.get(id);
     if (!d || d.trail.readonly || !url || isSensitiveUrl(url) || !isReading(url)) return null;
     const have = this.pageCard(id, url);
     if (have && !have.removed) return have;
     if (have) return this.restoreCard(id, have.id, { at, x, y });
     const [w, h] = SIZE.page;
-    // The source: the page (or search, B106) it was opened from.
-    const source = from && from !== url ? this.pageCard(id, from) || this.searchCardFor(id, from) : null;
-    let pos = typeof x === "number" && typeof y === "number" ? { x, y, moves: [] } : null;
-    if (!pos) {
-      const view = { cards: d.cards.filter((c) => !c.removed), groups: d.groups };
-      pos = placeNear(view, source && !source.removed ? source : null, w, h, { near: near || this.below(id, w) });
-      for (const m of pos.moves) {
-        const o = (m.kind === "group" ? d.groups : d.cards).find((k) => k.id === m.id);
-        if (!o) continue;
-        if (typeof m.y === "number") o.y = m.y;
-        if (typeof m.h === "number") o.h = m.h;
-      }
-    }
+    // The source: the page (or search, B106) it was opened from, else
+    // (B157) the tab card it was read in.
+    let source = from && from !== url ? this.pageCard(id, from) || this.searchCardFor(id, from) : null;
+    if (!source || source.removed) source = (tab && this.card(id, tab)) || this.tabCardFor(id, url);
+    const pos = typeof x === "number" && typeof y === "number" ? { x, y } : this.flowSpot(id, source, w, h, { near });
     const rows = this.pageRows(id);
     const row = rows.find((r) => r.url === url);
     // How the page was reached (B83).
@@ -654,7 +671,7 @@ class TrailStore {
     if (v) data.via = v;
     if (played) data.played = true;
     const card = this.addCard(id, fields, { at, data });
-    if (card && source && !source.removed) this.link(id, source.id, card.id, { kind: "nav", at });
+    if (card && source && !source.removed) this.link(id, source.id, card.id, { kind: "nav", at, flow: true });
     return card;
   }
   // ---- media cards (B114) ----
@@ -677,24 +694,16 @@ class TrailStore {
     if (have && !have.removed) return have;
     if (have) return this.restoreCard(id, have.id, { at, x, y });
     const [w, h] = MEDIA_SIZE[media];
-    const source = url ? this.pageCard(id, url) : null;
-    let pos = typeof x === "number" && typeof y === "number" ? { x: Math.round(x), y: Math.round(y), moves: [] } : null;
-    if (!pos) {
-      pos = placeNear({ cards: d.cards.filter((c) => !c.removed), groups: d.groups }, source && !source.removed ? source : null, w, h, { near: near || this.below(id, w) });
-      for (const m of pos.moves) {
-        const o = (m.kind === "group" ? d.groups : d.cards).find((k) => k.id === m.id);
-        if (!o) continue;
-        if (typeof m.y === "number") o.y = m.y;
-        if (typeof m.h === "number") o.h = m.h;
-      }
-    }
+    // B157: saving from a page makes the page a card; the media flows from it.
+    const source = url ? this.ensurePage(id, url, "capture") : null;
+    const pos = typeof x === "number" && typeof y === "number" ? { x: Math.round(x), y: Math.round(y) } : this.flowSpot(id, source, w, h, { near });
     const name = String(title || "").trim().slice(0, 300) || { image: "Image", screenshot: "Screenshot", video: "Video", audio: "Audio" }[media];
     // B134: a screenshot's spot (where on the page it was taken) travels with
     // the card, so another device can draw it again from the page.
     const where = media === "screenshot" && url ? cleanSpot(spot) : null;
     const place = cleanArchive(archive);
     const card = this.addCard(id, { kind: "media", media, title: name, lib: lib || undefined, src: src || undefined, url: url || undefined, localFile: localFile || undefined, ...(where ? { spot: where } : {}), ...(place ? { archive: place } : {}), placedAt: at, w, h, x: pos.x, y: pos.y }, { at, event: "captured", data: { media, url, src } });
-    if (card && source && !source.removed) this.link(id, source.id, card.id, { kind: "auto", label: "captured from", at });
+    if (card && source && !source.removed) this.link(id, source.id, card.id, { kind: "auto", label: "captured from", at, flow: true });
     return card;
   }
   // B96: an offline item's archive, box, folder and page, on a media card.
@@ -814,19 +823,13 @@ class TrailStore {
     const have = d.cards.find((c) => c.kind === "moment" && !c.removed && c.url === url && Math.abs(c.a - a) < 1 && Math.abs(c.b - b) < 1);
     if (have) return have;
     const [w, h] = SIZE.moment;
-    const source = this.pageCard(id, url);
-    const pos = placeNear({ cards: d.cards.filter((c) => !c.removed), groups: d.groups }, source && !source.removed ? source : null, w, h, { near: near || this.below(id, w) });
-    for (const m of pos.moves) {
-      const o = (m.kind === "group" ? d.groups : d.cards).find((k) => k.id === m.id);
-      if (!o) continue;
-      if (typeof m.y === "number") o.y = m.y;
-      if (typeof m.h === "number") o.h = m.h;
-    }
+    const source = this.ensurePage(id, url, "moment"); // B157: saving a moment makes its page a card
+    const pos = this.flowSpot(id, source, w, h, { near });
     const fields = { kind: "moment", url, title: String(title || source?.title || url).slice(0, 300), a, b, placedAt: at, w, h, x: pos.x, y: pos.y };
     const text = String(transcript || "").replace(/\s+/g, " ").trim().slice(0, 1200);
     if (text) fields.transcript = text;
     const card = this.addCard(id, fields, { at, event: "captured", data: { url, a, b, moment: true } });
-    if (card && source && !source.removed) this.link(id, source.id, card.id, { kind: "auto", label: "moment from", at });
+    if (card && source && !source.removed) this.link(id, source.id, card.id, { kind: "auto", label: "moment from", at, flow: true });
     return card;
   }
   // New start and end for a moment, typed on its card.
@@ -846,16 +849,21 @@ class TrailStore {
   // A web search made from the canvas or the address bar: a card titled
   // "Search: <query>" that opens the results. Pages opened from the results go
   // next to it, with "opened from" lines.
-  searchCard(id, { query, url, near, at = this.now() } = {}) {
+  // from (B157): the card it was searched from (a page or tab card): the
+  // search flows from it.
+  searchCard(id, { query, url, near, from = "", at = this.now() } = {}) {
     const d = this.get(id);
     const q = String(query || "").trim().slice(0, 200);
     if (!d || d.trail.readonly || !q || !url) return null;
     const have = d.cards.find((c) => c.kind === "search" && c.url === url && !c.removed);
     if (have) return have;
     const [w, h] = SIZE.search;
-    const pos = placeNear({ cards: d.cards.filter((c) => !c.removed), groups: d.groups }, null, w, h, { near: near || this.below(id, w) });
+    const source = from ? this.card(id, from) : null;
+    const pos = this.flowSpot(id, source, w, h, { near });
     this.autoName(id, q, { at }); // B128: the first search names a new trail
-    return this.addCard(id, { kind: "search", query: q, title: `Search: ${q}`, url, x: pos.x, y: pos.y, placedAt: at }, { at, data: { query: q } });
+    const card = this.addCard(id, { kind: "search", query: q, title: `Search: ${q}`, url, x: pos.x, y: pos.y, placedAt: at }, { at, data: { query: q } });
+    if (card && source && !source.removed) this.link(id, source.id, card.id, { kind: "nav", label: "", at, flow: true });
+    return card;
   }
   // The search card for a results page: same address, or same query (the
   // results page may add parameters).
@@ -881,10 +889,10 @@ class TrailStore {
     const [w, h] = TabCard.SIZE;
     let pos = typeof x === "number" && typeof y === "number" ? { x: Math.round(x), y: Math.round(y) } : null;
     const from = source ? this.card(id, source) : null;
-    if (!pos) pos = this.spotNear(id, from && !from.removed ? from : null, w, h);
+    if (!pos) pos = this.flowSpot(id, from && !from.removed ? from : null, w, h);
     const card = this.addCard(id, { kind: "tab", url: ok ? url : "", title: ok ? TabCard.cleanTitle(title) : "", closed: false, device: this.device, placedAt: at, w, h, x: pos.x, y: pos.y }, { at, data: { tab: true } });
     if (card && ok) this.tabVisit(id, card.id, url, { title, at });
-    if (card && from && !from.removed) this.link(id, from.id, card.id, { kind: "nav", at });
+    if (card && from && !from.removed) this.link(id, from.id, card.id, { kind: "nav", at, flow: true });
     return card;
   }
   // A page the tab showed: a "navigated" event tied to its card, and the
@@ -992,19 +1000,25 @@ class TrailStore {
   }
   // Lines are kept when a card is removed; the canvas hides lines whose ends
   // are not both placed.
-  link(id, from, to, { kind = "you", label = "", at = this.now() } = {}) {
+  // flow (B157): the line is part of the flow map (drawn as an arrow from
+  // the card a card came from).
+  link(id, from, to, { kind = "you", label = "", at = this.now(), flow = false } = {}) {
     const d = this.get(id);
     if (!d || !LINE_KINDS.has(kind) || from === to) return null;
     if (!this.card(id, from) || !this.card(id, to)) return null;
     const lab = LINE_LABELS.has(label) ? label : String(label || "").slice(0, 40);
     // One line per pair and kind; drawing over a grey line keeps the grey one.
     let line = d.lines.find((l) => l.from === from && l.to === to && l.kind === kind);
+    if (line && flow && !line.flow) {
+      line.flow = true;
+      this.save(id);
+    }
     if (line && line.label === lab) return line;
     if (line) {
       line.label = lab;
       this.event(id, { type: "linked", line: line.id, at, data: { label: lab } });
     } else {
-      line = { id: shortId("l"), from, to, kind, label: lab };
+      line = { id: shortId("l"), from, to, kind, label: lab, ...(flow ? { flow: true } : {}) };
       d.lines.push(line);
       this.event(id, { type: "linked", line: line.id, at, data: { from, to, kind, label: lab } });
     }
@@ -1486,18 +1500,27 @@ class TrailStore {
     return d;
   }
 
+  // B157: a note on a page makes the page a card (place given: an old
+  // session being moved, left as it was); the note flows from the page.
   noteCard(id, url, n, { place } = {}) {
-    const page = this.pageCard(id, url);
-    const pos = place || (page ? { x: page.x + page.w + 40, y: page.y } : {});
+    const page = place ? this.pageCard(id, url) : this.ensurePage(id, url, "note");
+    const [w, h] = SIZE.note;
+    const pos = place || this.flowSpot(id, page, w, h);
     const c = this.addCard(id, { id: n.id || shortId("n"), kind: "note", text: String(n.text || "").slice(0, 2000), author: n.by || "", at: n.at || this.now(), page: url, ...pos }, { at: n.at || this.now(), event: "noted", data: { url } });
-    if (c && page) this.link(id, c.id, page.id, { kind: "auto", label: "", at: n.at || this.now() });
+    if (c && page && place) this.link(id, c.id, page.id, { kind: "auto", label: "", at: n.at || this.now() });
+    else if (c && page && !page.removed) this.link(id, page.id, c.id, { kind: "auto", label: "", at: n.at || this.now(), flow: true });
     return c;
   }
   questionCard(id, th, { at = this.now(), place } = {}) {
     let c = this.card(id, th.id);
     const fields = { title: String(th.title || "Question").slice(0, 200), status: th.status === "resolved" ? "resolved" : "open", conclusion: th.conclusion || "", tags: (th.tags || []).slice(), pages: (th.pages || []).slice(), by: th.by || "", at: th.at || at, replies: JSON.parse(JSON.stringify(th.replies || [])) };
+    let first = null;
     if (!c) {
-      c = this.addCard(id, { id: th.id, kind: "question", ...fields, ...(place || {}) }, { at: th.at || at, event: "asked", data: { title: fields.title } });
+      // B157: a question about a page makes the page a card, and the
+      // question flows from it (place given: where the person put it).
+      first = place ? null : fields.pages.map((u) => this.ensurePage(id, u, "question")).find(Boolean) || null;
+      const [w, h] = SIZE.question;
+      c = this.addCard(id, { id: th.id, kind: "question", ...fields, ...(place || this.flowSpot(id, first, w, h)) }, { at: th.at || at, event: "asked", data: { title: fields.title } });
     } else {
       const was = c.status;
       Object.assign(c, fields);
@@ -1506,7 +1529,7 @@ class TrailStore {
     // Pages linked to the thread: drawn lines from the page to the question.
     for (const url of fields.pages) {
       const p = this.pageCard(id, url);
-      if (p && c) this.link(id, p.id, c.id, { kind: "you", at: th.at || at });
+      if (p && c) this.link(id, p.id, c.id, { kind: "you", at: th.at || at, flow: p === first });
     }
     return c;
   }
@@ -1576,7 +1599,8 @@ class TrailStore {
   reportCard(id, rep, { place } = {}) {
     const cid = hashId("r", rep.file || "", String(rep.at || ""));
     if (this.card(id, cid)) return this.card(id, cid);
-    return this.addCard(id, { id: cid, kind: "report", title: String(rep.question || "Report").slice(0, 300), excerpt: "", sources: (rep.sources || []).slice(0, 12), file: rep.file || "", at: rep.at || this.now(), ...(place || {}) }, { at: rep.at || this.now(), event: "reported" });
+    const [w, h] = SIZE.report;
+    return this.addCard(id, { id: cid, kind: "report", title: String(rep.question || "Report").slice(0, 300), excerpt: "", sources: (rep.sources || []).slice(0, 12), file: rep.file || "", at: rep.at || this.now(), ...(place || this.flowSpot(id, null, w, h)) }, { at: rep.at || this.now(), event: "reported" });
   }
   captureCard(id, cap, { place } = {}) {
     if (isSensitiveUrl(cap.url)) return null;
@@ -1592,9 +1616,12 @@ class TrailStore {
     }
     const cid = hashId("c", cap.libraryId || "", String(cap.at || ""), cap.name || "");
     if (this.card(id, cid)) return this.card(id, cid);
+    // B157: saving from a page makes the page a card; the capture flows from it.
+    const from = !place && cap.url ? this.ensurePage(id, cap.url, "capture") : null;
+    if (!place) place = this.flowSpot(id, from, ...SIZE.capture);
     const c = this.addCard(id, { id: cid, kind: "capture", quote: "", source: cap.url ? hostOf(cap.url) : "", url: cap.url || "", title: cap.title || cap.name || "", time: cap.at || this.now(), device: this.device, shot: cap.kind === "shot" ? cap.name : "", libraryId: cap.libraryId || "", captureKind: cap.kind || "shot", ...(place || {}) }, { at: cap.at || this.now(), event: "captured", data: { url: cap.url || "" } });
     const page = cap.url && this.pageCard(id, cap.url);
-    if (c && page) this.link(id, page.id, c.id, { kind: "auto", label: "captured from", at: cap.at || this.now() });
+    if (c && page) this.link(id, page.id, c.id, { kind: "auto", label: "captured from", at: cap.at || this.now(), flow: page === from });
     return c;
   }
 }

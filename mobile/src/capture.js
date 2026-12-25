@@ -146,11 +146,12 @@ function saveCapture(store, trailId, card, { at = card.time, pageTitle } = {}) {
   const existing = store.pageCard(trailId, card.url);
   const had = existing && !existing.removed ? existing : null;
   const page = had || store.placePage(trailId, card.url, { title: pageTitle || card.title, at });
-  // B126: a screenshot is a bigger card, placed next to its page.
+  // B126: a screenshot is a bigger card, placed next to its page (B157: to
+  // its right, in the flow).
   if (card.shot && !card.w) Object.assign(card, { w: SHOT_W, h: SHOT_H });
   if (page && typeof card.x !== "number") Object.assign(card, store.spotNear(trailId, page, card.w || 260, card.h || 180));
   const c = store.addCard(trailId, card, { at, event: "captured", data: { url: card.url, title: card.quote || card.title } });
-  if (c && page) store.link(trailId, page.id, c.id, { kind: "auto", label: "captured from", at });
+  if (c && page) store.link(trailId, page.id, c.id, { kind: "auto", label: "captured from", at, flow: true }); // B157: an arrow in the flow
   return { card: c, page, newPage: Boolean(page && !had) };
 }
 

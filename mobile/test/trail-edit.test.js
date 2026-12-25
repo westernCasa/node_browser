@@ -26,37 +26,36 @@ function phone() {
 }
 const cards = (p) => p.store.snapshot(p.id()).cards;
 
-test("20 s on screen makes a card; a quick visit stays timeline only", () => {
+test("B157: time on screen no longer makes a card; it stays as time on page", () => {
   const p = phone();
   p.eng.started("t1", "https://en.wikipedia.org/wiki/Sourdough", { title: "Sourdough" });
-  for (let i = 0; i < 19; i++) p.eng.tick(["t1"]);
+  for (let i = 0; i < 30; i++) p.eng.tick(["t1"]);
   assert.strictEqual(cards(p).length, 0);
-  p.eng.tick(["t1"]);
+  assert.strictEqual(p.eng.engage("t1", "scroll"), null, "scrolling doesn't either");
+  p.eng.started("t1", "https://example.org/next");
+  assert.strictEqual(cards(p).length, 0);
+  assert.ok(p.store.events(p.id()).some((e) => e.type === "bounced" && e.data.url === "https://en.wikipedia.org/wiki/Sourdough" && e.data.dwell === 30000));
+  // Saving from the page (a capture) makes it a card.
+  assert.ok(p.eng.engage("t1", "capture"));
   assert.strictEqual(cards(p).length, 1);
   assert.strictEqual(p.made.length, 1);
-  // Opened from the first page, read for 5 s, then left: timeline only.
-  p.eng.started("t1", "https://example.org/starter", { title: "Starter" });
-  for (let i = 0; i < 5; i++) p.eng.tick(["t1"]);
-  p.eng.started("t1", "https://example.org/next");
-  assert.strictEqual(cards(p).length, 1);
-  assert.ok(p.store.events(p.id()).some((e) => e.type === "bounced" && e.data.url === "https://example.org/starter" && e.data.dwell === 5000));
 });
 
-test("hidden tabs don't count; scrolling makes a card at once, near its source, with an opened-from line", () => {
+test("a capture makes a card at once, after its source in the flow, with an opened-from line", () => {
   const p = phone();
   p.eng.started("a", "https://en.wikipedia.org/wiki/Radium");
-  p.eng.engage("a", "scroll");
+  p.eng.engage("a", "capture");
   p.eng.started("a", "https://en.wikipedia.org/wiki/Marie_Curie");
   for (let i = 0; i < 30; i++) p.eng.tick([]); // tab not on screen
   assert.strictEqual(cards(p).length, 1);
-  p.eng.engage("a", "scroll");
+  p.eng.engage("a", "capture");
   const snap = p.store.snapshot(p.id());
   assert.strictEqual(snap.cards.length, 2);
   assert.ok(snap.lines.some((l) => l.kind === "nav"), "opened-from line");
   // Engaging twice does nothing more; sign-in pages never become cards.
-  assert.strictEqual(p.eng.engage("a", "scroll"), null);
+  assert.strictEqual(p.eng.engage("a", "capture"), null);
   p.eng.started("b", "https://accounts.google.com/signin");
-  p.eng.engage("b", "scroll");
+  p.eng.engage("b", "capture");
   assert.strictEqual(p.store.snapshot(p.id()).cards.length, 2);
 });
 
@@ -65,16 +64,16 @@ test("works in any trail, including one continued from desktop", () => {
   const t = p.store.create("From desktop", { current: false });
   p.research.switchTo(t.trail.id);
   p.eng.started("x", "https://example.org/a");
-  p.eng.engage("x", "scroll");
+  p.eng.engage("x", "capture");
   assert.strictEqual(p.store.snapshot(t.trail.id).cards.length, 1);
 });
 
 test("move, link with label, group, rename, resolve: each with Undo", () => {
   const p = phone();
   p.eng.started("a", "https://example.org/1");
-  const c1 = p.eng.engage("a", "scroll");
+  const c1 = p.eng.engage("a", "capture");
   p.eng.started("b", "https://example.org/2");
-  const c2 = p.eng.engage("b", "scroll");
+  const c2 = p.eng.engage("b", "capture");
   const x0 = c1.x;
 
   const mv = p.ed.moveCard(c1.id, 900, 40);

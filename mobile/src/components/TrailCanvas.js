@@ -189,6 +189,20 @@ export default function TrailCanvas({ snap, onCard, shown = null, focus = null, 
             const x1 = a.x + a.w / 2, y1 = a.y + a.h / 2, x2 = b.x + b.w / 2, y2 = b.y + b.h / 2;
             const len = Math.hypot(x2 - x1, y2 - y1);
             const hidden = shown && !(shown.lines.has(l.id) || (l.kind !== "you" && shown.cards.has(l.from) && shown.cards.has(l.to)));
+            // B157: flow lines are arrows from the card a card came from.
+            const fl = l.flow ? M.flowSegments(a, b) : null;
+            if (fl) {
+              const color = LINE_COLOR[l.kind] || colors.mute;
+              return [
+                ...fl.segs.map((g, i) => <View key={`${l.id}:${i}`} pointerEvents="none" style={{ position: "absolute", left: g.x, top: g.y, width: g.w, height: g.h, backgroundColor: color, opacity: hidden ? 0.1 : 0.8 }} />),
+                <View key={`${l.id}:tip`} pointerEvents="none" style={{ position: "absolute", left: fl.tip.x - 12, top: fl.tip.y - 7, width: 0, height: 0, borderTopWidth: 7, borderBottomWidth: 7, borderLeftWidth: 12, borderTopColor: "transparent", borderBottomColor: "transparent", borderLeftColor: color, opacity: hidden ? 0.1 : 0.8 }} />,
+                l.label ? (
+                  <Text key={`${l.id}:label`} pointerEvents="none" style={{ position: "absolute", left: fl.mid.x - 60, top: fl.mid.y - 14, width: 120, textAlign: "center", color: colors.text, fontSize: 14, backgroundColor: colors.bg, opacity: hidden ? 0.1 : 1 }} numberOfLines={1}>
+                    {l.label}
+                  </Text>
+                ) : null,
+              ];
+            }
             return [
               <View
                 key={l.id}
@@ -262,7 +276,7 @@ export default function TrailCanvas({ snap, onCard, shown = null, focus = null, 
         <View pointerEvents="none" style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32 }}>
           <Text style={[ui.title, { textAlign: "center" }]}>No cards yet</Text>
           <Text style={[ui.help, { textAlign: "center", marginTop: 6 }]}>
-            {editable ? "Pages you read for 20 seconds, scroll or capture become cards here. Or pick Note or Question and tap the canvas." : "This trail has no cards."}
+            {editable ? "Your tabs show here as cards, with what you save, search or write about from them. Or pick Note or Question and tap the canvas." : "This trail has no cards."}
           </Text>
         </View>
       ) : null}

@@ -66,6 +66,19 @@
     return { x1: acx + dx * ta, y1: acy + dy * ta, x2: bcx - dx * tb, y2: bcy - dy * tb };
   }
 
+  // B157: a flow arrow from card a to card b, when b is to the right of a:
+  // out of a's right side, across, down or up, and into b's left side, as in
+  // a flow map. { d (SVG path), x2, y2 (arrow tip), mx, my (label) }, or null
+  // when b isn't to the right (then a straight line is drawn).
+  function flowEnds(a, b) {
+    const sx = a.x + a.w + 6, ex = b.x - 4;
+    if (ex - sx < 24) return null;
+    const sy = a.y + Math.min(a.h / 2, 60), ey = b.y + Math.min(b.h / 2, 60);
+    const mx = Math.round((sx + ex) / 2);
+    const d = Math.abs(ey - sy) < 1 ? `M${sx},${sy} H${ex - 10}` : `M${sx},${sy} H${mx} V${ey} H${ex - 10}`;
+    return { d, x1: sx, y1: sy, x2: ex, y2: ey, mx, my: Math.round((sy + ey) / 2) };
+  }
+
   // The minimap: scale m, world-to-map positions and the visible box.
   function minimap(bounds, view, w, h) {
     const pad = 80;
@@ -191,7 +204,7 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   };
 
-  const helpers = { Z_MIN, Z_MAX, DOT_GAP, clampZ, zoomAt, worldBounds, fitView, centreOn, lineEnds, minimap, gridFor, hostOf, siteIcon };
+  const helpers = { Z_MIN, Z_MAX, DOT_GAP, clampZ, zoomAt, worldBounds, fitView, centreOn, lineEnds, flowEnds, minimap, gridFor, hostOf, siteIcon };
   if (typeof module === "object" && module.exports) {
     module.exports = helpers;
     return;
@@ -905,12 +918,32 @@
       for (const ln of d.lines) {
         const a = byId.get(ln.from), b = byId.get(ln.to);
         if (!a || !b) continue;
+        const kind = ["nav", "auto", "you", "suggested"].includes(ln.kind) ? ln.kind : "auto";
+        // B157: flow lines are arrows from the card a card came from.
+        const fp = ln.flow ? flowEnds(a, b) : null;
+        if (fp) {
+          const g = svg("g", { class: `cv-ln ${kind} flow`, "data-id": ln.id });
+          g.append(svg("path", { class: `cv-line ${kind} flow`, d: fp.d }), svg("polygon", { class: "cv-arrow", points: `${fp.x2},${fp.y2} ${fp.x2 - 10},${fp.y2 - 5} ${fp.x2 - 10},${fp.y2 + 5}` }));
+          lFrag.append(g);
+          if (ln.label || kind === "you") {
+            const lab = h(kind === "you" ? "button" : "div", `cv-line-label ${kind}${ln.label ? "" : " empty"}`, ln.label ? LABEL_TEXT[ln.label] || ln.label : "");
+            lab.dataset.lid = ln.id;
+            lab.style.transform = `translate(${fp.mx}px, ${fp.my}px) translate(-50%, -50%)`;
+            if (kind === "you") {
+              lab.type = "button";
+              lab.dataset.line = ln.id;
+              lab.title = "Change label";
+              lab.setAttribute("aria-label", ln.label ? `Link: ${ln.label}. Change label` : "Link. Add a label");
+            }
+            labFrag.append(lab);
+          }
+          continue;
+        }
         const p = lineEnds(a, b, ln.kind);
         if (!p) continue;
-        const kind = ["nav", "auto", "you", "suggested"].includes(ln.kind) ? ln.kind : "auto";
         const g = svg("g", { class: `cv-ln ${kind}`, "data-id": ln.id });
         let x2 = p.x2, y2 = p.y2;
-        if (kind === "nav") {
+        if (kind === "nav" || ln.flow) {
           // Arrowhead 10 x 10 at the target end; the line stops at its base.
           const len = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1;
           const ux = (p.x2 - p.x1) / len, uy = (p.y2 - p.y1) / len;

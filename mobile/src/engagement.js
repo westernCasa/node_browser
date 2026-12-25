@@ -1,9 +1,9 @@
-// Pages becoming cards on the phone, by the desktop rule (B104, handoff spec
-// 3): a page becomes a card when the person engages with it: 20 s on screen
-// (the shown tab or a Mosaic tile, NODE in front), scrolling it, capturing
-// from it or asking AI about it. Shorter visits stay in the timeline as
-// "timeline only" with their time on page. The card goes near the page it
-// was opened from, with an "opened from" line (core/trail.js placePage).
+// Pages becoming cards on the phone, by the desktop rule (B104, B157): a page
+// becomes a card when the person saves from it (capture, moment), searches
+// from it or asks AI about it. Time on screen and scrolling no longer make a
+// card (B157, Sven 2026-12-25); time on page is still counted, so other
+// visits stay in the timeline as "timeline only" with it. The card goes in
+// the flow after its tab card, with an arrow (core/trail.js placePage, core/flow.js).
 // Sign-in and payment pages never become cards. Applies to every trail
 // (Sven, 2026-11-15). No React Native imports (tested in Node).
 const Prov = require("../../core/provenance");
@@ -55,22 +55,19 @@ function createEngagement({ store, trailOf, onCard = () => {}, onNamed = () => {
       ended(tabId);
       lastUrl.delete(tabId);
     },
-    // Once a second, with the tabs on screen. Returns the cards made.
+    // Once a second, with the tabs on screen: time on page (B157: it no
+    // longer makes a card). Returns [] (kept for callers).
     tick(onScreenIds, ms = 1000) {
-      const made = [];
       for (const id of onScreenIds) {
         const p = pages.get(id);
-        if (!p || p.engaged) continue;
-        p.shownMs += ms;
-        if (p.shownMs >= ENGAGE_MS) {
-          const c = this.engage(id, "dwell");
-          if (c) made.push(c);
-        }
+        if (p && !p.engaged) p.shownMs += ms;
       }
-      return made;
+      return [];
     },
-    // Scrolled, captured, asked about: the page becomes a card now.
+    // Captured, searched from, asked about: the page becomes a card now.
+    // Scrolling no longer counts (B157).
     engage(tabId, reason) {
+      if (reason === "scroll" || reason === "dwell") return null;
       const p = pages.get(tabId);
       if (!p || p.engaged) return null;
       p.engaged = true;

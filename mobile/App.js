@@ -480,7 +480,7 @@ function Browser({ services }) {
       }
       if (msg.type === "scroll") {
         controller.onPage(tab, "scroll");
-        engagement.current.engage(tabId, "scroll"); // scrolling counts as engaging (B104)
+        // B157: scrolling no longer makes the page a card.
       }
     },
     [controller]
@@ -753,6 +753,20 @@ function Browser({ services }) {
       if (id === activeRef.current) setActiveId(mine[mine.length - 1].id);
       return rest;
     });
+  };
+
+  // B157: a search typed in the address bar while a page shows: the page
+  // becomes a card and a search card flows from it (or from the tab's card).
+  const goAddress = (text) => {
+    const url = normalizeUrl(text);
+    const tab = tabById(activeRef.current);
+    if (url.startsWith(SEARCH_URL) && tab && !tab.private && tab.trail) {
+      const q = String(text || "").trim();
+      const page = engagement.current.engage(tab.id, "search") || (/^https?:/i.test(tab.url || "") ? services.trails.pageCard(tab.trail, tab.url) : null);
+      const from = (page && !page.removed && page.id) || tabCards.current.cardOf(tab.id) || "";
+      if (services.trails.searchCard(tab.trail, { query: q, url, from })) setTrailVersion((v) => v + 1);
+    }
+    navigate(url);
   };
 
   const navigate = (url) => {
@@ -1116,7 +1130,7 @@ function Browser({ services }) {
                     addressFocus.current.leaving = true;
                     setEditing(false);
                     Keyboard.dismiss();
-                    navigate(normalizeUrl(t));
+                    goAddress(t);
                   }}
                 />
                 <AddressSuggestions
@@ -1194,7 +1208,7 @@ function Browser({ services }) {
               onSubmitEditing={() => {
                 addressFocus.current.leaving = true;
                 setEditing(false);
-                navigate(normalizeUrl(address));
+                goAddress(address);
               }}
               placeholder="Search or enter address"
               placeholderTextColor={colors.mute}

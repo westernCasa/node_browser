@@ -74,7 +74,8 @@ function cardFace(c) {
   if (c.kind === "tab") {
     const tf = TabCard.face(c, c.history);
     const before = tf.pages.slice(1).map((p) => p.title);
-    return { kicker: ["tab", tf.host, tf.state.toLowerCase(), tf.count].filter(Boolean).join(" · "), title: tf.title, text: before.length ? `Before: ${before.join(" · ")}` : "", tab: tf };
+    // Closed first, so a narrow card still shows it; the site last.
+    return { kicker: [c.closed ? "closed tab" : "tab", tf.count, tf.host].filter(Boolean).join(" · "), title: tf.title, text: before.length ? `Before: ${before.join(" · ")}` : "", tab: tf };
   }
   const title = TrailFile.cardTitle(c);
   let text = "";
@@ -89,6 +90,28 @@ function cardFace(c) {
   else text = c.excerpt || c.text || (c.keywords || []).join(", ");
   const kicker = [KIND_LABEL[c.kind === "media" ? "media" : c.kind] || "card", hostOf(c.url)].filter(Boolean).join(" · ");
   return { kicker, title, text: String(text || "").replace(/\s+/g, " ").trim() };
+}
+
+// B157: a flow arrow from card a to card b (b to the right of a), as
+// boxes the canvas draws: out of a's right side, across, down or up, into
+// b's left side. { segs: [{ x, y, w, h }], tip: { x, y }, mid: { x, y } }, or
+// null when b isn't to the right (a straight line is drawn then). t: the
+// line's thickness.
+function flowSegments(a, b, t = 3) {
+  if (!a || !b) return null;
+  const sx = a.x + a.w + 6, ex = b.x - 4;
+  if (ex - sx < 24) return null;
+  const sy = a.y + Math.min(a.h / 2, 60), ey = b.y + Math.min(b.h / 2, 60);
+  const mx = Math.round((sx + ex) / 2);
+  const h2 = t / 2;
+  const segs = Math.abs(ey - sy) < 1
+    ? [{ x: sx, y: sy - h2, w: ex - 10 - sx, h: t }]
+    : [
+        { x: sx, y: sy - h2, w: mx - sx + h2, h: t },
+        { x: mx - h2, y: Math.min(sy, ey) - h2, w: t, h: Math.abs(ey - sy) + t },
+        { x: mx - h2, y: ey - h2, w: ex - 10 - mx + h2, h: t },
+      ];
+  return { segs, tip: { x: ex, y: ey }, mid: { x: mx, y: Math.round((sy + ey) / 2) } };
 }
 
 // B126: the picture a capture took on this phone (a file address), if any.
@@ -282,7 +305,7 @@ const byteLength = (text) => {
   return n;
 };
 
-module.exports = { needsLive, cardShot,
+module.exports = { flowSegments, needsLive, cardShot,
   allMedia,
   pickUpTrails,
   resumeOf,

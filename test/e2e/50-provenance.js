@@ -62,7 +62,10 @@ fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ firstRun
   await ui.evaluate((u) => window.scout.createTab(u, { how: "hacked", query: "x" }), `${BASE}/other.html?w=unknown`);
   await sleep(1500);
 
-  // Leaving the trail makes every open page a card (B104).
+  // B157: pages become cards when saved from (formerly: when their tab was
+  // left open as the person left the trail, B104). Each open page is saved from.
+  await app.evaluate(() => global.nodeTest.engage(null, "copy"));
+  await sleep(500);
   const trailId = (await ui.evaluate(() => window.scout.trailGet())).trail.id;
   await ui.evaluate(() => window.scout.researchNew("Other"));
   await sleep(1500);

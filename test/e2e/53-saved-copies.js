@@ -116,8 +116,11 @@ const sha = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest
   await ui.evaluate((u) => window.scout.createTab(u), `${BASE}/other.html?n=kept`);
   await sleep(1500);
   const trailId = (await ui.evaluate(() => window.scout.trailGet())).trail.id;
-  await ui.evaluate(() => window.scout.researchNew("Elsewhere")); // the open page becomes a card
+  // B157: the page becomes a card when the person saves from it (an Ask here).
+  await app.evaluate((_e, re) => global.nodeTest.engage(null, "ask"), null);
   await sleep(4000);
+  await ui.evaluate(() => window.scout.researchNew("Elsewhere"));
+  await sleep(1000);
   await ui.evaluate((id) => window.scout.trailSwitch(id), trailId);
   await sleep(1500);
   const kept = await cardOf(/n=kept/);

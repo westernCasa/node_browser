@@ -69,7 +69,7 @@ test("at start, phone tab cards still marked open are closed; desktop ones are l
 test("the card's face and sheet text", () => {
   const card = store.snapshot(trail).cards.find((c) => c.id === a);
   const f = M.cardFace(card);
-  assert.strictEqual(f.kicker, "tab · abyssalnotes.example · closed · 2 pages");
+  assert.strictEqual(f.kicker, "closed tab · 2 pages · abyssalnotes.example");
   assert.strictEqual(f.title, "Vents");
   assert.strictEqual(f.text, "Before: Reef");
 });
