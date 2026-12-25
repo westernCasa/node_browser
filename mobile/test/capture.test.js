@@ -90,8 +90,9 @@ test("B126: a screenshot is a bigger card next to its page, and the picture stay
   const saved = C.saveCapture(store, id, card);
   const c = store.card(id, saved.card.id), p = saved.page;
   assert.deepStrictEqual([c.w, c.h], [300, 400]);
-  const gap = Math.min(Math.abs(c.x - (p.x + p.w)), Math.abs(p.x - (c.x + c.w)), Math.abs(c.y - (p.y + p.h)), Math.abs(p.y - (c.y + c.h)));
-  assert.ok(gap <= 60, `next to the page (gap ${gap})`);
+  // B157: to the right of its page, in the flow, with an arrow.
+  assert.deepStrictEqual([c.x, c.y], [p.x + p.w + 72, p.y], "right of the page in the flow");
+  assert.ok(store.get(id).lines.some((l) => l.from === p.id && l.to === c.id && l.flow));
   assert.strictEqual(M.cardShot(c), "file:///captures/c1.jpg");
   assert.strictEqual(M.cardShot({ kind: "page", shot: { file: "shot-x.jpg" } }), "", "a desktop page picture is not shown on the phone");
   assert.match(C.capturedText(c, "Rye"), /^Screenshot added to Rye's canvas/);

@@ -1361,6 +1361,8 @@ body.side #canvas { grid-column: 2; grid-row: 1; border: 1px solid var(--line); 
 #canvas .cv-line.you { stroke: var(--ink); stroke-width: 2px; }
 #canvas .cv-line.suggested { stroke: var(--signal); stroke-width: 2px; stroke-dasharray: 6 4; }
 #canvas .cv-arrow { fill: var(--ink-muted); }
+/* B157: flow arrows (from the card a card came from). */
+#canvas .cv-line.flow { stroke-linejoin: round; }
 #canvas .cv-end { fill: var(--ink); }
 #canvas .cv-line-label { position: absolute; left: 0; top: 0; height: 24px; padding: 0 8px; display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 12px; white-space: nowrap; color: var(--ink); pointer-events: none; }
 #canvas .cv-line-label.nav, #canvas .cv-line-label.auto { color: var(--ink-muted); }

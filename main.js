@@ -617,15 +617,14 @@ function openTrails() {
   return new ResearchStore(sessionStorageOver(trailStore));
 }
 // The trail the canvas shows, with research changes saved first.
-// ---- Pages becoming cards (B104, handoff spec 3) ----
-// A page becomes a card on the canvas when the person engages with it: 20 s
-// on screen (the shown tab or a Mosaic tile, NODE in front), scrolling it,
-// capturing from it, asking AI about it, or still having its tab open when
-// they leave the trail (switch trails or quit). Shorter visits stay in the
-// timeline as "timeline only" with their time on page. The card goes near the
-// page it was opened from (core/placement.js) with an "opened from" line.
+// ---- Pages becoming cards (B104, B157) ----
+// B157 (Sven, 2026-12-25): a page becomes a card only when the person saves
+// from it (capture, screenshot, saved copy, moment, download into the trail),
+// searches from it, writes a note on it, asks about it or links it to a
+// question. Time on screen, scrolling and leaving its tab open no longer do
+// (B104's rules), but time on page is still counted for the timeline. The
+// card goes in the flow map after its tab card (core/flow.js), with an arrow.
 // Private tabs never count. Sign-in and payment pages never become cards (B66).
-const ENGAGE_MS = 20000;
 // How the page was reached (B83, core/provenance.js): what the window said
 // (typed, suggested, agent), else the page before it in the tab. With no
 // click or key press in the tab for 5 s while the page before was playing
@@ -716,15 +715,14 @@ setInterval(() => {
   for (const tab of tabs.values()) {
     const p = tab.page;
     if (!p || p.engaged || !onScreen(tab)) continue;
-    p.shownMs += 1000;
-    if (p.shownMs >= ENGAGE_MS) engagePage(tab, "dwell");
+    p.shownMs += 1000; // B157: time on page only; it no longer makes a card
   }
 }, 1000).unref?.();
 function engagePage(tab, reason) {
   const p = tab?.page;
   if (!p || p.engaged || tab.private || !trailStore) return null;
   p.engaged = true;
-  const card = placeCard(p.trail || currentTrail(), p.url, { title: tab.view.webContents.getTitle(), from: p.from, via: p.via, played: p.played, reason });
+  const card = placeCard(p.trail || currentTrail(), p.url, { title: tab.view.webContents.getTitle(), from: p.from, via: p.via, played: p.played, reason, tab: tab.card || "" });
   // B87: a trail set to keep copies saves one when a page becomes a card.
   if (card && reason !== "copy" && trailStore.get(p.trail || currentTrail())?.trail.keepCopies) setTimeout(() => tab.page === p && copyTab(tab, { quiet: true }), 1500);
   return card;
@@ -993,10 +991,8 @@ function engageUrl(url, reason) {
   if (tab) return engagePage(tab, reason);
   return placeCard(currentTrail(), url, { reason });
 }
-function keepOpenTabs(trailId) {
-  if (!trailStore || !trailId) return;
-  for (const tab of tabs.values()) if (tab.trail === trailId && tab.page && !tab.page.engaged) engagePage(tab, "tab-open");
-}
+// B157: tabs left open no longer make cards (their tab cards keep them).
+function keepOpenTabs() {}
 // The middle of the canvas as last seen, in world units: where a card with no
 // source goes.
 function canvasMiddle(id) {
@@ -2751,7 +2747,7 @@ function contextMenuItems(tab, p, { video = p.mediaType === "video" } = {}) {
     const short = text.length > 30 ? text.slice(0, 30) + "…" : text;
     items.push(
       { role: "copy" },
-      { label: `Search Brave for "${short}"`, click: () => createTab(SEARCH_URL + encodeURIComponent(text.slice(0, 300))) },
+      { label: `Search Brave for "${short}"`, click: () => (tab.private ? createTab(SEARCH_URL + encodeURIComponent(text.slice(0, 300)), { private: true }) : trailSearch(text.slice(0, 300), { fromTab: tab.id })) }, // B157: a search from the page
       { label: `Pin "${short}" as a keyword`, click: () => sendUi("pin-keyword", { text: text.slice(0, 80) }) }
     );
   }
@@ -3910,6 +3906,8 @@ app.whenReady().then(() => {
   setPanicDeviceUnlock: (ok) => (panicDeviceUnlock = async () => ok),
   watchCheck: (trail, card) => watchCheck(trail || currentTrail(), card), // B95
   closeIntoTrail: (id, mark) => closeIntoTrail(tabs.get(id), mark), // B90
+  // B157: a page becoming a card as if the person saved from it (every open tab when no id).
+  engage: (id, reason = "capture") => (id ? [tabs.get(String(id))] : [...tabs.values()]).filter(Boolean).map((t) => engagePage(t, reason)?.id || null),
   // B111: an event as if it came from the phone by sync.
   phoneEvent: (trailId, ev) => {
     const ok = trailStore.addEvent(trailId || currentTrail(), { id: `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), device: "phone", actor: "me", ...ev });
@@ -4419,7 +4417,7 @@ ipcMain.handle("tab:menu", (_e, id, x, y) => {
 });
 // The person scrolled the page by hand (view-preload.js, B104).
 ipcMain.on("tab:engaged", (e, reason) => {
-  if (reason === "scroll") engagePage(senderTab(e), "scroll");
+  void reason; // B157: scrolling no longer makes a card
 });
 ipcMain.on("tab:activity", (e) => {
   const tab = senderTab(e);
@@ -5159,23 +5157,30 @@ ipcMain.handle("trail:tab-new", (_e, { x, y, text } = {}) => {
 // A web search (B106): a search card on the trail and the results in a tab.
 // opts.tab: show the results in that tab (a search typed in a page's address
 // bar) instead of a new one. opts.private: a private tab, no card.
-ipcMain.handle("trail:search", (_e, query, opts = {}) => {
+ipcMain.handle("trail:search", (_e, query, opts = {}) => trailSearch(query, opts));
+// opts.fromTab (B157): the tab the search was started from (selected text);
+// the results open in a new tab.
+function trailSearch(query, opts = {}) {
   const q = String(query || "").trim();
   if (!q) return null;
   const url = SEARCH_URL + encodeURIComponent(q);
   if (opts.private) return void createTab(url, { private: true });
   const id = currentTrail();
   research.saveNow();
-  const card = trailStore.searchCard(id, { query: q, url, near: canvasMiddle(id) });
+  // B157: a search from a page makes the page a card, and the search flows
+  // from it (or from the tab's card when the page isn't one a card can be).
+  const tab = (opts.tab || opts.fromTab) && tabs.get(String(opts.tab || opts.fromTab));
+  const fromPage = tab && !tab.private && tab.trail === id ? engagePage(tab, "search") || (tab.page && trailStore.pageCard(id, tab.page.url)) : null;
+  const from = (fromPage && !fromPage.removed && fromPage.id) || (tab && tab.trail === id && tab.card) || "";
+  const card = trailStore.searchCard(id, { query: q, url, near: canvasMiddle(id), from });
   if (card) sendUi("trail-changed", { trail: id, card: card.id });
-  const tab = opts.tab && tabs.get(String(opts.tab));
-  if (tab && !tab.private) {
+  if (tab && !tab.private && !opts.fromTab) {
     tab.nextVia = { how: "search", query: q };
     tab.view.webContents.loadURL(url);
     if (canvasOn) activateTab(tab.id);
-  } else createTab(url);
+  } else createTab(url, { via: { how: "search", query: q }, ...(card ? { cardFrom: card.id } : {}) });
   return card ? trailSnapshot(id) : null;
-});
+}
 ipcMain.handle("trail:new", (_e, name) => {
   changeTrail(() => research.create(name));
   usage().count("sessions");

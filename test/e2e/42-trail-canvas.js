@@ -6,7 +6,8 @@
 // saved position; pan, zoom 20%-250%, Fit; the position is saved; an open
 // tab's card shows its picture and the Tab mark; 200 cards pan and zoom
 // (frame times are printed; the 60 fps check is on an M1 Mac).
-// B104: a page becomes a card after 20 s on screen or a scroll by hand, near
+// B104 (changed by B157): a page becomes a card when searched from or put on
+// the canvas, not after 20 s on screen or a scroll by hand; formerly near
 // the page it was opened from, with an "opened from" line; a short visit stays
 // timeline-only with its time on page; tabs still open when leaving a trail
 // become cards; Put on canvas and Remove from canvas, lines kept.
@@ -295,7 +296,7 @@ const tabCount = (ui) => ui.evaluate(() => tabs.length);
   fs.writeFileSync(path.join(ud3, "settings.json"), JSON.stringify({ firstRunDone: true }));
   ({ app, ui } = await launch(ud3));
   const BASE2 = `http://127.0.0.1:${server.address().port}`;
-  const cardsNow2 = async () => (await ui.evaluate(() => window.scout.trailGet())).cards.filter((c) => c.kind !== "tab"); // B156: the tabs' own cards aside
+  const cardsNow2 = async () => (await ui.evaluate(() => window.scout.trailGet())).cards;
   const focus = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus());
   const pageView = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.find((v) => v.webContents && /\/long|\/proofing/.test(v.webContents.getURL())));
   await ui.evaluate((u) => window.scout.createTab(u), `${BASE2}/long?n=a`);
@@ -310,26 +311,32 @@ const tabCount = (ui) => ui.evaluate(() => tabs.length);
     }
   });
   await sleep(1500);
+  const pageCards = async () => (await cardsNow2()).filter((c) => c.kind === "page");
+  check("B157: a page scrolled by hand is not a card", !(await pageCards()).some((c) => /n=a$/.test(c.url || "")));
+  // Put on canvas makes it one, right of its tab card.
+  await ui.evaluate((u) => window.scout.trailPlace({ url: u }), `${BASE2}/long?n=a`);
   let cs = await cardsNow2();
-  const a = cs.find((c) => /n=a$/.test(c.url || ""));
-  check("a page scrolled by hand becomes a card", Boolean(a), JSON.stringify(cs.map((c) => c.url)));
-  // A link from it: the next page, kept on screen 20 s.
+  const a = cs.find((c) => c.kind === "page" && /n=a$/.test(c.url || ""));
+  const tabA = cs.find((c) => c.kind === "tab");
+  check("Put on canvas makes it a card, right of its tab card", Boolean(a && tabA) && a.x === tabA.x + tabA.w + 72 && a.y === tabA.y, JSON.stringify({ a: a && [a.x, a.y], tab: tabA && [tabA.x, tabA.y, tabA.w] }));
+  // A link from it: the next page, kept on screen over 20 s.
   await app.evaluate(async ({ BrowserWindow }) => {
     const v = BrowserWindow.getAllWindows()[0].contentView.children.find((x) => x.webContents && /\/long/.test(x.webContents.getURL()));
     await v.webContents.executeJavaScript(`window.scrollTo(0,0); document.getElementById("next").click()`);
   });
-  await sleep(4000);
-  check("before 20 s it is not a card yet", !(await cardsNow2()).some((c) => /n=ax$/.test(c.url || "")));
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 22; i++) {
     await focus();
     await sleep(1000);
   }
+  check("B157: 20 s on screen no longer makes it a card", !(await pageCards()).some((c) => /n=ax$/.test(c.url || "")));
+  // Searching from it does: after the page it was opened from, with an arrow.
+  await ui.evaluate(() => window.scout.trailSearch("starter discard", { tab: activeId }));
   await sleep(1500);
   const t3 = await ui.evaluate(() => window.scout.trailGet());
   const b = t3.cards.find((c) => c.kind === "page" && /n=ax$/.test(c.url || ""));
-  check("after 20 s on screen the page becomes a card", Boolean(b), JSON.stringify(t3.cards.map((c) => c.url)));
-  check("with an \"opened from\" line from the page it was opened from", b && t3.lines.some((l) => l.kind === "nav" && l.from === a?.id && l.to === b.id), JSON.stringify(t3.lines));
-  check("placed next to it without overlapping", b && a && Math.hypot(b.x - a.x, b.y - a.y) < 700 && !(b.x < a.x + a.w && a.x < b.x + b.w && b.y < a.y + a.h && a.y < b.y + b.h), JSON.stringify({ a: [a?.x, a?.y], b: [b?.x, b?.y] }));
+  check("searching from a page makes it a card", Boolean(b), JSON.stringify(t3.cards.map((c) => c.url)));
+  check("with an \"opened from\" arrow from the page it was opened from", b && t3.lines.some((l) => l.kind === "nav" && l.flow && l.from === a?.id && l.to === b.id), JSON.stringify(t3.lines));
+  check("placed right of it without overlapping", b && a && b.x === a.x + a.w + 72 && !t3.cards.some((c) => c.id !== b.id && b.x < c.x + c.w && c.x < b.x + b.w && b.y < c.y + c.h && c.y < b.y + b.h), JSON.stringify({ a: [a?.x, a?.y], b: [b?.x, b?.y] }));
   // A short visit.
   await ui.evaluate((u) => window.scout.navigate(activeId, u), `${BASE2}/proofing`);
   await sleep(3500);
@@ -367,8 +374,7 @@ const tabCount = (ui) => ui.evaluate(() => tabs.length);
   await ui.evaluate(() => window.scout.trailNew("Other"));
   await sleep(800);
   const old = await ui.evaluate((id) => window.scout.trailGet(id), trailA);
-  old.cards = old.cards.filter((c) => c.kind !== "tab");
-  check("a tab still open when leaving the trail becomes a card there", old.cards.filter((c) => !c.removed).length === before4 + 1 && old.cards.some((c) => /n=c$/.test(c.url || "")), JSON.stringify(old.cards.map((c) => c.url)));
+  check("B157: a tab left open when leaving the trail makes no page card (its tab card is there)", old.cards.filter((c) => !c.removed).length === before4 && !old.cards.some((c) => c.kind === "page" && /n=c$/.test(c.url || "")) && old.cards.some((c) => c.kind === "tab"), JSON.stringify(old.cards.map((c) => [c.kind, c.url])));
   await app.close();
   server.close();
   console.log(failed ? `\n${failed} failed` : "\nall passed");
