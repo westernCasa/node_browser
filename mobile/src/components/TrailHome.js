@@ -6,7 +6,7 @@
 // into (research.current). Switching to one of your trails makes it both.
 // An opened file is only shown: reading pages never writes into it.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Keyboard, PanResponder, Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Keyboard, PanResponder, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -127,6 +127,8 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
   };
 
   const keywords = !readonly && id === research.current.id ? research.threads() : [];
+  const { width: screenW } = useWindowDimensions();
+  const narrow = screenW < 400;
   const tabs = readonly ? [["replay", "Replay"], ["canvas", "Canvas"]] : [["timeline", "Timeline"], ["canvas", "Canvas"]];
 
   return (
@@ -170,13 +172,26 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
         </Pressable>
         {/* B96: a photo, scan or recording from an archive or library. */}
         {/* B155: the resume note, where you left off. */}
-        {!readonly ? <Button label="Note" a11yLabel="Resume note: where you left off" small active={Boolean(snap?.trail.resume?.text)} onPress={() => setResumeEdit(true)} /> : null}
-        {!readonly ? <Button label="Add item" a11yLabel="Add a photo, scan or recording to this trail" small onPress={() => setOffline(true)} /> : null}
-        <Button label="Share" a11yLabel={readonly ? "Share this file" : "Share this trail as a file"} small onPress={() => (readonly ? openOnDesktop() : setSharing(true))} />
+        {/* On narrow phones (under 400 points, e.g. many Android phones at
+            360) the three buttons are icons, so the trail name has room
+            (2026-12-24: it showed as "B…"). */}
+        {narrow ? (
+          <>
+            {!readonly ? <HeadIcon icon="create-outline" label="Resume note: where you left off" active={Boolean(snap?.trail.resume?.text)} onPress={() => setResumeEdit(true)} /> : null}
+            {!readonly ? <HeadIcon icon="add" label="Add a photo, scan or recording to this trail" onPress={() => setOffline(true)} /> : null}
+            <HeadIcon icon="share-outline" label={readonly ? "Share this file" : "Share this trail as a file"} onPress={() => (readonly ? openOnDesktop() : setSharing(true))} />
+          </>
+        ) : (
+          <>
+            {!readonly ? <Button label="Note" a11yLabel="Resume note: where you left off" small active={Boolean(snap?.trail.resume?.text)} onPress={() => setResumeEdit(true)} /> : null}
+            {!readonly ? <Button label="Add item" a11yLabel="Add a photo, scan or recording to this trail" small onPress={() => setOffline(true)} /> : null}
+            <Button label="Share" a11yLabel={readonly ? "Share this file" : "Share this trail as a file"} small onPress={() => (readonly ? openOnDesktop() : setSharing(true))} />
+          </>
+        )}
       </View>
 
       {/* B155: where you left off, with Back to source. */}
-      <ResumeNoteCard note={M.resumeOf(snap)} onEdit={() => setResumeEdit(true)} onOpenSource={(url) => onOpenUrl(url)} />
+      <ResumeNoteCard note={M.resumeOf(snap)} compact={tab === "canvas"} onEdit={() => setResumeEdit(true)} onOpenSource={(url) => onOpenUrl(url)} />
 
       {/* B129: the trail's open tabs, to switch to or close (from App). */}
       {tabsRow}
@@ -185,10 +200,10 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
           row, small, so the canvas gets the height (Sven, 2026-11-27). */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingBottom: 8 }}>
         <TextInput
-          style={[ui.input, { flex: 1 }]}
+          style={[ui.input, { flex: 1, minWidth: 0 }]}
           value={query}
           onChangeText={setQuery}
-          placeholder="Search or enter address"
+          placeholder={narrow ? "Search or address" : "Search or enter address"}
           placeholderTextColor={colors.mute}
           autoCapitalize="none"
           autoCorrect={false}
@@ -385,4 +400,13 @@ function readProfile(storage) {
 }
 function writeProfile(storage, patch) {
   storage.write("profile.json", JSON.stringify({ ...readProfile(storage), ...patch }));
+}
+
+// A header button as an icon, for narrow phones.
+function HeadIcon({ icon, label, onPress, active }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={4} style={{ width: 38, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: active ? colors.accent : colors.line, borderRadius: 2 }}>
+      <Ionicons name={icon} size={18} color={active ? colors.accent : colors.text} />
+    </Pressable>
+  );
 }
