@@ -4,7 +4,7 @@ Steps in order. Commands run on the Mac in `~/Projects/scout-mobile/mobile` (the
 
 ## Before the first build (once)
 
-1. **Google Play account:** play.google.com/console, personal account, $25, ID check and device check in the Play Console app.
+1. **Google Play account:** play.google.com/console, **organization** account for Western Casa (Sven, 2026-12-24), $25. It needs a D-U-N-S number, a verified business website, the business phone and an organization payments profile. Get the D-U-N-S number through Apple's lookup (developer.apple.com/enroll/duns-lookup), which is faster than the general queue. Organization accounts don't have the 12-tester, 14-day closed test rule that new personal accounts have.
 2. **Contact details (done 2026-11-16):** AI reports and the privacy policy use sven@western.casa (`app.json` → `expo.extra.reportEmail`).
 3. **Privacy policy link for both stores:** https://westerncasa.github.io/node_browser/privacy/ (the page is on the `gh-pages` branch. Turn it on once: repo Settings → Pages → Source "Deploy from a branch" → `gh-pages`, folder `/ (root)`. To change the policy, edit `store/privacy-policy.md` and update that page).
 4. **Install the build tools:**
@@ -44,8 +44,9 @@ eas build -p all --profile production
 1. Play Console → Create app: NODE Research Browser, App, Free.
 2. Upload the first `.aab` **by hand**: Testing → Internal testing → Create release. Download the .aab from the EAS build page. Google needs this first upload before EAS Submit can work.
 3. App content: privacy policy URL, ads (No), app access, content rating, target audience 18+, Data safety and generative AI. Answers are in `disclosures.md`.
-4. Testing → Closed testing → create a track and add testers. Use a Google Group with **at least 12, ideally 15–20 people**. They must stay opted in for **14 days in a row**.
-5. After day 14: Dashboard → Apply for production. Google usually answers within 7 days.
+4. Organization account: no required closed test. Still worth a short closed test with a few testers (see `testers.md`) before production.
+   (A personal account would need a closed test with at least 12 testers opted in for 14 days in a row, then Dashboard → Apply for production.)
+5. Store listing: text and graphics in `listing.md` → Google Play.
 6. For later builds, upload with `eas submit -p android` (needs a Google service account key; EAS walks you through it).
 
 ## Release
