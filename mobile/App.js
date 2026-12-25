@@ -1170,7 +1170,10 @@ function Browser({ services }) {
               placeholderTextColor={colors.mute}
               autoCapitalize="none"
               autoCorrect={false}
-              keyboardType="url"
+              // iOS's "url" keyboard has no space bar, so searches with
+              // several words were hard to type (Sven, 2026-12-24).
+              // "web-search" keeps the space bar and the Go key.
+              keyboardType={Platform.OS === "ios" ? "web-search" : "url"}
               returnKeyType="go"
             />
               {active?.loading && !editing ? <ActivityIndicator size="small" color={colors.mute} style={{ position: "absolute", right: 12, top: 12 }} /> : null}
