@@ -37,7 +37,7 @@ fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ firstRun
   await sleep(1800);
   await ui.evaluate(() => window.scout.trailRename("Policies"));
   await ui.evaluate((u) => window.scout.trailPlace({ url: u, title: "Refund policy" }), url);
-  const card = () => ui.evaluate((u) => window.scout.trailGet().then((s) => s.cards.find((c) => c.url === u)), url);
+  const card = () => ui.evaluate((u) => window.scout.trailGet().then((s) => s.cards.find((c) => c.kind === "page" && c.url === u)), url);
   let c = await card();
   await ui.evaluate(() => window.scout.canvasShow());
   await ui.waitForSelector("#canvas:not([hidden]) .cv-card", { timeout: 8000 });

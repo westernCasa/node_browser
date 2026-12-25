@@ -21,7 +21,8 @@ const archiveText = (a) => (a ? [a.archive, a.box && `Box ${a.box}`, a.folder &&
 // onArchive(card, fields) (B96): saves an offline item's archive details.
 // onPoint(op, point, value) (B154): ticks ("done"), removes ("remove") or
 // makes a question of ("question") a sub-point, or adds one ("add", text).
-export default function CardPreview({ card, onClose, onOpenUrl, extra = null, onArchive = null, onPoint = null }) {
+// onOpenTab(card, url) (B156): opens a tab card (url: a page from its history, or "" for its last page).
+export default function CardPreview({ card, onClose, onOpenUrl, onOpenTab = null, extra = null, onArchive = null, onPoint = null }) {
   const [editing, setEditing] = useState(null);
   const [newPoint, setNewPoint] = useState("");
   if (!card) return null;
@@ -134,7 +135,24 @@ export default function CardPreview({ card, onClose, onOpenUrl, extra = null, on
           ))}
         </>
       ) : null}
-      {card.url ? (
+      {/* B156: a tab card: its pages, newest first; tap one to open it in the tab. */}
+      {card.kind === "tab" ? (
+        <>
+          <Text style={[ui.kicker, { marginTop: 8 }]}>{f.tab.count ? `Pages in this tab · ${f.tab.count}` : "Pages in this tab"}</Text>
+          {(card.history || []).slice(0, 30).map((p, i) => (
+            <Pressable key={`${p.url}:${i}`} accessibilityRole="button" accessibilityLabel={`Open ${p.title}`} onPress={() => (onOpenTab ? onOpenTab(card, i === 0 ? "" : p.url) : onOpenUrl(p.url))} style={{ paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.line }}>
+              <Text style={{ color: i === 0 ? colors.text : colors.mute, fontSize: 15 }} numberOfLines={1}>
+                {p.title}
+              </Text>
+            </Pressable>
+          ))}
+          {card.url ? (
+            <View style={{ flexDirection: "row", marginTop: 10 }}>
+              <Button label={card.closed ? "Reopen tab" : "Go to tab"} onPress={() => (onOpenTab ? onOpenTab(card, "") : onOpenUrl(card.url))} />
+            </View>
+          ) : null}
+        </>
+      ) : card.url ? (
         <>
           <Text style={[ui.help, { marginTop: 12 }]} numberOfLines={2}>
             {card.url}

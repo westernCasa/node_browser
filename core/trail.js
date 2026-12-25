@@ -22,14 +22,15 @@ const { placeNear } = require("./placement");
 const Cite = require("./citations");
 const NoteText = require("./note-text");
 const Resume = require("./resume-note");
+const TabCard = require("./tab-card");
 
 const FORMAT = 1;
 const GROUP_SIDE = 24; // group padding around its cards: sides and bottom
 const GROUP_TOP = 48; // and top, where the name sits
 const SESSION_GAP_MS = 30 * 60 * 1000; // a gap of more than 30 minutes starts a new session
 const ENGAGED_MS = 20 * 1000; // the 20-second rule (doc 23); a starting guess
-const EVENT_TYPES = new Set(["opened", "bounced", "captured", "asked", "reported", "noted", "placed", "removed", "linked", "unlinked", "grouped", "renamed", "resolved", "moved", "edited", "copied"]);
-const CARD_KINDS = new Set(["page", "video", "capture", "report", "question", "note", "voice", "search", "media", "moment"]);
+const EVENT_TYPES = new Set(["opened", "bounced", "captured", "asked", "reported", "noted", "placed", "removed", "linked", "unlinked", "grouped", "renamed", "resolved", "moved", "edited", "copied", "navigated"]); // B156: navigated, a page shown in a tab card
+const CARD_KINDS = new Set(["page", "video", "capture", "report", "question", "note", "voice", "search", "media", "moment", "tab"]); // B156: tab
 const LINE_KINDS = new Set(["nav", "auto", "you", "suggested"]);
 // B94: "samples" (one page is a sample or example of the other) and
 // "same source as" (both come from the same source).
@@ -46,6 +47,7 @@ const SIZE = {
   search: [260, 140],
   media: [300, 240],
   moment: [280, 190],
+  tab: TabCard.SIZE, // B156
 };
 // Media cards (B114): image, screenshot, video and audio from the Library.
 const MEDIA_KINDS = new Set(["image", "screenshot", "video", "audio"]);
@@ -866,6 +868,99 @@ class TrailStore {
     return cards.find((c) => c.url === url) || (q && cards.find((c) => c.query === q)) || null;
   }
 
+  // ---- tab cards (B156, core/tab-card.js) ----
+  // A card for a tab: { kind: "tab", url, title, closed }. x, y: where the
+  // person opened it (double-click on the canvas); else it goes near source
+  // (the tab card of the tab that opened it), or below everything. A first
+  // page that is a sign-in or payment page is left off (the card starts as
+  // "New tab"). Returns the card, or null.
+  tabCard(id, { url = "", title = "", x, y, source = "", at = this.now() } = {}) {
+    const d = this.get(id);
+    if (!d || d.trail.readonly) return null;
+    const ok = TabCard.recordable(url);
+    const [w, h] = TabCard.SIZE;
+    let pos = typeof x === "number" && typeof y === "number" ? { x: Math.round(x), y: Math.round(y) } : null;
+    const from = source ? this.card(id, source) : null;
+    if (!pos) pos = this.spotNear(id, from && !from.removed ? from : null, w, h);
+    const card = this.addCard(id, { kind: "tab", url: ok ? url : "", title: ok ? TabCard.cleanTitle(title) : "", closed: false, device: this.device, placedAt: at, w, h, x: pos.x, y: pos.y }, { at, data: { tab: true } });
+    if (card && ok) this.tabVisit(id, card.id, url, { title, at });
+    if (card && from && !from.removed) this.link(id, from.id, card.id, { kind: "nav", at });
+    return card;
+  }
+  // A page the tab showed: a "navigated" event tied to its card, and the
+  // card shows it. The same page again (a reload) is not a new event.
+  // Sign-in and payment pages are left out. Returns the event, or null.
+  tabVisit(id, cardId, url, { title = "", at = this.now() } = {}) {
+    const d = this.get(id);
+    const c = this.card(id, cardId);
+    if (!d || d.trail.readonly || !c || c.kind !== "tab" || !TabCard.recordable(url)) return null;
+    const t = TabCard.cleanTitle(title);
+    const was = c.url;
+    if (t || was !== url) c.title = t; // a reload keeps the loaded title
+    c.url = url;
+    if (c.closed) c.closed = false;
+    if (was === url && this.load(id).events.findLast((e) => e.type === "navigated" && e.card === cardId)?.data?.url === url) {
+      this.save(id);
+      return null;
+    }
+    const e = this.event(id, { type: "navigated", card: cardId, at, data: t ? { url, title: t } : { url } });
+    this.save(id);
+    return e;
+  }
+  // The page's title once it loaded: on the card, not a new event.
+  tabTitle(id, cardId, url, title) {
+    const c = this.card(id, cardId);
+    const t = TabCard.cleanTitle(title);
+    if (!c || c.kind !== "tab" || c.url !== url || !t || c.title === t) return null;
+    c.title = t;
+    this.save(id);
+    return c;
+  }
+  // The tab was closed (closed true) or opened again (false): an "edited"
+  // event. The card and its history stay.
+  tabClosed(id, cardId, closed = true, { at = this.now() } = {}) {
+    const d = this.get(id);
+    const c = this.card(id, cardId);
+    if (!d || d.trail.readonly || !c || c.kind !== "tab" || Boolean(c.closed) === Boolean(closed)) return null;
+    c.closed = Boolean(closed);
+    this.event(id, { type: "edited", card: cardId, at, data: { tab: closed ? "closed" : "open" } });
+    this.save(id);
+    return c;
+  }
+  // Tab cards of this device still marked open whose tab is gone (NODE quit,
+  // or the tab list was not restored): marked Closed. live: the card ids of
+  // tabs open now. Cards of other devices are left alone. Returns how many.
+  closeStrayTabs(live = new Set(), { at = this.now() } = {}) {
+    let n = 0;
+    for (const id of this.ids()) {
+      const d = this.get(id);
+      if (!d || d.trail.readonly) continue;
+      for (const c of d.cards) if (c.kind === "tab" && !c.closed && (c.device || "desktop") === this.device && !live.has(c.id) && this.tabClosed(id, c.id, true, { at })) n++;
+    }
+    return n;
+  }
+  // Opening a tab card on this device: it becomes this device's tab (a card
+  // from another device that is still open there is left alone, and a new
+  // tab card is made instead, by the caller). Returns true when it can be
+  // reopened here.
+  takeTab(id, cardId) {
+    const c = this.card(id, cardId);
+    if (!c || c.kind !== "tab") return false;
+    if ((c.device || "desktop") === this.device) return true;
+    if (!c.closed) return false;
+    c.device = this.device;
+    this.save(id);
+    return true;
+  }
+  // The tab's pages, newest first: [{ url, title, at }] (core/tab-card.js).
+  tabHistory(id, cardId) {
+    const t = this.load(id);
+    const c = this.card(id, cardId);
+    if (!t || !c || c.kind !== "tab") return [];
+    const titles = new Map(this.pageRows(id).map((r) => [r.url, r.title !== r.url ? r.title : ""]));
+    return TabCard.history(t.events, c, (u) => titles.get(u) || "");
+  }
+
   // A visit that ended without the page becoming a card: kept in the timeline
   // as "timeline only" with its time on page (ms).
   bounce(id, url, dwell, { at = this.now(), via = null, played = false } = {}) {
@@ -1119,6 +1214,9 @@ class TrailStore {
     const pageCard = new Map(t.data.cards.filter((c) => c.url).map((c) => [c.url, c]));
     const shown = t.events.filter((e) => ["opened", "bounced", "captured", "asked", "reported", "noted"].includes(e.type));
     const marks = t.data.research?.marks || {};
+    // B156: the tab card each page was shown in (its latest tab).
+    const tabOf = new Map();
+    for (const e of t.events) if (e.type === "navigated" && e.data?.url && cardsById.get(e.card)?.kind === "tab" && !cardsById.get(e.card).removed) tabOf.set(e.data.url, e.card);
     const sessions = [];
     const open = new Map(); // device -> its latest session
     for (const e of shown) {
@@ -1164,6 +1262,7 @@ class TrailStore {
         if (e.data?.migrated) item.dwellUnknown = item.dwell === null;
         if (e.data?.via) item.via = e.data.via;
         if (e.data?.played) item.played = true;
+        if (url && tabOf.has(url)) item.tab = tabOf.get(url); // B156
       }
       s.items.push(item);
     }
@@ -1262,7 +1361,8 @@ class TrailStore {
     const shown = cards
       .filter((c) => !c.removed)
       .map((c) => (c.url && marks[c.url] && ["page", "video"].includes(c.kind) ? { ...c, mark: marks[c.url].mark } : c))
-      .map((c) => (c.kind === "question" && !c.search ? { ...c, review: c.statusText ? c.review || null : reviewOf(c.pages, cards) } : c));
+      .map((c) => (c.kind === "question" && !c.search ? { ...c, review: c.statusText ? c.review || null : reviewOf(c.pages, cards) } : c))
+      .map((c) => (c.kind === "tab" ? { ...c, history: this.tabHistory(id, c.id) } : c)); // B156
     return { trail, cards: shown, groups, lines, timeline: this.timeline(id), view: t.view, removed: cards.filter((c) => c.removed).map((c) => c.id), marks };
   }
 

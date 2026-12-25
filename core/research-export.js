@@ -54,7 +54,7 @@ const extOf = (name) => (String(name || "").match(/\.([a-z0-9]{2,5})$/i) || [])[
 const MEDIA_EXT = new Set(["jpg", "jpeg", "png", "webp", "gif", "mp4", "m4v", "mov", "webm", "m4a", "mp3", "aac", "ogg", "opus", "wav", "pdf"]);
 const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
 const MEDIA_WORD = { image: "Image", screenshot: "Screenshot", video: "Video", audio: "Audio" };
-const KIND_WORD = { page: "Page", video: "Video", search: "Search", moment: "Moment", capture: "Capture", report: "Report", question: "Question", note: "Note", voice: "Voice note", media: "Media" };
+const KIND_WORD = { page: "Page", video: "Video", search: "Search", tab: "Tab", moment: "Moment", capture: "Capture", report: "Report", question: "Question", note: "Note", voice: "Voice note", media: "Media" };
 const personText = (a) => (a.literal ? a.literal : [a.given, a.family].filter(Boolean).join(" "));
 const authorsText = (cite) => (cite?.authors || []).map(personText).join("; ");
 

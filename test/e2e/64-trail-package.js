@@ -44,7 +44,7 @@ fs.copyFileSync(path.join(SITE, "tone.wav"), path.join(desk, "Interview.wav"));
   let page = null;
   for (let i = 0; i < 25 && !page?.shot; i++) {
     await sleep(300);
-    page = (await snap()).cards.find((c) => c.url === url);
+    page = (await snap()).cards.find((c) => c.kind === "page" && c.url === url); // B156: not the tab card
   }
   const tabId = await ui.evaluate(() => activeId);
   await ui.evaluate((id) => window.scout.shot(id), tabId);

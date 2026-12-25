@@ -47,6 +47,7 @@ const saved = path.join(OUT, "Sourdough.trail.md");
   // Wait until the open tab's page is in the trail too (4 pages).
   for (let i = 0; i < 40 && (await ui.evaluate(async () => (await window.scout.researchGet()).trail.length)) < 4; i++) await sleep(250);
 
+  // B156: the open tab is a card too (6 cards in all).
   // Two pages on the canvas, one with a token and tracking codes in its address.
   await ui.evaluate(async () => {
     await window.scout.trailPlace({ url: "https://example.com/starters?utm_source=x&page=2" });
@@ -56,7 +57,7 @@ const saved = path.join(OUT, "Sourdough.trail.md");
   await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.find((m) => m.label === "File").submenu.items.find((i) => i.label === "Share Trail…").click());
   await sleep(1200);
   check("File → Share Trail… opens the sheet in Menu → Trail", (await ui.isVisible("#share-sheet")) && (await ui.isVisible("#trail-pane")));
-  check("it says what always goes in: cards, groups and links", /^Always: 5 cards, 0 groups and \d+ links?\.$/.test(await ui.textContent("#share-always")), await ui.textContent("#share-always"));
+  check("it says what always goes in: cards, groups and links", /^Always: 6 cards, 0 groups and \d+ links?\.$/.test(await ui.textContent("#share-always")), await ui.textContent("#share-always"));
   check("Start here: the open question is chosen", (await ui.$eval("#share-start", (s) => s.options[s.selectedIndex].textContent)) === "Why do starters fail in winter?");
   check("the timeline is on, with the pages not on the canvas counted", (await ui.isChecked("#share-timeline")) && /4 pages read, 1 of them not on the canvas/.test(await ui.textContent("#share-timeline-label")), await ui.textContent("#share-timeline-label"));
   check("open tabs are off by default", !(await ui.isChecked("#share-tabs")) && /\(1\)/.test(await ui.textContent("#share-tabs-label")), await ui.textContent("#share-tabs-label"));
@@ -67,7 +68,7 @@ const saved = path.join(OUT, "Sourdough.trail.md");
   check("the preview shows the file with the note", /^Winter is solved\. Still stuck on hydration\.$/m.test(await ui.textContent("#share-preview-text")));
   await ui.click("#share-save");
   await sleep(800);
-  check("Save File writes the file and says what is in it", fs.existsSync(saved) && /^Saved: Sourdough\.trail\.md · 5 cards, \d+ links?\./.test(await ui.textContent("#share-msg")), await ui.textContent("#share-msg"));
+  check("Save File writes the file and says what is in it", fs.existsSync(saved) && /^Saved: Sourdough\.trail\.md · 6 cards, \d+ links?\./.test(await ui.textContent("#share-msg")), await ui.textContent("#share-msg"));
 
   const text = fs.readFileSync(saved, "utf8");
   const back = T.parseTrailMd(text);

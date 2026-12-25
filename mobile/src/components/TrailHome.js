@@ -27,7 +27,7 @@ const M = require("../trailModel");
 const { createEditor } = require("../trailEdit");
 
 
-export default function TrailHome({ services, controller, onBrowse, onOpenUrl, onSearch, onHome, tabCount, version, bump, tabsRow }) {
+export default function TrailHome({ services, controller, onBrowse, onOpenUrl, onOpenTab, onSearch, onHome, tabCount, version, bump, tabsRow }) {
   const store = services.trails;
   const research = services.research;
   const [shownId, setShownId] = useState(() => research.current.id);
@@ -315,6 +315,14 @@ export default function TrailHome({ services, controller, onBrowse, onOpenUrl, o
           setCard(null);
           onOpenUrl(url, spot);
         }}
+        onOpenTab={
+          onOpenTab
+            ? (c, url) => {
+                setCard(null);
+                onOpenTab(c, url);
+              }
+            : null
+        }
       />
       <TrailsMenu
         visible={menu}

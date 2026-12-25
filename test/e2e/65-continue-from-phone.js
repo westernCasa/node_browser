@@ -31,7 +31,7 @@ fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ firstRun
   const url = `${BASE}/article.html`;
   await ui.evaluate((u) => window.scout.trailPlace({ url: u, title: "Why sourdough starters fail" }), url);
   const levain = (await ui.evaluate(() => window.scout.trailGet())).trail.id;
-  const start = (await ui.evaluate(() => window.scout.trailGet())).cards.find((c) => c.url === url);
+  const start = (await ui.evaluate(() => window.scout.trailGet())).cards.find((c) => c.kind === "page" && c.url === url); // B156: not the tab card
   await ui.evaluate(() => window.scout.trailNew());
   await sleep(800);
   await ui.evaluate(() => window.scout.trailRename("Ovens"));

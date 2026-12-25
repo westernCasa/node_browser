@@ -311,8 +311,11 @@ const server = http.createServer((req, res) => {
     matchA: document.querySelector(`#canvas .cv-card[data-id="${id}"]`).classList.contains("match"),
     dimmed: document.querySelectorAll("#canvas .cv-card.dim").length,
     cards: document.querySelectorAll("#canvas .cv-card").length,
+    // B156: the tab showing /a (opened by Mosaic) is a card too, and matches.
+    matches: document.querySelectorAll("#canvas .cv-card.match").length,
+    tabMatches: document.querySelectorAll("#canvas .cv-card.k-tab.match").length,
   }), A.id);
-  check("typing finds cards in the trail: the match stays, the rest dims", st.matchA && st.dimmed === st.cards - 1 && st.meta === "1 card on this trail matches", JSON.stringify(st));
+  check("typing finds cards in the trail: the match stays, the rest dims", st.matchA && st.matches === 1 + st.tabMatches && st.dimmed === st.cards - st.matches && st.meta === `${st.matches} ${st.matches === 1 ? "card on this trail matches" : "cards on this trail match"}`, JSON.stringify(st));
   check("the list offers Search the web, Ask about this trail and Private search", st.rows.join("|") === "Search the web: 127.0.0.1 /a|Ask about this trail: 127.0.0.1 /a|Private search: 127.0.0.1 /a", st.rows.join("|"));
   await ui.keyboard.press("Escape");
   await sleep(300);

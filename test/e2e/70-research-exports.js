@@ -44,7 +44,7 @@ fs.copyFileSync(path.join(__dirname, "..", "..", "browser", "extension", "src", 
   await ui.evaluate(() => window.scout.researchVisit("https://accounts.google.com/signin/v2", "Sign in", []));
   await sleep(1500);
   const s = await snap();
-  const page = s.cards.find((c) => c.url === url);
+  const page = s.cards.find((c) => c.kind === "page" && c.url === url); // B156: not the tab card
   check("the trail has a page, a note and an image", Boolean(page && s.cards.some((c) => c.kind === "note") && s.cards.some((c) => c.kind === "media")), JSON.stringify(s.cards.map((c) => c.kind)));
 
   // The sheet.

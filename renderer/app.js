@@ -4413,6 +4413,10 @@ async function openCanvas({ focus = false, select = "" } = {}) {
     groupRename: (id, label) => api.trailGroupRename(id, label),
     question: (o) => api.trailQuestion(o),
     note: (o) => api.trailNote(o),
+    // B156: tab cards. Open one (or a page from its history); a new one where
+    // the person double-clicked.
+    tabOpen: (card, page) => api.trailTabOpen?.(card, page),
+    tabNew: (o) => api.trailTabNew?.(o),
     point: (card, op, o) => api.trailPoint(card, op, o), // B154
     noteEdit: (card, o) => api.trailNoteEdit(card, o), // B153
     // B155: the resume note; the sidebar's header shows it.
@@ -5730,9 +5734,12 @@ function paintTimeline() {
       row.querySelector(".k").textContent = it.resume ? "Left off" : it.mark ? MARK_TEXT[it.mark] : it.timelineOnly ? (secs !== null ? `${secs} s` : it.removedFromCanvas ? "Removed" : "") : "";
       if (it.mark) row.querySelector(".k").classList.add("mark");
       row.title = it.resume ? `Where you left off: ${it.title}${it.source ? `\nSource: ${it.source.title}` : ""}` : `${it.title || ""}\n${it.url || ""}${it.timelineOnly ? "\nTimeline only: not on the canvas" : ""}`;
+      // B156: a page shown in a tab card opens in that card's tab.
+      if (it.tab) row.title += "\nIn a tab card on the canvas";
       row.addEventListener("click", () => {
         const open = tabs.find((t) => t.url === it.url);
         if (open) api.activateTab(open.id);
+        else if (it.tab && api.trailTabOpen) api.trailTabOpen(it.tab, it.url);
         else if (it.url) api.createTab(it.url);
       });
       // B90: the … menu: the page's reason, and Put on canvas.

@@ -149,7 +149,7 @@ const sha = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest
   await sleep(2500);
   const opened = await ui.evaluate(() => window.scout.trailGet());
   check("the package opens read only", opened.trail.readonly === true);
-  const oc = opened.cards.find((c) => /article\.html/.test(c.url || ""));
+  const oc = opened.cards.find((c) => c.kind === "page" && /article\.html/.test(c.url || "")); // B156: not the tab card
   check("a copy that matches its SHA-256 comes onto this computer", fs.existsSync(file1) && oc.copies[0].here === true && !oc.copies[0].changed);
   const changed = opened.cards.flatMap((c) => c.copies || []).filter((x) => x.changed);
   check("a copy that doesn't match is marked changed", changed.length === 1 && changed[0].sha256 === other, JSON.stringify(changed));

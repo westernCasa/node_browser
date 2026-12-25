@@ -36,6 +36,7 @@ const AI = require("./core/ai");
 const Chat = require("./core/chat");
 const { ResearchStore } = require("./core/research");
 const { REVIEW, reviewOf, MARKS, TrailStore, migrateSessions, sessionStorageOver, mediaKindOf } = require("./core/trail");
+const TabCard = require("./core/tab-card"); // B156
 const Prov = require("./core/provenance");
 const { recall, recallIndex } = require("./core/recall");
 const ShareCheck = require("./core/share-check");
@@ -635,7 +636,42 @@ function pageVia(tab, prev, from) {
   if (prev?.media && Date.now() - tab.lastGesture > GESTURE_MS) return { how: "next", host: Prov.hostOf(prev.url) };
   return Prov.fromPage(from);
 }
+// ---- Tab cards (B156, core/tab-card.js) ----
+// Every tab in a trail is a card on its canvas. Its first web page makes the
+// card (where the person double-clicked, else near the tab that opened it);
+// each page after that is a navigated event tied to the card. Closing the tab
+// marks the card Closed; opening the card reopens the tab. Private tabs and
+// sign-in pages are never recorded.
+function tabCardPage(tab, url) {
+  if (!trailStore || tab.private || !tab.trail || !trailStore.has(tab.trail) || !TabCard.recordable(url)) return;
+  const trail = tab.trail;
+  const have = tab.card && trailStore.card(trail, tab.card);
+  let card = null;
+  if (have) {
+    if (have.closed) trailStore.tabClosed(trail, have.id, false);
+    if (!trailStore.tabVisit(trail, have.id, url) && !have.closed) return;
+    card = have;
+  } else {
+    if (trailStore.get(trail).trail.readonly) return;
+    const source = tab.sourceCard && trailStore.card(trail, tab.sourceCard);
+    card = trailStore.tabCard(trail, { url, ...(tab.cardAt || {}), source: source ? source.id : "" });
+    if (!card) return;
+    tab.card = card.id;
+    tab.cardAt = null;
+    saveSessionSoon();
+  }
+  sendUi("trail-changed", { trail, card: card.id });
+}
+function tabCardTitle(tab, url, title) {
+  if (!tab.card || tab.private || !trailStore?.has(tab.trail)) return;
+  if (trailStore.tabTitle(tab.trail, tab.card, url, title)) sendUi("trail-changed", { trail: tab.trail, card: tab.card, quiet: true });
+}
+function tabCardClosed(tab) {
+  if (!tab.card || tab.private || !trailStore?.has(tab.trail)) return;
+  if (trailStore.tabClosed(tab.trail, tab.card, true)) sendUi("trail-changed", { trail: tab.trail, card: tab.card });
+}
 function pageStarted(tab, url) {
+  tabCardPage(tab, url); // B156
   const prev = tab.page;
   pageEnded(tab);
   if (!/^https?:/i.test(url || "") || tab.private) {
@@ -1444,6 +1480,7 @@ function attachListeners(tab) {
   on("page-favicon-updated", (_e, list) => pageIcons(tab, list));
   on("page-title-updated", (_e, title) => {
     if (!tab.private) historyStore.updateTitle(wc.getURL(), title);
+    tabCardTitle(tab, wc.getURL(), title); // B156
     // B128: the first page's title names a new trail, once the title settles.
     if (!tab.private && tab.page && trailStore?.get(tab.page.trail)?.trail.autoName) {
       clearTimeout(tab.nameTimer);
@@ -1597,7 +1634,7 @@ function attachListeners(tab) {
     if (allowed && routesToGoogleWindow(url, googleMode())) {
       routeGoogle(url, tab.id);
     } else if (allowed) {
-      createTab(url, { background: disposition === "background-tab", from: tab.page?.url || "" });
+      createTab(url, { background: disposition === "background-tab", from: tab.page?.url || "", fromTab: tab.id });
     } else {
       emit({ type: "popup-blocked", tabId: tab.id, url });
     }
@@ -2268,10 +2305,10 @@ function saveSessionSoon() {
 function saveSessionNow() {
   clearTimeout(sessionTimer);
   if (pagesReleased) return; // quitting: keep the last saved list
-  const list = [...tabs.values()].filter((t) => !t.private).map((t) => ({ ...tabState(t), trail: t.trail })).filter((t) => /^https?:/i.test(t.url));
+  const list = [...tabs.values()].filter((t) => !t.private).map((t) => ({ ...tabState(t), trail: t.trail, card: t.card || "" })).filter((t) => /^https?:/i.test(t.url));
   const active = list.findIndex((t) => t.id === activeId);
   try {
-    fs.writeFileSync(sessionFile(), JSON.stringify({ version: 1, layout, active: Math.max(0, active), tabs: list.map((t) => ({ url: t.url, title: t.title, ...(t.tile ? { tile: true } : {}), ...(t.trail ? { trail: t.trail } : {}) })) }));
+    fs.writeFileSync(sessionFile(), JSON.stringify({ version: 1, layout, active: Math.max(0, active), tabs: list.map((t) => ({ url: t.url, title: t.title, ...(t.tile ? { tile: true } : {}), ...(t.trail ? { trail: t.trail } : {}), ...(t.card ? { card: t.card } : {}) })) }));
   } catch (_) {}
 }
 function restoreSession() {
@@ -2283,7 +2320,7 @@ function restoreSession() {
   if (!list.length || loadSettings().restoreTabs === false) return false;
   const active = Math.min(Math.max(0, saved.active || 0), list.length - 1);
   // Tabs saved before trails kept tabs have none: they join the current trail.
-  const ids = list.map((t, i) => createTab(t.url, { background: i !== active, sleeping: i !== active, restore: true, title: t.title, tile: t.tile === true, trail: typeof t.trail === "string" ? t.trail : undefined }));
+  const ids = list.map((t, i) => createTab(t.url, { background: i !== active, sleeping: i !== active, restore: true, title: t.title, tile: t.tile === true, trail: typeof t.trail === "string" ? t.trail : undefined, card: typeof t.card === "string" ? t.card : undefined }));
   const target = tabs.get(ids[active]);
   // The window then shows the trail's canvas (B102); activeId is the page ⌘E goes back to.
   activeId = target && inCurrentTrail(target) ? target.id : shownTabs().at(-1)?.id || null;
@@ -2554,6 +2591,17 @@ function createTab(url, opts = {}) {
   view.setBackgroundColor("#ffffff"); // pages without their own background expect white
   view.webContents.setUserAgent(USER_AGENT);
   const tab = { id, view, audio: "auto", audioByUser: false, lastGesture: 0, lastActive: Date.now(), idleMs: 0, tile: Boolean(opts.tile), trail: opts.private ? null : opts.trail || currentTrail(), private: Boolean(opts.private), openedFrom: opts.from || "", nextVia: Prov.clean(opts.via) };
+  // B156: the tab's card: one it reopens (opts.card), or the one its first
+  // page makes, where the person double-clicked (opts.cardAt) or near the
+  // card of the tab that opened it (opts.fromTab).
+  if (!tab.private && tab.trail && trailStore?.has(tab.trail)) {
+    const own = opts.card && trailStore.card(tab.trail, String(opts.card));
+    if (own?.kind === "tab") tab.card = own.id;
+    else if (opts.cardAt) tab.cardAt = { x: Number(opts.cardAt.x), y: Number(opts.cardAt.y) };
+    const opener = opts.fromTab && tabs.get(String(opts.fromTab));
+    if (opener?.card && opener.trail === tab.trail) tab.sourceCard = opener.card;
+    else if (opts.cardFrom) tab.sourceCard = String(opts.cardFrom);
+  }
   refreshRule(tab, normalizeUrl(url));
   tabs.set(id, tab);
   win.contentView.addChildView(view);
@@ -2600,10 +2648,11 @@ function closeTab(id) {
   {
     const st = tabState(tab);
     if (/^https?:/i.test(st.url) && !tab.private) {
-      closedTabs.push({ url: st.url, title: st.title });
+      closedTabs.push({ url: st.url, title: st.title, ...(tab.card ? { card: tab.card, trail: tab.trail } : {}) });
       if (closedTabs.length > 25) closedTabs.shift();
     }
   }
+  if (!pagesReleased) tabCardClosed(tab); // B156: the card stays, marked Closed
   tabs.delete(id);
   htmlFull.delete(id);
   if (tab.attached) win.contentView.removeChildView(tab.view);
@@ -2662,8 +2711,8 @@ function contextMenuItems(tab, p, { video = p.mediaType === "video" } = {}) {
   const http = (u) => /^https?:\/\//i.test(u || "");
   if (http(p.linkURL)) {
     items.push(
-      { label: "Open Link in New Tab", click: () => createTab(p.linkURL) },
-      { label: "Open Link in Background Tab", click: () => createTab(p.linkURL, { background: true }) },
+      { label: "Open Link in New Tab", click: () => createTab(p.linkURL, { fromTab: tab.id }) },
+      { label: "Open Link in Background Tab", click: () => createTab(p.linkURL, { background: true, fromTab: tab.id }) },
       { label: "Copy Link Address", click: () => clipboard.writeText(p.linkURL) },
       { label: "Save Link As…", click: () => wc.downloadURL(p.linkURL) }
     );
@@ -3348,7 +3397,7 @@ function buildMenu() {
           accelerator: "CmdOrCtrl+Shift+T",
           click: () => {
             const last = closedTabs.pop();
-            if (last) createTab(last.url);
+            if (last) createTab(last.url, last.card && last.trail === currentTrail() ? { card: last.card } : {});
           },
         },
         { label: "Open Location", accelerator: "CmdOrCtrl+L", click: () => sendUi("focus-omni") },
@@ -3668,6 +3717,15 @@ function createWindow() {
     // before, straight on the canvas, B102).
     // Test runs (--user-data-dir) skip it unless NODE_ENTRY=1, as first-run setup.
     if (!tabs.size) restoreSession();
+    // B156: tab cards left marked open by the last run whose tabs did not come back.
+    setTimeout(() => {
+      try {
+        const live = new Set([...tabs.values()].map((t) => t.card).filter(Boolean));
+        if (trailStore?.closeStrayTabs(live)) sendUi("trail-changed", { trail: currentTrail() });
+      } catch (err) {
+        log().warn(`tab cards: ${err.message}`);
+      }
+    }, 3000);
     showCanvas({ entry: !app.commandLine.hasSwitch("user-data-dir") || process.env.NODE_ENTRY === "1" });
     // Trail files opened from Finder or Explorer before the window was ready.
     uiReady = true;
@@ -5065,6 +5123,39 @@ ipcMain.handle("trail:note", (_e, { x, y, text, font } = {}) => canvasEdit((id) 
 // B155: the trail's resume note (where you left off); text "" clears it.
 ipcMain.handle("trail:resume", (_e, { text = "", source = "" } = {}) => canvasEdit((id) => trailStore.resumeNote(id, { text: String(text ?? "").slice(0, 4000), source: String(source || "") })));
 ipcMain.handle("trail:note-edit", (_e, card, { text, font } = {}) => canvasEdit((id) => trailStore.editNote(id, String(card), { text, font })));
+// B156: open a tab card. Its tab if it is open (in this trail), else the tab
+// opens again at the card's last page (or at page, one from its history).
+ipcMain.handle("trail:tab-open", (_e, cardId, page = "") => {
+  const id = currentTrail();
+  const c = trailStore?.card(id, String(cardId || ""));
+  if (!c || c.kind !== "tab") return null;
+  const url = page && TabCard.recordable(String(page)) ? String(page) : c.url;
+  const tab = [...tabs.values()].find((t) => t.card === c.id && t.trail === id);
+  // A card still open on another device: its page opens in a new tab here,
+  // with its own card next to it.
+  if (!tab && !trailStore.takeTab(id, c.id)) return url ? { tab: createTab(url, { cardFrom: c.id }) } : null;
+  if (tab) {
+    if (page && url !== tabState(tab).url) tab.view.webContents.loadURL(url);
+    activateTab(tab.id);
+    return { tab: tab.id };
+  }
+  if (!url) return null;
+  return { tab: createTab(url, { card: c.id }) };
+});
+// B156: a new tab card where the person double-clicked on the canvas, with
+// what they typed (an address or a search). The card is made now, so it
+// shows at once; the tab's pages are recorded on it.
+ipcMain.handle("trail:tab-new", (_e, { x, y, text } = {}) => {
+  const q = String(text || "").trim().slice(0, 2000);
+  if (!q || !Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return null;
+  const url = normalizeUrl(q);
+  if (!/^https?:/i.test(url)) return null;
+  const searched = url.startsWith(SEARCH_URL);
+  const out = canvasEdit((id) => trailStore.tabCard(id, { url, title: searched ? `Search: ${q}` : "", x: Number(x) - TabCard.SIZE[0] / 2, y: Number(y) - 24 }));
+  if (!out) return null;
+  createTab(url, { card: out.result.id, ...(searched ? { via: { how: "search", query: q } } : { via: { how: "typed" } }) });
+  return out;
+});
 // A web search (B106): a search card on the trail and the results in a tab.
 // opts.tab: show the results in that tab (a search typed in a page's address
 // bar) instead of a new one. opts.private: a private tab, no card.
@@ -5281,7 +5372,7 @@ function shareSnapshot() {
 }
 function openTabCards(snap) {
   const urls = new Set(trailTabUrls());
-  return snap.cards.filter((c) => c.url && urls.has(c.url)).map((c) => c.id);
+  return snap.cards.filter((c) => c.url && c.kind !== "tab" && urls.has(c.url)).map((c) => c.id); // B156: a tab card is the tab itself
 }
 function shareFileInfo() {
   const snap = shareSnapshot();

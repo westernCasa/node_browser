@@ -251,7 +251,7 @@ const tabCount = (ui) => ui.evaluate(() => tabs.length);
   const sel = await ui.evaluate(() => document.querySelector("#canvas .cv-card.selected .cv-card-title")?.textContent);
   check("⌘E from a page shows the canvas with that page's card selected", sel === "Proofing box temperatures", sel);
   const tabCard = await ui.evaluate((u) => {
-    const cards = [...document.querySelectorAll("#canvas .cv-card")];
+    const cards = [...document.querySelectorAll("#canvas .cv-card:not(.k-tab)")]; // B156: the open tab's own card aside
     const open = cards.filter((c) => c.classList.contains("open"));
     return { total: cards.length, open: open.length, mark: open[0]?.querySelector(".cv-tab-mark")?.textContent, shot: (open[0]?.querySelector(".cv-shot")?.src || "").slice(0, 22) };
   }, pageUrl);
@@ -295,7 +295,7 @@ const tabCount = (ui) => ui.evaluate(() => tabs.length);
   fs.writeFileSync(path.join(ud3, "settings.json"), JSON.stringify({ firstRunDone: true }));
   ({ app, ui } = await launch(ud3));
   const BASE2 = `http://127.0.0.1:${server.address().port}`;
-  const cardsNow2 = async () => (await ui.evaluate(() => window.scout.trailGet())).cards;
+  const cardsNow2 = async () => (await ui.evaluate(() => window.scout.trailGet())).cards.filter((c) => c.kind !== "tab"); // B156: the tabs' own cards aside
   const focus = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus());
   const pageView = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.find((v) => v.webContents && /\/long|\/proofing/.test(v.webContents.getURL())));
   await ui.evaluate((u) => window.scout.createTab(u), `${BASE2}/long?n=a`);
@@ -326,7 +326,7 @@ const tabCount = (ui) => ui.evaluate(() => tabs.length);
   }
   await sleep(1500);
   const t3 = await ui.evaluate(() => window.scout.trailGet());
-  const b = t3.cards.find((c) => /n=ax$/.test(c.url || ""));
+  const b = t3.cards.find((c) => c.kind === "page" && /n=ax$/.test(c.url || ""));
   check("after 20 s on screen the page becomes a card", Boolean(b), JSON.stringify(t3.cards.map((c) => c.url)));
   check("with an \"opened from\" line from the page it was opened from", b && t3.lines.some((l) => l.kind === "nav" && l.from === a?.id && l.to === b.id), JSON.stringify(t3.lines));
   check("placed next to it without overlapping", b && a && Math.hypot(b.x - a.x, b.y - a.y) < 700 && !(b.x < a.x + a.w && a.x < b.x + b.w && b.y < a.y + a.h && a.y < b.y + b.h), JSON.stringify({ a: [a?.x, a?.y], b: [b?.x, b?.y] }));
@@ -367,6 +367,7 @@ const tabCount = (ui) => ui.evaluate(() => tabs.length);
   await ui.evaluate(() => window.scout.trailNew("Other"));
   await sleep(800);
   const old = await ui.evaluate((id) => window.scout.trailGet(id), trailA);
+  old.cards = old.cards.filter((c) => c.kind !== "tab");
   check("a tab still open when leaving the trail becomes a card there", old.cards.filter((c) => !c.removed).length === before4 + 1 && old.cards.some((c) => /n=c$/.test(c.url || "")), JSON.stringify(old.cards.map((c) => c.url)));
   await app.close();
   server.close();
