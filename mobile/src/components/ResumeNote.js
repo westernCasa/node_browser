@@ -11,8 +11,18 @@ import Sheet from "./Sheet";
 const M = require("../trailModel");
 const RN = M.ResumeNote;
 
-export function ResumeNoteCard({ note, onEdit, onOpenSource }) {
+export function ResumeNoteCard({ note, onEdit, onOpenSource, compact = false }) {
   if (!note) return null;
+  // On the canvas: one line, so the canvas keeps its height (2026-12-24).
+  if (compact)
+    return (
+      <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel={`Where you left off, ${note.ago}: ${note.text}`} accessibilityHint="Edits the note" style={{ marginHorizontal: 14, marginBottom: 8, paddingHorizontal: 10, minHeight: TAP - 8, justifyContent: "center", borderWidth: 1, borderLeftWidth: 2, borderColor: colors.line, borderLeftColor: colors.accent, borderRadius: 4 }}>
+        <Text style={{ color: colors.text, fontSize: 13 }} numberOfLines={1}>
+          <Text style={{ color: colors.accent, fontSize: 11, fontWeight: "600", letterSpacing: 1 }}>LEFT OFF </Text>
+          {M.ResumeNote.firstLine(note.text)}
+        </Text>
+      </Pressable>
+    );
   return (
     <View style={{ marginHorizontal: 14, marginBottom: 8, padding: 10, borderWidth: 1, borderLeftWidth: 2, borderColor: colors.line, borderLeftColor: colors.accent, borderRadius: 4, backgroundColor: colors.bg }}>
       <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel={`Where you left off, ${note.ago}: ${note.text}`} accessibilityHint="Edits the note">
